@@ -4,18 +4,18 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **323 µs** per operation compared with a bare-minimum baseline (**152% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 0.87). At list prices that is on the order of **~$0.001 – $0.01 per million operations** of compute.
+For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **365 µs** per operation compared with a bare-minimum baseline (**142% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 0.84). At list prices that is on the order of **~$0.001 – $0.01 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
 | Cost | Typical (80 checks) | Largest (10240 checks) |
 | --- | --- | --- |
-| Added latency per operation | 323 µs | 45.2 ms |
-| Added latency, relative to baseline | 152% | 255% |
-| Added CPU time per operation | 1.55 ms | 48.5 ms |
-| Added memory per operation (heap delta) | 353.9 KiB | 45.1 MiB |
+| Added latency per operation | 365 µs | 38.4 ms |
+| Added latency, relative to baseline | 142% | 224% |
+| Added CPU time per operation | 2.14 ms | 42.3 ms |
+| Added memory per operation (heap delta) | 354.1 KiB | 44.7 MiB |
 | Compute cost per 1M operations (order of magnitude) | ~$0.001 – $0.01 | ~$0.1 – $1 |
-| Single-core throughput ceiling of the overhead alone | 3,095 ops/s | 22 ops/s |
+| Single-core throughput ceiling of the overhead alone | 2,737 ops/s | 26 ops/s |
 
 ## 1. End-to-end: the package's total impact
 
@@ -40,18 +40,18 @@ The baseline is an empty or minimal function, so it costs almost nothing. The _r
 
 | checks | Baseline | With package | Added | Added vs baseline | Added CPU | Est. $ / 1M ops |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20 | 67.6 µs | 211 µs | 143 µs | 211% | 149 µs | $0.0003 – $0.0017 |
-| 40 | 112 µs | 324 µs | 213 µs | 191% | 828 µs | $0.00044 – $0.0093 |
-| 80 | 213 µs | 531 µs | 323 µs | 152% | 1.55 ms | $0.00067 – $0.017 |
-| 160 | 405 µs | 941 µs | 520 µs | 128% | 525 µs | $0.0011 – $0.0059 |
-| 320 | 680 µs | 1.94 ms | 1.28 ms | 188% | 1.30 ms | $0.0027 – $0.015 |
-| 640 | 1.23 ms | 5.13 ms | 3.92 ms | 318% | 4.09 ms | $0.0082 – $0.046 |
-| 1280 | 2.34 ms | 11.8 ms | 9.48 ms | 405% | 10.1 ms | $0.020 – $0.113 |
-| 2560 | 4.47 ms | 17.9 ms | 13.4 ms | 299% | 14.3 ms | $0.028 – $0.161 |
-| 5120 | 8.94 ms | 32.6 ms | 23.8 ms | 266% | 25.7 ms | $0.050 – $0.288 |
-| 10240 | 17.7 ms | 62.8 ms | 45.2 ms | 255% | 48.5 ms | $0.094 – $0.545 |
+| 20 | 81.9 µs | 248 µs | 165 µs | 202% | 174 µs | $0.00034 – $0.002 |
+| 40 | 137 µs | 389 µs | 257 µs | 188% | 265 µs | $0.00053 – $0.003 |
+| 80 | 258 µs | 638 µs | 365 µs | 142% | 2.14 ms | $0.00076 – $0.024 |
+| 160 | 500 µs | 1.12 ms | 616 µs | 123% | 1.83 ms | $0.0013 – $0.021 |
+| 320 | 828 µs | 2.03 ms | 1.18 ms | 142% | 1.28 ms | $0.0025 – $0.014 |
+| 640 | 1.33 ms | 5.02 ms | 3.62 ms | 271% | 4.10 ms | $0.0075 – $0.046 |
+| 1280 | 2.47 ms | 11.3 ms | 8.97 ms | 364% | 9.70 ms | $0.019 – $0.109 |
+| 2560 | 4.58 ms | 17.4 ms | 12.6 ms | 276% | 13.7 ms | $0.026 – $0.154 |
+| 5120 | 8.86 ms | 31.3 ms | 23.0 ms | 259% | 25.5 ms | $0.048 – $0.286 |
+| 10240 | 17.2 ms | 54.9 ms | 38.4 ms | 224% | 42.3 ms | $0.080 – $0.475 |
 
-**How the total grows:** O(n) (linear), exponent 0.87 over 10 sizes.
+**How the total grows:** O(n) (linear), exponent 0.84 over 10 sizes.
 
 ## 2. Function by function
 
@@ -59,20 +59,20 @@ Every function the package exposes is measured on its own across the full size l
 
 | Function | Varies | Documented | Measured | Agreement | At 80 | At 10240 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `buildEvidence` (quiet-output) | check | O(n) | O(n) | ✅ matches | 227 µs | 33.3 ms |
-| `buildEvidence` (chatty-output) | check | O(n) | O(n) | ✅ matches | 2.31 ms | 325 ms |
-| `runPolicies` (quiet-output) | check | O(n) | O(n) | ✅ matches | 99.6 µs | 24.1 ms |
-| `runPolicies` (chatty-output) | check | O(n) | O(n) | ✅ matches | 139 µs | 32.8 ms |
-| `runPolicies with an onVerdict hook` (quiet-output) | check | O(n) | O(n) | ✅ matches | 107 µs | 24.5 ms |
-| `runPolicies with an onVerdict hook` (chatty-output) | check | O(n) | O(n) | ✅ matches | 144 µs | 34.1 ms |
-| `renderMarkdownSummary` | check | O(n log n) | O(n log n) | ✅ matches | 66.9 µs | 8.56 ms |
-| `renderMarkdownSummary` | slowest | O(1) | O(1) | ✅ matches | 214 µs | 303 µs |
-| `serializeRun` (quiet-output) | check | O(n) | O(n) | ✅ matches | 568 µs | 74.1 ms |
-| `serializeRun` (chatty-output) | check | O(n) | O(n log n) | 🟡 close (neighbouring class) | 5.79 ms | 1.12 s |
-| `repoContractLogs saveEvidence` (quiet-output) | check | O(n) | O(n) | ✅ matches | 223 µs | 27.2 ms |
-| `repoContractLogs saveEvidence` (chatty-output) | check | O(n) | O(n log n) | 🟡 close (neighbouring class) | 289 µs | 68.5 ms |
-| `repoContractLogs prependVerdict` (quiet-output) | check | O(n) | O(n) | ✅ matches | 268 µs | 23.5 ms |
-| `repoContractLogs prependVerdict` (chatty-output) | check | O(n) | O(n) | ✅ matches | 269 µs | 26.2 ms |
+| `buildEvidence` (quiet-output) | check | O(n) | O(n) | ✅ matches | 280 µs | 30.7 ms |
+| `buildEvidence` (chatty-output) | check | O(n) | O(n) | ✅ matches | 2.56 ms | 344 ms |
+| `runPolicies` (quiet-output) | check | O(n) | O(n) | ✅ matches | 132 µs | 20.9 ms |
+| `runPolicies` (chatty-output) | check | O(n) | O(n) | ✅ matches | 184 µs | 31.6 ms |
+| `runPolicies with an onVerdict hook` (quiet-output) | check | O(n) | O(n) | ✅ matches | 133 µs | 20.9 ms |
+| `runPolicies with an onVerdict hook` (chatty-output) | check | O(n) | O(n) | ✅ matches | 178 µs | 30.9 ms |
+| `renderMarkdownSummary` | check | O(n log n) | O(n log n) | ✅ matches | 75.9 µs | 9.23 ms |
+| `renderMarkdownSummary` | slowest | O(1) | O(1) | ✅ matches | 263 µs | 363 µs |
+| `serializeRun` (quiet-output) | check | O(n) | O(n) | ✅ matches | 696 µs | 82.2 ms |
+| `serializeRun` (chatty-output) | check | O(n) | O(n) | ✅ matches | 6.82 ms | 1.19 s |
+| `repoContractLogs saveEvidence` (quiet-output) | check | O(n) | O(n) | ✅ matches | 238 µs | 24.2 ms |
+| `repoContractLogs saveEvidence` (chatty-output) | check | O(n) | O(n log n) | 🟡 close (neighbouring class) | 298 µs | 65.8 ms |
+| `repoContractLogs prependVerdict` (quiet-output) | check | O(n) | O(n) | ✅ matches | 286 µs | 24.5 ms |
+| `repoContractLogs prependVerdict` (chatty-output) | check | O(n) | O(n) | ✅ matches | 283 µs | 26.7 ms |
 
 ### `buildEvidence`
 
@@ -97,20 +97,20 @@ Every function the package exposes is measured on its own across the full size l
 
 Each check printed about 500 bytes of JSON.
 
-**Measured: O(n)** (exponent 1.01, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.95, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 76.0 µs | 81.9 µs | 213 µs | 52.8 KiB | 13,158 |
-| 40 | 153 µs | 161 µs | 404 µs | 104.5 KiB | 6,521 |
-| 80 | 227 µs | 235 µs | 537 µs | 211.2 KiB | 4,406 |
-| 160 | 456 µs | 501 µs | 1.08 ms | 436.3 KiB | 2,194 |
-| 320 | 852 µs | 894 µs | 1.52 ms | 938.5 KiB | 1,174 |
-| 640 | 1.74 ms | 1.88 ms | 3.11 ms | 2.1 MiB | 574 |
-| 1280 | 6.34 ms | 6.77 ms | 7.86 ms | 4.7 MiB | 158 |
-| 2560 | 9.84 ms | 10.2 ms | 11.9 ms | 8.0 MiB | 102 |
-| 5120 | 18.5 ms | 19.7 ms | 20.4 ms | 14.5 MiB | 54 |
-| 10240 | 33.3 ms | 36.4 ms | 37.4 ms | 27.6 MiB | 30 |
+| 20 | 88.8 µs | 96.4 µs | 341 µs | 52.9 KiB | 11,259 |
+| 40 | 157 µs | 178 µs | 522 µs | 104.5 KiB | 6,380 |
+| 80 | 280 µs | 294 µs | 845 µs | 211.3 KiB | 3,569 |
+| 160 | 524 µs | 629 µs | 1.43 ms | 436.3 KiB | 1,907 |
+| 320 | 1.06 ms | 1.13 ms | 2.99 ms | 938.9 KiB | 943 |
+| 640 | 1.81 ms | 2.00 ms | 3.45 ms | 2.1 MiB | 554 |
+| 1280 | 6.62 ms | 7.12 ms | 8.68 ms | 4.7 MiB | 151 |
+| 2560 | 9.61 ms | 11.7 ms | 11.4 ms | 8.0 MiB | 104 |
+| 5120 | 16.1 ms | 18.2 ms | 18.1 ms | 14.5 MiB | 62 |
+| 10240 | 30.7 ms | 31.0 ms | 34.6 ms | 27.6 MiB | 33 |
 
 #### Variant `chatty-output`
 
@@ -120,16 +120,16 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 616 µs | 628 µs | 1.26 ms | 294.9 KiB | 1,624 |
-| 40 | 1.23 ms | 1.25 ms | 2.56 ms | 587.1 KiB | 815 |
-| 80 | 2.31 ms | 2.83 ms | 3.78 ms | 1.1 MiB | 433 |
-| 160 | 4.43 ms | 4.53 ms | 6.21 ms | 2.3 MiB | 226 |
-| 320 | 8.68 ms | 8.77 ms | 11.0 ms | 4.7 MiB | 115 |
-| 640 | 17.2 ms | 17.6 ms | 20.4 ms | 9.8 MiB | 58 |
-| 1280 | 37.0 ms | 37.4 ms | 41.9 ms | 20.1 MiB | 27 |
-| 2560 | 71.9 ms | 78.0 ms | 82.3 ms | 38.7 MiB | 14 |
-| 5120 | 165 ms | 169 ms | 248 ms | 73.5 MiB | 6 |
-| 10240 | 325 ms | 329 ms | 493 ms | 145.3 MiB | 3 |
+| 20 | 691 µs | 743 µs | 1.66 ms | 294.9 KiB | 1,447 |
+| 40 | 1.40 ms | 1.49 ms | 3.38 ms | 587.1 KiB | 713 |
+| 80 | 2.56 ms | 2.94 ms | 4.75 ms | 1.1 MiB | 391 |
+| 160 | 4.73 ms | 5.02 ms | 7.28 ms | 2.3 MiB | 211 |
+| 320 | 9.11 ms | 9.95 ms | 12.2 ms | 4.7 MiB | 110 |
+| 640 | 18.1 ms | 20.7 ms | 22.6 ms | 9.8 MiB | 55 |
+| 1280 | 38.9 ms | 39.1 ms | 46.0 ms | 20.1 MiB | 26 |
+| 2560 | 73.7 ms | 78.9 ms | 85.6 ms | 38.7 MiB | 14 |
+| 5120 | 172 ms | 189 ms | 271 ms | 73.5 MiB | 6 |
+| 10240 | 344 ms | 351 ms | 553 ms | 145.2 MiB | 3 |
 
 ### `runPolicies`
 
@@ -155,39 +155,39 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 Each check printed about 500 bytes of JSON.
 
-**Measured: O(n)** (exponent 1.07, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.96, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 39.1 µs | 47.6 µs | 39.8 µs | 48.2 KiB | 25,568 |
-| 40 | 52.6 µs | 73.0 µs | 168 µs | 92.5 KiB | 19,026 |
-| 80 | 99.6 µs | 133 µs | 293 µs | 188.3 KiB | 10,042 |
-| 160 | 199 µs | 274 µs | 597 µs | 393.3 KiB | 5,013 |
-| 320 | 438 µs | 588 µs | 1.23 ms | 855.2 KiB | 2,283 |
-| 640 | 959 µs | 1.22 ms | 2.15 ms | 1.9 MiB | 1,043 |
-| 1280 | 4.88 ms | 5.57 ms | 7.00 ms | 4.4 MiB | 205 |
-| 2560 | 7.08 ms | 7.87 ms | 9.83 ms | 7.3 MiB | 141 |
-| 5120 | 12.8 ms | 13.4 ms | 16.9 ms | 13.1 MiB | 78 |
-| 10240 | 24.1 ms | 24.6 ms | 31.1 ms | 24.3 MiB | 41 |
+| 20 | 46.6 µs | 53.1 µs | 49.3 µs | 48.2 KiB | 21,472 |
+| 40 | 73.0 µs | 87.2 µs | 229 µs | 92.6 KiB | 13,690 |
+| 80 | 132 µs | 152 µs | 444 µs | 188.4 KiB | 7,550 |
+| 160 | 267 µs | 303 µs | 921 µs | 393.8 KiB | 3,746 |
+| 320 | 503 µs | 642 µs | 1.55 ms | 855.2 KiB | 1,988 |
+| 640 | 1.12 ms | 1.28 ms | 3.40 ms | 1.9 MiB | 896 |
+| 1280 | 4.93 ms | 5.39 ms | 7.80 ms | 4.4 MiB | 203 |
+| 2560 | 6.69 ms | 7.05 ms | 10.1 ms | 7.3 MiB | 150 |
+| 5120 | 10.8 ms | 11.6 ms | 16.0 ms | 13.2 MiB | 92 |
+| 10240 | 20.9 ms | 21.6 ms | 28.8 ms | 24.6 MiB | 48 |
 
 #### Variant `chatty-output`
 
 Each check printed about 10 KB of JSON (a linter with many findings).
 
-**Measured: O(n)** (exponent 0.98, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 1.00, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 40.7 µs | 44.4 µs | 166 µs | 54.1 KiB | 24,566 |
-| 40 | 65.7 µs | 83.2 µs | 203 µs | 106.9 KiB | 15,232 |
-| 80 | 139 µs | 172 µs | 438 µs | 217.3 KiB | 7,177 |
-| 160 | 293 µs | 371 µs | 912 µs | 451.7 KiB | 3,410 |
-| 320 | 623 µs | 775 µs | 1.79 ms | 965.7 KiB | 1,606 |
-| 640 | 1.74 ms | 2.06 ms | 4.93 ms | 2.2 MiB | 575 |
-| 1280 | 6.54 ms | 6.83 ms | 12.1 ms | 4.9 MiB | 153 |
-| 2560 | 9.44 ms | 9.88 ms | 17.9 ms | 8.3 MiB | 106 |
-| 5120 | 16.5 ms | 17.3 ms | 31.4 ms | 15.0 MiB | 61 |
-| 10240 | 32.8 ms | 36.4 ms | 62.3 ms | 27.9 MiB | 30 |
+| 20 | 47.1 µs | 51.2 µs | 75.9 µs | 54.1 KiB | 21,219 |
+| 40 | 86.3 µs | 94.2 µs | 325 µs | 107.0 KiB | 11,581 |
+| 80 | 184 µs | 195 µs | 622 µs | 217.3 KiB | 5,436 |
+| 160 | 357 µs | 415 µs | 1.21 ms | 451.7 KiB | 2,798 |
+| 320 | 722 µs | 823 µs | 2.41 ms | 970.6 KiB | 1,384 |
+| 640 | 1.60 ms | 1.70 ms | 5.88 ms | 2.2 MiB | 625 |
+| 1280 | 6.23 ms | 6.43 ms | 13.1 ms | 4.9 MiB | 160 |
+| 2560 | 8.98 ms | 9.14 ms | 19.8 ms | 8.3 MiB | 111 |
+| 5120 | 16.2 ms | 16.9 ms | 37.3 ms | 15.1 MiB | 62 |
+| 10240 | 31.6 ms | 32.2 ms | 73.9 ms | 28.1 MiB | 32 |
 
 ### `runPolicies with an onVerdict hook`
 
@@ -213,39 +213,39 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 Each check printed about 500 bytes of JSON.
 
-**Measured: O(n)** (exponent 1.05, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.96, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 32.6 µs | 36.2 µs | 131 µs | 46.9 KiB | 30,670 |
-| 40 | 56.2 µs | 69.4 µs | 194 µs | 92.6 KiB | 17,780 |
-| 80 | 107 µs | 137 µs | 319 µs | 188.3 KiB | 9,315 |
-| 160 | 207 µs | 287 µs | 615 µs | 393.6 KiB | 4,830 |
-| 320 | 457 µs | 617 µs | 1.29 ms | 856.1 KiB | 2,188 |
-| 640 | 1.07 ms | 1.33 ms | 2.65 ms | 1.9 MiB | 939 |
-| 1280 | 4.97 ms | 5.91 ms | 7.26 ms | 4.4 MiB | 201 |
-| 2560 | 6.84 ms | 7.61 ms | 9.62 ms | 7.3 MiB | 146 |
-| 5120 | 13.3 ms | 29.0 ms | 18.2 ms | 13.1 MiB | 75 |
-| 10240 | 24.5 ms | 25.4 ms | 31.9 ms | 24.2 MiB | 41 |
+| 20 | 41.2 µs | 46.0 µs | 43.8 µs | 47.0 KiB | 24,267 |
+| 40 | 70.0 µs | 78.5 µs | 260 µs | 92.6 KiB | 14,289 |
+| 80 | 133 µs | 154 µs | 460 µs | 188.4 KiB | 7,494 |
+| 160 | 272 µs | 316 µs | 937 µs | 393.9 KiB | 3,680 |
+| 320 | 527 µs | 663 µs | 1.66 ms | 856.1 KiB | 1,896 |
+| 640 | 1.11 ms | 1.29 ms | 3.40 ms | 1.9 MiB | 898 |
+| 1280 | 5.05 ms | 5.45 ms | 7.72 ms | 4.4 MiB | 198 |
+| 2560 | 6.75 ms | 7.10 ms | 10.2 ms | 7.3 MiB | 148 |
+| 5120 | 11.0 ms | 11.8 ms | 16.1 ms | 13.2 MiB | 91 |
+| 10240 | 20.9 ms | 22.2 ms | 29.0 ms | 24.6 MiB | 48 |
 
 #### Variant `chatty-output`
 
 Each check printed about 10 KB of JSON (a linter with many findings).
 
-**Measured: O(n)** (exponent 1.00, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.99, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 41.3 µs | 46.2 µs | 133 µs | 54.2 KiB | 24,205 |
-| 40 | 68.1 µs | 85.6 µs | 217 µs | 106.9 KiB | 14,693 |
-| 80 | 144 µs | 176 µs | 448 µs | 217.3 KiB | 6,960 |
-| 160 | 293 µs | 371 µs | 873 µs | 451.7 KiB | 3,409 |
-| 320 | 662 µs | 805 µs | 1.86 ms | 970.6 KiB | 1,510 |
-| 640 | 1.74 ms | 2.33 ms | 5.06 ms | 2.2 MiB | 576 |
-| 1280 | 6.52 ms | 6.88 ms | 12.3 ms | 4.9 MiB | 153 |
-| 2560 | 9.66 ms | 10.4 ms | 18.1 ms | 8.3 MiB | 104 |
-| 5120 | 17.4 ms | 17.9 ms | 33.0 ms | 15.1 MiB | 58 |
-| 10240 | 34.1 ms | 42.4 ms | 62.8 ms | 27.9 MiB | 29 |
+| 20 | 48.3 µs | 52.5 µs | 51.1 µs | 54.2 KiB | 20,691 |
+| 40 | 87.9 µs | 95.5 µs | 340 µs | 107.0 KiB | 11,376 |
+| 80 | 178 µs | 195 µs | 626 µs | 217.3 KiB | 5,632 |
+| 160 | 361 µs | 394 µs | 1.22 ms | 451.7 KiB | 2,771 |
+| 320 | 700 µs | 806 µs | 2.33 ms | 968.8 KiB | 1,429 |
+| 640 | 1.61 ms | 1.76 ms | 5.95 ms | 2.2 MiB | 623 |
+| 1280 | 6.24 ms | 6.59 ms | 13.4 ms | 4.9 MiB | 160 |
+| 2560 | 8.94 ms | 9.34 ms | 19.9 ms | 8.3 MiB | 112 |
+| 5120 | 16.2 ms | 17.8 ms | 37.3 ms | 15.1 MiB | 62 |
+| 10240 | 30.9 ms | 32.7 ms | 70.8 ms | 28.2 MiB | 32 |
 
 ### `renderMarkdownSummary`
 
@@ -266,20 +266,20 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 **In the end-to-end run:** Not part of the end-to-end operation, which ends at the verdict.
 
-**Measured: O(n log n)** (exponent 1.22, 10 sizes): ✅ matches.
+**Measured: O(n log n)** (exponent 1.17, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 24.5 µs | 34.7 µs | 31.0 µs | 30.4 KiB | 40,827 |
-| 40 | 30.9 µs | 36.8 µs | 102 µs | 55.1 KiB | 32,353 |
-| 80 | 66.9 µs | 88.4 µs | 255 µs | 104.5 KiB | 14,943 |
-| 160 | 104 µs | 162 µs | 300 µs | 204.7 KiB | 9,637 |
-| 320 | 217 µs | 273 µs | 634 µs | 401.5 KiB | 4,610 |
-| 640 | 256 µs | 542 µs | 1.01 ms | 599.5 KiB | 3,912 |
-| 1280 | 992 µs | 1.06 ms | 2.75 ms | 1.3 MiB | 1,008 |
-| 2560 | 1.94 ms | 2.27 ms | 4.24 ms | 2.7 MiB | 514 |
-| 5120 | 4.03 ms | 4.32 ms | 7.57 ms | 5.5 MiB | 248 |
-| 10240 | 8.56 ms | 8.81 ms | 15.1 ms | 10.8 MiB | 117 |
+| 20 | 28.0 µs | 41.1 µs | 35.4 µs | 30.4 KiB | 35,731 |
+| 40 | 43.8 µs | 47.0 µs | 135 µs | 54.9 KiB | 22,851 |
+| 80 | 75.9 µs | 103 µs | 279 µs | 104.5 KiB | 13,182 |
+| 160 | 144 µs | 193 µs | 486 µs | 204.7 KiB | 6,963 |
+| 320 | 264 µs | 343 µs | 832 µs | 401.5 KiB | 3,784 |
+| 640 | 310 µs | 585 µs | 991 µs | 599.5 KiB | 3,224 |
+| 1280 | 1.19 ms | 1.26 ms | 3.79 ms | 1.3 MiB | 843 |
+| 2560 | 2.21 ms | 2.35 ms | 5.49 ms | 2.7 MiB | 453 |
+| 5120 | 4.42 ms | 4.56 ms | 8.93 ms | 5.5 MiB | 226 |
+| 10240 | 9.23 ms | 9.36 ms | 16.2 ms | 10.8 MiB | 108 |
 
 ##### Varying `slowest`
 
@@ -287,20 +287,20 @@ How many of the slowest checks the summary lists.
 
 **Expected: O(1).** Each listed check adds one table row, so cost rises with this value until it reaches the 640 checks held during the sweep, then stops: the list never outgrows the checks it ranks. Sorting all 640 costs the same throughout, which keeps the rise to about half.
 
-**Measured: O(1)** (exponent -0.01, 10 sizes): ✅ matches.
+**Measured: O(1)** (exponent -0.00, 10 sizes): ✅ matches.
 
 | slowests | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 208 µs | 232 µs | 593 µs | 615.8 KiB | 4,802 |
-| 40 | 210 µs | 235 µs | 586 µs | 617.6 KiB | 4,764 |
-| 80 | 214 µs | 239 µs | 597 µs | 623.8 KiB | 4,669 |
-| 160 | 238 µs | 254 µs | 740 µs | 666.7 KiB | 4,193 |
-| 320 | 247 µs | 304 µs | 636 µs | 722.4 KiB | 4,041 |
-| 640 | 303 µs | 362 µs | 815 µs | 828.2 KiB | 3,303 |
-| 1280 | 330 µs | 374 µs | 1.10 ms | 833.1 KiB | 3,033 |
-| 2560 | 295 µs | 327 µs | 800 µs | 828.1 KiB | 3,386 |
-| 5120 | 303 µs | 385 µs | 821 µs | 828.1 KiB | 3,297 |
-| 10240 | 303 µs | 327 µs | 817 µs | 828.1 KiB | 3,303 |
+| 20 | 278 µs | 297 µs | 1.04 ms | 619.7 KiB | 3,600 |
+| 40 | 261 µs | 277 µs | 829 µs | 617.6 KiB | 3,835 |
+| 80 | 263 µs | 279 µs | 829 µs | 623.8 KiB | 3,809 |
+| 160 | 293 µs | 317 µs | 1.04 ms | 666.7 KiB | 3,412 |
+| 320 | 320 µs | 339 µs | 1.09 ms | 715.9 KiB | 3,124 |
+| 640 | 365 µs | 385 µs | 1.12 ms | 828.2 KiB | 2,741 |
+| 1280 | 363 µs | 391 µs | 1.12 ms | 828.2 KiB | 2,753 |
+| 2560 | 360 µs | 377 µs | 1.12 ms | 828.2 KiB | 2,779 |
+| 5120 | 357 µs | 387 µs | 1.11 ms | 828.2 KiB | 2,803 |
+| 10240 | 363 µs | 400 µs | 1.12 ms | 828.1 KiB | 2,753 |
 
 ### `serializeRun`
 
@@ -324,39 +324,39 @@ How many of the slowest checks the summary lists.
 
 Each check printed about 500 bytes of JSON.
 
-**Measured: O(n)** (exponent 1.05, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 1.04, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 144 µs | 155 µs | 402 µs | 45.5 KiB | 6,968 |
-| 40 | 270 µs | 286 µs | 718 µs | 115.7 KiB | 3,699 |
-| 80 | 568 µs | 618 µs | 1.26 ms | 178.6 KiB | 1,760 |
-| 160 | 1.10 ms | 1.13 ms | 2.49 ms | 357.3 KiB | 907 |
-| 320 | 2.01 ms | 2.19 ms | 3.75 ms | 712.3 KiB | 498 |
-| 640 | 3.83 ms | 4.01 ms | 5.67 ms | 1.4 MiB | 261 |
-| 1280 | 7.75 ms | 8.04 ms | 10.0 ms | 2.8 MiB | 129 |
-| 2560 | 15.5 ms | 15.8 ms | 18.0 ms | 5.7 MiB | 65 |
-| 5120 | 30.7 ms | 31.3 ms | 32.1 ms | 11.3 MiB | 33 |
-| 10240 | 74.1 ms | 74.7 ms | 74.5 ms | 22.7 MiB | 13 |
+| 20 | 196 µs | 205 µs | 692 µs | 45.6 KiB | 5,099 |
+| 40 | 332 µs | 360 µs | 997 µs | 115.7 KiB | 3,014 |
+| 80 | 696 µs | 735 µs | 1.73 ms | 178.6 KiB | 1,436 |
+| 160 | 1.37 ms | 1.42 ms | 3.51 ms | 357.3 KiB | 732 |
+| 320 | 2.38 ms | 2.52 ms | 4.73 ms | 712.3 KiB | 421 |
+| 640 | 4.43 ms | 4.59 ms | 6.98 ms | 1.4 MiB | 226 |
+| 1280 | 8.96 ms | 9.33 ms | 11.7 ms | 2.8 MiB | 112 |
+| 2560 | 17.6 ms | 18.0 ms | 20.6 ms | 5.7 MiB | 57 |
+| 5120 | 35.9 ms | 48.6 ms | 39.8 ms | 11.3 MiB | 28 |
+| 10240 | 82.2 ms | 83.1 ms | 85.1 ms | 22.7 MiB | 12 |
 
 #### Variant `chatty-output`
 
 Each check printed about 10 KB of JSON (a linter with many findings).
 
-**Measured: O(n log n)** (exponent 1.11, 10 sizes): 🟡 close (neighbouring class).
+**Measured: O(n)** (exponent 1.07, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 1.72 ms | 1.89 ms | 3.43 ms | 599.8 KiB | 583 |
-| 40 | 3.08 ms | 3.24 ms | 4.90 ms | 1.2 MiB | 325 |
-| 80 | 5.79 ms | 5.95 ms | 7.82 ms | 2.3 MiB | 173 |
-| 160 | 11.1 ms | 22.1 ms | 13.3 ms | 4.6 MiB | 90 |
-| 320 | 21.7 ms | 21.9 ms | 22.2 ms | 9.3 MiB | 46 |
-| 640 | 51.2 ms | 52.0 ms | 51.9 ms | 18.5 MiB | 20 |
-| 1280 | 122 ms | 129 ms | 122 ms | 37.0 MiB | 8 |
-| 2560 | 269 ms | 271 ms | 269 ms | 73.9 MiB | 4 |
-| 5120 | 546 ms | 565 ms | 562 ms | 147.7 MiB | 2 |
-| 10240 | 1.12 s | 1.12 s | 1.15 s | 295.3 MiB | 1 |
+| 20 | 2.02 ms | 2.16 ms | 4.43 ms | 599.8 KiB | 495 |
+| 40 | 3.49 ms | 3.66 ms | 5.91 ms | 1.2 MiB | 287 |
+| 80 | 6.82 ms | 7.05 ms | 9.32 ms | 2.3 MiB | 147 |
+| 160 | 12.9 ms | 20.0 ms | 15.8 ms | 4.6 MiB | 78 |
+| 320 | 26.0 ms | 27.0 ms | 29.7 ms | 9.3 MiB | 38 |
+| 640 | 60.5 ms | 61.2 ms | 64.2 ms | 18.5 MiB | 17 |
+| 1280 | 136 ms | 138 ms | 139 ms | 37.0 MiB | 7 |
+| 2560 | 292 ms | 299 ms | 294 ms | 73.9 MiB | 3 |
+| 5120 | 590 ms | 615 ms | 610 ms | 147.7 MiB | 2 |
+| 10240 | 1.19 s | 1.22 s | 1.24 s | 295.3 MiB | 1 |
 
 ### `repoContractLogs saveEvidence`
 
@@ -381,39 +381,39 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 Each check printed about 500 bytes of JSON.
 
-**Measured: O(n)** (exponent 1.07, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 1.00, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 90.2 µs | 125 µs | 349 µs | 98.0 KiB | 11,090 |
-| 40 | 125 µs | 164 µs | 370 µs | 179.0 KiB | 8,029 |
-| 80 | 223 µs | 307 µs | 624 µs | 328.4 KiB | 4,486 |
-| 160 | 367 µs | 394 µs | 782 µs | 637.7 KiB | 2,726 |
-| 320 | 717 µs | 797 µs | 1.37 ms | 1.2 MiB | 1,395 |
-| 640 | 1.44 ms | 1.67 ms | 2.79 ms | 2.5 MiB | 692 |
-| 1280 | 2.78 ms | 3.01 ms | 4.00 ms | 4.9 MiB | 359 |
-| 2560 | 5.75 ms | 6.20 ms | 7.63 ms | 9.9 MiB | 174 |
-| 5120 | 13.0 ms | 26.0 ms | 15.7 ms | 19.8 MiB | 77 |
-| 10240 | 27.2 ms | 27.8 ms | 31.7 ms | 39.6 MiB | 37 |
+| 20 | 93.3 µs | 131 µs | 142 µs | 97.9 KiB | 10,718 |
+| 40 | 130 µs | 164 µs | 431 µs | 178.9 KiB | 7,708 |
+| 80 | 238 µs | 309 µs | 847 µs | 322.3 KiB | 4,198 |
+| 160 | 433 µs | 477 µs | 1.36 ms | 637.8 KiB | 2,308 |
+| 320 | 865 µs | 977 µs | 2.75 ms | 1.2 MiB | 1,156 |
+| 640 | 1.51 ms | 1.70 ms | 3.46 ms | 2.5 MiB | 662 |
+| 1280 | 2.83 ms | 3.16 ms | 4.53 ms | 4.9 MiB | 354 |
+| 2560 | 5.52 ms | 5.81 ms | 7.90 ms | 9.9 MiB | 181 |
+| 5120 | 11.5 ms | 22.4 ms | 14.5 ms | 19.8 MiB | 87 |
+| 10240 | 24.2 ms | 26.5 ms | 28.8 ms | 39.6 MiB | 41 |
 
 #### Variant `chatty-output`
 
 Each check printed about 10 KB of JSON (a linter with many findings).
 
-**Measured: O(n log n)** (exponent 1.20, 10 sizes): 🟡 close (neighbouring class).
+**Measured: O(n log n)** (exponent 1.21, 10 sizes): 🟡 close (neighbouring class).
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 84.3 µs | 95.0 µs | 289 µs | 281.1 KiB | 11,863 |
-| 40 | 150 µs | 170 µs | 398 µs | 539.5 KiB | 6,689 |
-| 80 | 289 µs | 360 µs | 690 µs | 1.0 MiB | 3,462 |
-| 160 | 579 µs | 660 µs | 1.22 ms | 2.1 MiB | 1,728 |
-| 320 | 1.24 ms | 1.45 ms | 2.56 ms | 4.2 MiB | 808 |
-| 640 | 2.56 ms | 5.11 ms | 4.19 ms | 8.3 MiB | 390 |
-| 1280 | 4.97 ms | 5.30 ms | 7.00 ms | 16.7 MiB | 201 |
-| 2560 | 10.1 ms | 10.7 ms | 12.8 ms | 33.3 MiB | 99 |
-| 5120 | 28.4 ms | 29.1 ms | 32.1 ms | 51.9 MiB | 35 |
-| 10240 | 68.5 ms | 69.7 ms | 78.7 ms | 103.7 MiB | 15 |
+| 20 | 86.6 µs | 95.4 µs | 348 µs | 281.1 KiB | 11,546 |
+| 40 | 154 µs | 172 µs | 529 µs | 539.5 KiB | 6,497 |
+| 80 | 298 µs | 329 µs | 903 µs | 1.0 MiB | 3,355 |
+| 160 | 588 µs | 672 µs | 1.52 ms | 2.1 MiB | 1,700 |
+| 320 | 1.26 ms | 1.37 ms | 3.26 ms | 4.2 MiB | 795 |
+| 640 | 2.38 ms | 2.52 ms | 4.53 ms | 8.3 MiB | 421 |
+| 1280 | 4.67 ms | 5.72 ms | 7.20 ms | 16.7 MiB | 214 |
+| 2560 | 8.95 ms | 9.27 ms | 12.2 ms | 33.3 MiB | 112 |
+| 5120 | 26.7 ms | 28.1 ms | 31.7 ms | 52.0 MiB | 37 |
+| 10240 | 65.8 ms | 66.0 ms | 78.2 ms | 103.7 MiB | 15 |
 
 ### `repoContractLogs prependVerdict`
 
@@ -438,69 +438,69 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 Each check printed about 500 bytes of JSON.
 
-**Measured: O(n)** (exponent 1.00, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 1.01, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 85.7 µs | 111 µs | 89.0 µs | 57.4 KiB | 11,668 |
-| 40 | 143 µs | 172 µs | 146 µs | 113.5 KiB | 7,006 |
-| 80 | 268 µs | 292 µs | 272 µs | 225.7 KiB | 3,729 |
-| 160 | 458 µs | 514 µs | 1.70 ms | 450.0 KiB | 2,183 |
-| 320 | 788 µs | 920 µs | 2.05 ms | 898.9 KiB | 1,270 |
-| 640 | 1.50 ms | 1.81 ms | 2.88 ms | 1.8 MiB | 666 |
-| 1280 | 2.76 ms | 2.97 ms | 3.76 ms | 3.5 MiB | 362 |
-| 2560 | 5.37 ms | 5.79 ms | 5.76 ms | 6.9 MiB | 186 |
-| 5120 | 11.2 ms | 11.9 ms | 11.3 ms | 13.8 MiB | 89 |
-| 10240 | 23.5 ms | 23.9 ms | 23.9 ms | 27.7 MiB | 42 |
+| 20 | 91.9 µs | 111 µs | 96.0 µs | 57.3 KiB | 10,878 |
+| 40 | 158 µs | 192 µs | 162 µs | 113.3 KiB | 6,319 |
+| 80 | 286 µs | 312 µs | 291 µs | 225.5 KiB | 3,492 |
+| 160 | 527 µs | 560 µs | 1.87 ms | 450.0 KiB | 1,898 |
+| 320 | 862 µs | 930 µs | 2.65 ms | 898.7 KiB | 1,160 |
+| 640 | 1.52 ms | 1.60 ms | 3.39 ms | 1.8 MiB | 656 |
+| 1280 | 2.86 ms | 2.95 ms | 4.24 ms | 3.5 MiB | 349 |
+| 2560 | 5.80 ms | 6.10 ms | 6.20 ms | 6.9 MiB | 173 |
+| 5120 | 12.0 ms | 12.5 ms | 12.4 ms | 13.8 MiB | 84 |
+| 10240 | 24.5 ms | 24.9 ms | 24.9 ms | 27.7 MiB | 41 |
 
 #### Variant `chatty-output`
 
 Each check printed about 10 KB of JSON (a linter with many findings).
 
-**Measured: O(n)** (exponent 1.06, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 1.00, 10 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 77.0 µs | 91.2 µs | 80.0 µs | 56.5 KiB | 12,981 |
-| 40 | 143 µs | 161 µs | 147 µs | 111.8 KiB | 6,981 |
-| 80 | 269 µs | 284 µs | 274 µs | 222.5 KiB | 3,712 |
-| 160 | 468 µs | 505 µs | 1.82 ms | 443.7 KiB | 2,137 |
-| 320 | 786 µs | 939 µs | 2.22 ms | 886.2 KiB | 1,272 |
-| 640 | 1.38 ms | 1.44 ms | 2.83 ms | 1.7 MiB | 726 |
-| 1280 | 2.74 ms | 2.86 ms | 4.82 ms | 3.5 MiB | 365 |
-| 2560 | 5.33 ms | 6.30 ms | 7.31 ms | 6.9 MiB | 187 |
-| 5120 | 11.8 ms | 24.6 ms | 14.9 ms | 13.8 MiB | 85 |
-| 10240 | 26.2 ms | 26.9 ms | 31.8 ms | 27.7 MiB | 38 |
+| 20 | 86.8 µs | 101 µs | 90.0 µs | 56.4 KiB | 11,521 |
+| 40 | 153 µs | 169 µs | 157 µs | 111.7 KiB | 6,535 |
+| 80 | 283 µs | 309 µs | 293 µs | 222.3 KiB | 3,534 |
+| 160 | 547 µs | 566 µs | 2.21 ms | 443.6 KiB | 1,830 |
+| 320 | 920 µs | 969 µs | 2.60 ms | 886.1 KiB | 1,087 |
+| 640 | 1.67 ms | 1.74 ms | 3.64 ms | 1.7 MiB | 597 |
+| 1280 | 3.25 ms | 3.41 ms | 5.71 ms | 3.5 MiB | 308 |
+| 2560 | 5.98 ms | 7.32 ms | 8.32 ms | 6.9 MiB | 167 |
+| 5120 | 12.7 ms | 13.1 ms | 17.1 ms | 13.8 MiB | 79 |
+| 10240 | 26.7 ms | 27.0 ms | 33.1 ms | 27.7 MiB | 37 |
 
 ## 3. What makes up one end-to-end operation
 
 Each function's measured cost is multiplied by how many times one end-to-end operation calls it. A function measured on its own includes everything it calls. So where one attributed function calls another, the nested time is subtracted from the caller (its _exclusive_ time). Every moment of the operation then belongs to at most one row. Shares are measured against the whole operation with the package, a figure measured directly. They are not measured against the _added_ time, which is the small difference of two noisy medians. They are estimates (each function was measured separately); the remainder is shown as _unattributed_.
 
-**At 80 checks** (whole operation: 531 µs)
+**At 80 checks** (whole operation: 638 µs)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `build-evidence` | 1 | 227 µs | 227 µs | 43% |
-| `run-policies` | 1 | 99.6 µs | 99.6 µs | 19% |
+| `build-evidence` | 1 | 280 µs | 280 µs | 44% |
+| `run-policies` | 1 | 132 µs | 132 µs | 21% |
 | `run-policies-with-verdict-hook` | 0 | 0 | 0 | 0.0% |
 | `render-markdown-summary` | 0 | 0 | 0 | 0.0% |
 | `serialize-run` | 0 | 0 | 0 | 0.0% |
 | `save-evidence-to-logs` | 0 | 0 | 0 | 0.0% |
 | `prepend-verdict-to-logs` | 0 | 0 | 0 | 0.0% |
-| _unattributed_ |  |  | 205 µs | 39% |
+| _unattributed_ |  |  | 225 µs | 35% |
 
-**At 10240 checks** (whole operation: 62.8 ms)
+**At 10240 checks** (whole operation: 54.9 ms)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `build-evidence` | 1 | 33.3 ms | 33.3 ms | 53% |
-| `run-policies` | 1 | 24.1 ms | 24.1 ms | 38% |
+| `build-evidence` | 1 | 30.7 ms | 30.7 ms | 56% |
+| `run-policies` | 1 | 20.9 ms | 20.9 ms | 38% |
 | `run-policies-with-verdict-hook` | 0 | 0 | 0 | 0.0% |
 | `render-markdown-summary` | 0 | 0 | 0 | 0.0% |
 | `serialize-run` | 0 | 0 | 0 | 0.0% |
 | `save-evidence-to-logs` | 0 | 0 | 0 | 0.0% |
 | `prepend-verdict-to-logs` | 0 | 0 | 0 | 0.0% |
-| _unattributed_ |  |  | 5.40 ms | 8.6% |
+| _unattributed_ |  |  | 3.26 ms | 5.9% |
 
 ## Cost model
 
@@ -508,9 +508,9 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 
 ## Environment and method
 
-- Run: `2026-11-17T20:29:36.177Z` → `2026-11-17T20:30:54.100Z` (78 s), ci: CI (run 44167179680)
-- Machine: AMD EPYC 9V74 80-Core Processor, 4 logical core(s) (2 physical), 15983 MB RAM, linux/x64, Node v24.22.2, GitHub Actions
-- Git: `a818d5635be77d2a10710078525555624f69cf5c` on `fix/round7-gaps`
+- Run: `2026-12-23T15:23:15.510Z` → `2026-12-23T15:24:42.664Z` (87 s), ci: CI (run 51364442531)
+- Machine: INTEL(R) XEON(R) PLATINUM 8573C, 4 logical core(s) (2 physical), 15982 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
+- Git: `32b06e305f46d264f2ad2210d42af7108f2a0830` on `dependabot/npm_and_yarn/postcss-selector-parser-7.2.1`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10240 checks: One check result entering evidence assembly and policy evaluation. 80 is a large real repository's contract; the ladder shows how both stages scale well beyond it.
 
 **Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware, and how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
