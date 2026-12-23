@@ -3,8 +3,10 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { open } from "node:fs/promises"
 import type * as FsPromises from "node:fs/promises"
+import type * as Registry from "../../../src/helpers/load-exception-registry.js"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { mutationExceptionId } from "../../../src/affected/mutation-report.js"
+import { loadExceptionRegistry } from "../../../src/helpers/load-exception-registry.js"
 import { mutation } from "../../../src/presets/mutation.js"
 import type { MutationOptions } from "../../../src/presets/mutation.js"
 import type { MutationRunReport } from "../../../src/presets/rules/mutation-verdict.js"
@@ -15,6 +17,12 @@ import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
   return { ...actual, open: vi.fn(actual.open) }
+})
+
+// The real loader, watched, so a test can see whether the preset reads a registry at all.
+vi.mock("../../../src/helpers/load-exception-registry.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof Registry>()
+  return { ...actual, loadExceptionRegistry: vi.fn(actual.loadExceptionRegistry) }
 })
 
 const dir = mkdtempSync(path.join(tmpdir(), "rc-mutation-preset-"))
@@ -457,5 +465,53 @@ describe("mutation preset", () => {
       expect(result.outcome).toBe("fail")
       expect(result.rationale).toContain("Timed out even when re-run alone (1)")
     }
+  })
+
+  it("reads no registry at all with registry false, even when the check ran in a directory", async () => {
+    vi.mocked(loadExceptionRegistry).mockClear()
+    const report = write("no-registry-cwd.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report }), { cwd: dir })
+    expect(result.outcome).toBe("pass")
+    expect(loadExceptionRegistry).not.toHaveBeenCalled()
+  })
+
+  it("accepts the exit status a ran report records when it is not 0 or 1", async () => {
+    const report = write("exit-two.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report, exitCode: 2 }), {
+      exitCode: 2,
+    })
+    expect(result.outcome).toBe("pass")
+  })
+
+  it("expects exit status 1 from a ran report that records none", async () => {
+    const report = write("exit-none.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report, exitCode: null }), {
+      exitCode: 1,
+    })
+    expect(result.outcome).toBe("pass")
+  })
+
+  it("fails when the command exited with a status other than the report records", async () => {
+    const report = write("exit-mismatch.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report, exitCode: 1 }), {
+      exitCode: 3,
+    })
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "Mutation: the command exited 3, not the 1 its report records, so the report is not trusted.",
+    })
+  })
+
+  it("keeps the score verdict when the command also exited with an unexpected status", async () => {
+    const report = write("exit-mismatch-fail.json", strykerReport(["Killed", "Survived"]))
+    const result = await verdict(
+      { registry: false, minScore: 100 },
+      runReport({ report, exitCode: 1 }),
+      { exitCode: 0 },
+    )
+    expect(result.outcome).toBe("fail")
+    expect(result.rationale).toContain("score 50.00%")
+    expect(result.rationale).not.toContain("not the 1 its report records")
   })
 })

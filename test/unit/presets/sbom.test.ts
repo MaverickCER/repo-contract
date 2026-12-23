@@ -1131,3 +1131,25 @@ describe("sbom preset: documents validate against the official CycloneDX 1.6 sch
     expect(validate({ bomFormat: "CycloneDX", specVersion: "1.6", serialNumber: "x" })).toBe(false)
   })
 })
+
+describe("sbom preset exit code and fix validation", () => {
+  it("names the generator when it exits non-zero though its report reads clean", async () => {
+    const result = await sbom().policy(
+      fakeContext({
+        ...reportEvidence({ ok: true, documents: [doc("a.json", "current", 4)] }),
+        exitCode: 5,
+      }),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "The SBOM generator exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
+  })
+
+  it("refuses a fix command that is not a string", () => {
+    expect(() => sbom({ fix: 42 as unknown as string })).toThrow(
+      new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".'),
+    )
+  })
+})

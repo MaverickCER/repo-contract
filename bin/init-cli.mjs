@@ -107,20 +107,9 @@ function overwriteNoFollow(target, text) {
  * @throws {Error} When the path is a link: a cloned repository can point it anywhere.
  */
 function refuseLink(target) {
-  if (isLink(target)) {
+  // A dangling link counts too; a path that is not there at all does not.
+  if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new Error(`${target} is a link; init does not read or write through links.`)
-  }
-}
-
-/**
- * @param {string} target - A path.
- * @returns {boolean} Whether it is a link, dangling or not.
- */
-function isLink(target) {
-  try {
-    return lstatSync(target).isSymbolicLink()
-  } catch {
-    return false
   }
 }
 

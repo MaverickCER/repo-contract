@@ -229,3 +229,16 @@ describe("R7b npmScript preset", () => {
     )
   })
 })
+
+describe("npmScript preset exit code", () => {
+  it("names the tool when it exits non-zero though its report reads clean", async () => {
+    const result = await npmScript({ script: "build" }).policy(
+      fakeContext({ ...reportEvidence(report()), exitCode: 5 }),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "repo-contract npm-script exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
+  })
+})

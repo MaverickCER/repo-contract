@@ -272,3 +272,30 @@ describe("quickStart preset: reading what repo-contract quick-start prints", () 
     })
   })
 })
+
+describe("quickStart preset exit code", () => {
+  it("names the tool when it exits non-zero though its report reads clean", async () => {
+    const result = await quickStart().policy(
+      fakeContext(
+        fakeCheckEvidence({
+          exitCode: 5,
+          output: {
+            format: "json",
+            success: true,
+            value: {
+              schemaVersion: 1,
+              readme: "README.md",
+              state: "passed",
+              commands: [{ command: "npx x", exitCode: 0, timedOut: false, durationMs: 5 }],
+            },
+          },
+        }),
+      ),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "repo-contract quick-start exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
+  })
+})

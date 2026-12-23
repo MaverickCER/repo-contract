@@ -78,16 +78,18 @@ const OUTPUT_PROPERTIES: ReadonlySet<string | undefined> = new Set([
  * @returns the read property name, or `undefined` if `error` doesn't match this exact shape
  */
 function readPropertyOfUndefined(error: unknown): string | undefined {
+  let message: unknown
   try {
-    if (!(error instanceof TypeError)) return undefined
-    // Read as a data field, so a thrown Proxy or a getter cannot run code or throw here.
-    const message: unknown = Object.getOwnPropertyDescriptor(error, "message")?.value
-    if (typeof message !== "string") return undefined
-    const match = /^Cannot read properties of undefined \(reading '([^']+)'\)$/.exec(message)
-    return match?.[1]
+    if (error instanceof TypeError) {
+      // Read as a data field, so a getter cannot run code here.
+      const descriptor: PropertyDescriptor = Object.getOwnPropertyDescriptor(error, "message") ?? {}
+      message = descriptor.value
+    }
   } catch {
-    return undefined
+    // A Proxy trap threw, so there is no message to read.
   }
+  if (typeof message !== "string") return undefined
+  return /^Cannot read properties of undefined \(reading '([^']+)'\)$/.exec(message)?.[1]
 }
 
 /**

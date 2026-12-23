@@ -95,7 +95,8 @@ export function remediationFrames(given: unknown): Readonly<Record<RemediationSe
         `securityDeps: remediationDays has no frame for ${JSON.stringify(severity)}; give high, moderate, low or unknown. A critical advisory is never accepted.`,
       )
     }
-    if (typeof days !== "number" || !Number.isInteger(days) || days < 0 || days > 365) {
+    // A fraction, NaN and Infinity all leave a remainder.
+    if (typeof days !== "number" || days % 1 !== 0 || days < 0 || days > 365) {
       throw new TypeError(
         `securityDeps: remediationDays.${severity} must be a whole number of days from 0 to 365, got ${JSON.stringify(days)}.`,
       )
@@ -379,10 +380,7 @@ function findingProblem(
   if (verdict === "forbidden") {
     return upgrade("a critical advisory is never waivable; upgrade or remove the package.")
   }
-  const gaps = [
-    ...(verdict === "insufficient" ? missing : []),
-    ...(record.published === "" ? ["published"] : []),
-  ]
+  const gaps = [...missing, ...(record.published === "" ? ["published"] : [])]
   if (gaps.length > 0) {
     return fillable(
       `the record is incomplete (missing: ${gaps.join(", ")}).${record.published === "" ? publishedHint(finding.advisory) : ""}`,

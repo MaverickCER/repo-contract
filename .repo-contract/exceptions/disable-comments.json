@@ -101,7 +101,7 @@
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:@typescript-eslint/only-throw-error:test/unit/policy/run-policies.test.ts:432",
+      "id": "suppression:eslint:@typescript-eslint/only-throw-error:test/unit/policy/run-policies.test.ts:444",
       "version": 2,
       "justification": "This test verifies runPolicies preserves a non-Error thrown value verbatim as PolicyThrewError's `cause` -- throwing a string is the deliberate, minimal input needed to exercise that path.\n\nAlternatives considered: Throw an Error instance instead of a raw string.\n\nRemediation: An Error instance is already covered by the adjacent 'preserves the original error as cause' test above this one; this test exists specifically to prove non-Error throws are also preserved verbatim rather than coerced or wrapped, which requires actually throwing a non-Error value.",
       "attempted": "Throw an Error instance instead of a raw string.  Remediation: An Error instance is already covered by the adjacent 'preserves the original error as cause' test above this one; this test exists specifically to prove non-Error throws are also preserved verbatim rather than coerced or wrapped, which requires actually throwing a non-Error value.",
@@ -110,13 +110,13 @@
       "domain": "eslint",
       "expires": "",
       "file": "test/unit/policy/run-policies.test.ts",
-      "line": 432,
+      "line": 444,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "@typescript-eslint/only-throw-error"
       ],
-      "ruleBroken": "The eslint rule `['@typescript-eslint/only-throw-error']` is disabled at test/unit/policy/run-policies.test.ts:432.",
+      "ruleBroken": "The eslint rule `['@typescript-eslint/only-throw-error']` is disabled at test/unit/policy/run-policies.test.ts:444.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -73,5 +73,40 @@ describe("createFileCacheStore() given a path that is not normalized", () => {
       /outside the store/,
     )
     expect(existsSync(path.join(away, "deeper"))).toBe(false)
+  })
+})
+
+describe("createFileCacheStore() and a link below a real folder", () => {
+  it("checks the deepest folder that exists first, so a link under a real folder is refused before mkdir", async () => {
+    const store = mkdtempSync(path.join(base, "store-"))
+    const away = mkdtempSync(path.join(base, "away-"))
+    mkdirSync(path.join(store, "real"))
+    symlinkSync(away, path.join(store, "real", "link"))
+
+    await expect(createFileCacheStore(store).write("real/link/c/d/new.txt", "x")).rejects.toThrow(
+      /outside the store/,
+    )
+    expect(existsSync(path.join(away, "c"))).toBe(false)
+  })
+
+  it("names the folder that leads outside the store", async () => {
+    const store = mkdtempSync(path.join(base, "store-"))
+    const away = mkdtempSync(path.join(base, "away-"))
+    symlinkSync(away, path.join(store, "sub"))
+
+    await expect(createFileCacheStore(store).list("sub/")).rejects.toThrow(
+      `The cache path ${JSON.stringify(path.join(store, "sub"))} resolves outside the store.`,
+    )
+  })
+})
+
+describe.skipIf(process.platform === "win32")("createFileCacheStore() and a link loop", () => {
+  it("lets a link loop error through rather than calling the entry absent", async () => {
+    const store = mkdtempSync(path.join(base, "store-"))
+    symlinkSync(path.join(store, "loop"), path.join(store, "loop"))
+    const cache = createFileCacheStore(store)
+
+    await expect(cache.read("loop/x.json")).rejects.toThrow(/ELOOP/)
+    await expect(cache.remove("loop/x.json")).rejects.toThrow(/ELOOP/)
   })
 })

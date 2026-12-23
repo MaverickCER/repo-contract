@@ -71,7 +71,7 @@ export function mergeSecrets(lists: readonly (readonly string[])[]): string[] {
 function hide(text: string, secrets: readonly string[]): string {
   let out = text
   for (const secret of secrets) {
-    if (out.includes(secret)) out = out.split(secret).join(REDACTED)
+    out = out.split(secret).join(REDACTED)
   }
   return out
 }

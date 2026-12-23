@@ -392,13 +392,14 @@ function removeInside(cwd, name, options = {}) {
   if (!isDeletableInside(cwd, name)) {
     throw new Error(`Refusing to delete ${JSON.stringify(name)}: it resolves outside the project.`)
   }
-  const problem = deletionProblem(cwd, name, options.recursive === true)
+  const recursive = options.recursive === true
+  const problem = deletionProblem(cwd, name, recursive)
   if (problem !== undefined) {
     throw new Error(
       `Refusing to delete ${JSON.stringify(name)}: ${problem}. Point the setting at a path only the run uses.`,
     )
   }
-  rmSync(path.resolve(cwd, name), { recursive: options.recursive === true, force: true })
+  rmSync(path.resolve(cwd, name), { recursive, force: true })
 }
 
 /**
@@ -418,22 +419,18 @@ async function unsafeSetting(input, { cwd, configFile, tempDir, incremental, rep
     return `${named(outside[0], outside[1])} It must be a relative path inside the project, because the run deletes it. Nothing was run or deleted.`
   }
   const targets = settings.map(([, value]) => resolvedInside(cwd, value))
-  // Git lists nothing outside a repository, where nothing is tracked. The whole list is read and
-  // compared without case, because the disk may treat two spellings as one file.
+  // Outside a repository git lists nothing, and without git nothing can be tracked. The whole list
+  // is read and compared without case, because the disk may treat two spellings as one file.
   const fold = (file) => file.normalize("NFC").toLowerCase()
-  const tracked = String(
-    (await input.git(["ls-files", "--cached", "-z"], cwd).catch(() => "")) ?? "",
-  )
-    .split("\0")
-    .map(fold)
+  const listed = await input.git(["ls-files", "--cached", "-z"], cwd).catch(() => undefined)
+  const tracked = typeof listed === "string" ? listed.split("\0").map(fold) : []
   for (const [index, [setting, value, folder]] of settings.entries()) {
     const target = targets[index]
     const wanted = fold(target)
     // Tracked itself, holding a tracked file, or below a tracked entry such as a submodule.
     const problem = tracked.some(
-      (file) =>
-        file !== "" &&
-        (file === wanted || file.startsWith(`${wanted}/`) || wanted.startsWith(`${file}/`)),
+      // The empty entry after the last NUL matches nothing: every target is a relative path.
+      (file) => file === wanted || file.startsWith(`${wanted}/`) || wanted.startsWith(`${file}/`),
     )
       ? "git tracks it"
       : deletionProblem(cwd, value, folder)

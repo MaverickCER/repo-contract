@@ -86,27 +86,36 @@ export function createFileCacheStore(directory: string): FileCacheStore {
   const locate = (value: string): string => path.join(directory, ...segmentsOf(value))
 
   /**
-   * Refuses a path whose parent directories lead outside the store, such as a link planted in
-   * the cache directory. The check is on the real path of the parent, taken just before use.
-   * @param target - The file's location inside the store.
-   * @returns Whether the parent exists; a parent that is not there yet is created by the caller.
-   * @throws {Error} When the parent resolves outside the store.
+   * Refuses a folder that leads outside the store, such as a link planted in the cache
+   * directory. The check is on the folder's real path, taken just before use.
+   * @param folder - A folder inside the store.
+   * @returns Whether the folder exists; a folder that is not there yet is created by the caller.
+   * @throws {Error} When the folder resolves outside the store.
    */
-  const assertInside = async (target: string): Promise<boolean> => {
-    let parent: string
+  const assertFolderInside = async (folder: string): Promise<boolean> => {
+    let real: string
     let root: string
     try {
-      parent = await realpathFromFs(path.dirname(target))
+      real = await realpathFromFs(folder)
       root = await realpathFromFs(directory)
     } catch (error) {
       if (isAbsent(error)) return false
       throw error
     }
-    if (parent !== root && !parent.startsWith(root + path.sep)) {
-      throw new Error(`The cache path ${JSON.stringify(target)} resolves outside the store.`)
+    if (real !== root && !real.startsWith(root + path.sep)) {
+      throw new Error(`The cache path ${JSON.stringify(folder)} resolves outside the store.`)
     }
     return true
   }
+
+  /**
+   * Refuses a file whose parent folder leads outside the store.
+   * @param target - The file's location inside the store.
+   * @returns Whether the parent folder exists.
+   * @throws {Error} When the parent resolves outside the store.
+   */
+  const assertInside = (target: string): Promise<boolean> =>
+    assertFolderInside(path.dirname(target))
 
   /**
    * Like {@link assertInside}, for a path whose parents may not exist yet: the nearest parent that
@@ -115,11 +124,13 @@ export function createFileCacheStore(directory: string): FileCacheStore {
    * @throws {Error} When that parent resolves outside the store.
    */
   const assertNearestParentInside = async (target: string): Promise<void> => {
-    // Resolved, so a store path written with `./`, `..` or a trailing slash bounds the walk the same way.
+    // Resolved, so a store path written with `./`, `..` or a trailing slash gives the same parents.
+    // The parents are listed before any check runs, deepest first, so the walk always ends.
     const root = path.resolve(directory)
-    let candidate = path.resolve(path.dirname(target))
-    while (candidate.length > root.length && !(await assertInside(path.join(candidate, "x")))) {
-      candidate = path.dirname(candidate)
+    const segments = path.relative(root, path.resolve(path.dirname(target))).split(path.sep)
+    const parents = segments.map((_, index) => path.join(root, ...segments.slice(0, index + 1)))
+    for (const parent of parents.reverse()) {
+      if (await assertFolderInside(parent)) return
     }
   }
 
@@ -202,7 +213,7 @@ export function createFileCacheStore(directory: string): FileCacheStore {
       }
       const folder = prefix.slice(0, Math.max(0, prefix.lastIndexOf("/")))
       // The walk skips links it meets, but its starting folder is opened by name.
-      if (folder !== "" && !(await assertInside(path.join(locate(folder), "x")))) return []
+      if (folder !== "" && !(await assertFolderInside(locate(folder)))) return []
       const files = await walk(folder)
       return files.filter((file) => file.startsWith(prefix)).sort()
     },

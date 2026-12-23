@@ -175,7 +175,7 @@ describe("judgeAuditFindings() and the remediation time frames", () => {
 })
 
 describe("securityDeps({ remediationDays })", () => {
-  it.each([-1, 1.5, 366, Number.NaN, "14", null])(
+  it.each([-1, 1.5, 366, Number.NaN, Number.POSITIVE_INFINITY, "14", null])(
     "throws a TypeError for a frame that is not a whole number of days from 0 to 365: %j",
     (days) => {
       expect(() =>

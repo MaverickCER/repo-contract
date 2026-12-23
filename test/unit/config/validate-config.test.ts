@@ -894,4 +894,40 @@ describe("validateRepoContractConfig", () => {
       )
     }
   })
+
+  describe("redact", () => {
+    const check = (redact: unknown) => () => {
+      validateRepoContractConfig(malformed({ checks: {}, spawn: okSpawn, env: okEnv, redact }))
+    }
+
+    it("accepts settings with only names, only values, or neither", () => {
+      expect(check({ names: () => true })).not.toThrow()
+      expect(check({ values: ["a"] })).not.toThrow()
+      expect(check({})).not.toThrow()
+    })
+
+    it("rejects null with the object kind in the message", () => {
+      expect(check(null)).toThrow(
+        new InvalidRepoContractConfigError(
+          "redact must be false or an object with names and values, got object.",
+        ),
+      )
+    })
+
+    it("rejects names that is not a function with the exact message", () => {
+      expect(check({ names: "x" })).toThrow(
+        new InvalidRepoContractConfigError(
+          "redact.names must be a function that takes a variable name and returns true for a secret.",
+        ),
+      )
+    })
+
+    it("rejects values holding any non-string", () => {
+      const message = new InvalidRepoContractConfigError(
+        "redact.values must be an array of strings.",
+      )
+      expect(check({ values: ["a", 1] })).toThrow(message)
+      expect(check({ values: "a" })).toThrow(message)
+    })
+  })
 })

@@ -5,6 +5,7 @@ import { InvalidRepoContractConfigError, PolicyThrewError } from "../../../src/e
 import {
   isSecretEnvName,
   redactEvidence,
+  redactResult,
   redactThrown,
   secretsFor,
 } from "../../../src/execution/redact.js"
@@ -106,6 +107,58 @@ describe("redactEvidence", () => {
   })
 })
 
+describe("redactEvidence with secrets", () => {
+  const base = { stdout: "", stderr: "", command: "run", args: [] } as unknown as CheckEvidence
+
+  it("hides a secret in each argument", () => {
+    const evidence = { ...base, args: [`--t=${TOKEN}`, "plain"] } as CheckEvidence
+    expect(redactEvidence(evidence, [TOKEN]).args).toEqual(["--t=[redacted]", "plain"])
+  })
+
+  it("hides a secret in the spawn error", () => {
+    const evidence = { ...base, spawnError: `boom ${TOKEN}` } as CheckEvidence
+    expect(redactEvidence(evidence, [TOKEN]).spawnError).toBe("boom [redacted]")
+  })
+
+  it("adds no spawn error when there was none", () => {
+    const redacted = redactEvidence(base, [TOKEN])
+    expect("spawnError" in redacted).toBe(false)
+  })
+})
+
+describe("redactResult", () => {
+  it("returns the same result when there is nothing to hide", () => {
+    const result = { outcome: "pass", rationale: "ok", fix: { command: "c" } } as const
+    expect(redactResult(result, [])).toBe(result)
+  })
+
+  it("hides a secret in a fix's command and docs, each on its own", () => {
+    const withCommand = redactResult(
+      { outcome: "fail", rationale: "r", fix: { command: `run ${TOKEN}` } },
+      [TOKEN],
+    )
+    expect(withCommand.fix).toEqual({ command: "run [redacted]" })
+    const withDocs = redactResult(
+      { outcome: "fail", rationale: "r", fix: { docs: `see ${TOKEN}` } },
+      [TOKEN],
+    )
+    expect(withDocs.fix).toEqual({ docs: "see [redacted]" })
+    const both = redactResult(
+      { outcome: "fail", rationale: `r ${TOKEN}`, fix: { command: "c", docs: "d" } },
+      [TOKEN],
+    )
+    expect(both).toEqual({
+      outcome: "fail",
+      rationale: "r [redacted]",
+      fix: { command: "c", docs: "d" },
+    })
+  })
+
+  it("adds no fix when there was none", () => {
+    expect("fix" in redactResult({ outcome: "pass", rationale: "ok" }, [TOKEN])).toBe(false)
+  })
+})
+
 describe("a run hides secrets in its evidence", () => {
   it("replaces a secret-named variable's value in stdout, stderr and the arguments", async () => {
     const checks = await run({
@@ -179,6 +232,22 @@ describe("a run hides secrets in its evidence", () => {
       { redact: false },
     )
     expect(checks.leak?.stdout).toBe(`${TOKEN}\n`)
+  })
+
+  it("collects no value to hide with redact: false, so any text stays as printed", async () => {
+    const text = "Stryker was here"
+    const { evidence, verdict } = await runRepoContract({
+      spawn: testSpawn,
+      env: { ...testEnv, GITHUB_TOKEN: TOKEN },
+      redact: false,
+      checks: {
+        plain: echo(`console.log(${JSON.stringify(text)})`, {
+          policy: () => ({ outcome: "pass", rationale: text }),
+        }),
+      },
+    })
+    expect(evidence.checks.plain.stdout).toBe(`${text}\n`)
+    expect(verdict.checks.plain.rationale).toBe(text)
   })
 
   it("hides nothing a check was not given, with inheritEnv: false", async () => {
@@ -285,6 +354,22 @@ describe("a run hides secrets in the errors a policy throws", () => {
 })
 
 describe("redactThrown", () => {
+  it("does not look inside a thrown value when there are no secrets to hide", () => {
+    let reads = 0
+    const watched = new Proxy(new Error("plain"), {
+      ownKeys(target) {
+        reads += 1
+        return Reflect.ownKeys(target)
+      },
+      getOwnPropertyDescriptor(target, key) {
+        reads += 1
+        return Reflect.getOwnPropertyDescriptor(target, key)
+      },
+    })
+    expect(redactThrown(watched, [])).toBe(watched)
+    expect(reads).toBe(0)
+  })
+
   it("follows cause eight levels below the thrown error and leaves a deeper one as it is", () => {
     const chain = Array.from(
       { length: 10 },
@@ -350,6 +435,83 @@ describe("redactThrown", () => {
       ownKeys: trap,
     })
     expect(redactThrown(proxy, [TOKEN])).toBe(proxy)
+  })
+
+  it("follows errors no deeper than cause: eight levels, then it stops", () => {
+    const chain = Array.from(
+      { length: 10 },
+      (_, level) => new AggregateError([], `level ${String(level)} ${TOKEN}`),
+    )
+    for (const [level, error] of chain.entries()) {
+      if (level > 0) chain[level - 1]?.errors.push(error)
+    }
+    redactThrown(chain[0], [TOKEN])
+    expect(chain.map((error) => error.message)).toEqual([
+      ...Array.from({ length: 9 }, (_, level) => `level ${String(level)} [redacted]`),
+      `level 9 ${TOKEN}`,
+    ])
+  })
+
+  it("visits an error once even when its cause leads back to it", () => {
+    let visits = 0
+    const target = new Error("clean")
+    const proxy = new Proxy(target, {
+      ownKeys: (inner) => {
+        visits += 1
+        return Reflect.ownKeys(inner)
+      },
+    })
+    Object.defineProperty(target, "cause", { value: proxy, writable: true })
+    redactThrown(proxy, [TOKEN])
+    expect(visits).toBe(1)
+  })
+
+  it("skips a field whose descriptor cannot be read and goes on with the rest", () => {
+    const target = Object.assign(new Error("clean"), { odd: "x", later: `then ${TOKEN}` })
+    const proxy = new Proxy(target, {
+      getOwnPropertyDescriptor: (inner, key) =>
+        key === "odd" ? undefined : Reflect.getOwnPropertyDescriptor(inner, key),
+    })
+    redactThrown(proxy, [TOKEN])
+    expect(target.later).toBe("then [redacted]")
+  })
+
+  it("follows an array only under errors, and ignores an errors field that is not an array", () => {
+    const inner = new Error(`inner ${TOKEN}`)
+    const error = Object.assign(new Error("clean"), {
+      list: [inner],
+      errors: 42,
+      later: `then ${TOKEN}`,
+    })
+    redactThrown(error, [TOKEN])
+    expect(inner.message).toBe(`inner ${TOKEN}`)
+    expect(error.later).toBe("then [redacted]")
+  })
+
+  it("leaves a read-only field that can be redefined as it is, and goes on with the rest", () => {
+    const error = new Error("clean")
+    Object.defineProperty(error, "fixed", {
+      value: `ro ${TOKEN}`,
+      writable: false,
+      configurable: true,
+      enumerable: true,
+    })
+    Object.assign(error, { later: `then ${TOKEN}` })
+    redactThrown(error, [TOKEN])
+    expect((error as Error & { fixed: string }).fixed).toBe(`ro ${TOKEN}`)
+    expect((error as Error & { later: string }).later).toBe("then [redacted]")
+  })
+
+  it("rewrites nothing when no field holds a secret", () => {
+    let definitions = 0
+    const proxy = new Proxy(new Error("clean"), {
+      defineProperty: (inner, key, descriptor) => {
+        definitions += 1
+        return Reflect.defineProperty(inner, key, descriptor)
+      },
+    })
+    redactThrown(proxy, [TOKEN])
+    expect(definitions).toBe(0)
   })
 
   it("leaves a frozen error and a non-string value as they are", () => {

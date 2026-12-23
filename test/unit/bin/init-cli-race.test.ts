@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 // Runs a swap the moment `init` checks a given path for a link, so the path is a regular file at
 // the check and a link at the use.
 const swaps = new Map<string, () => void>()
+const opened: number[] = []
+const closed: number[] = []
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof fs>()
@@ -18,7 +20,22 @@ vi.mock("node:fs", async (importOriginal) => {
       swap?.()
     }
   }) as typeof actual.lstatSync
-  return { ...actual, lstatSync, default: { ...actual, lstatSync } }
+  const openSync = ((...args: Parameters<typeof actual.openSync>) => {
+    const fd = actual.openSync(...args)
+    opened.push(fd)
+    return fd
+  }) as typeof actual.openSync
+  const closeSync = ((fd: number) => {
+    closed.push(fd)
+    actual.closeSync(fd)
+  }) as typeof actual.closeSync
+  return {
+    ...actual,
+    lstatSync,
+    openSync,
+    closeSync,
+    default: { ...actual, lstatSync, openSync, closeSync },
+  }
 })
 
 const { runInit } = await import("../../../bin/init-cli.mjs")
@@ -49,6 +66,8 @@ async function init(dir: string): Promise<{ code: number; err: string }> {
 
 afterEach(() => {
   swaps.clear()
+  opened.length = 0
+  closed.length = 0
 })
 
 describe.skipIf(process.platform === "win32")(
@@ -70,6 +89,37 @@ describe.skipIf(process.platform === "win32")(
       expect(code).toBe(1)
       expect(err).toContain("is a link; init does not read or write through links.")
       expect(fs.existsSync(path.join(dir, "repo-contract.config.mts"))).toBe(false)
+    })
+
+    it("reports the open error, not a link, when package.json is removed after the check", async () => {
+      const dir = fs.mkdtempSync(path.join(tmpdir(), "init-race-"))
+      const packageJson = path.join(dir, "package.json")
+      fs.writeFileSync(packageJson, JSON.stringify({ name: "p" }))
+      swaps.set(packageJson, () => {
+        fs.rmSync(packageJson)
+      })
+
+      const { code, err } = await init(dir)
+
+      expect(code).toBe(1)
+      expect(err).toContain("ENOENT")
+      expect(err).not.toContain("is a link")
+    })
+
+    it("closes every handle it opened, whether the file was read or refused", async () => {
+      const dir = fs.mkdtempSync(path.join(tmpdir(), "init-race-"))
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "p" }))
+      await init(dir)
+      const readable = opened.length
+      expect(readable).toBeGreaterThan(0)
+      expect(closed).toEqual(opened)
+
+      const other = fs.mkdtempSync(path.join(tmpdir(), "init-race-"))
+      fs.mkdirSync(path.join(other, "package.json"))
+      const before = opened.length
+      await init(other)
+      expect(opened.length).toBeGreaterThan(before)
+      expect(closed).toEqual(opened)
     })
 
     it("refuses to write package.json through a link swapped in after it was read", async () => {

@@ -288,3 +288,16 @@ describe("R7b coverage preset", () => {
     }
   })
 })
+
+describe("coverage preset exit code", () => {
+  it("names the reader when it exits non-zero though its summary reads clean", async () => {
+    const result = await coverage().policy(
+      fakeContext(readerEvidence({ total: TOTAL }, { exitCode: 5 })),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "The coverage summary reader exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
+  })
+})

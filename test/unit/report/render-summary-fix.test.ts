@@ -68,3 +68,25 @@ describe("renderMarkdownSummary() with a fix", () => {
     expect(md).toContain("Fix: ``echo `date` <b>@team</b>``")
   })
 })
+
+describe("renderMarkdownSummary() docs link", () => {
+  it("shows text before an https URL as plain text, not a link", () => {
+    const md = renderMarkdownSummary(
+      verdictOf({
+        lint: { outcome: "fail", rationale: "x", fix: { docs: "see https://example.com/a" } },
+      }),
+    )
+    expect(md).toContain("Docs: `see https://example.com/a`")
+    expect(md).not.toContain("<see")
+  })
+
+  it("leaves a blank line after the docs link", () => {
+    const md = renderMarkdownSummary(
+      verdictOf({
+        lint: { outcome: "fail", rationale: "x", fix: { docs: "https://example.com/a" } },
+        types: { outcome: "fail", rationale: "y" },
+      }),
+    )
+    expect(md).toContain("Docs: <https://example.com/a>\n\n#### types")
+  })
+})

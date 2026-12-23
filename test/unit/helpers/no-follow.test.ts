@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import type * as FsPromises from "node:fs/promises"
+import type { FileHandle } from "node:fs/promises"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { plantFifo } from "../../helpers/plant-fifo.js"
 import {
   createExclusiveFile,
@@ -9,9 +11,27 @@ import {
   readRegularFile,
 } from "../../../src/helpers/no-follow.js"
 
+// Every handle `open` returns, with `close` watched, so a test can prove each one is closed.
+const opened = vi.hoisted(() => ({ closes: [] as { close: ReturnType<typeof vi.fn> }[] }))
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>()
+  return {
+    ...actual,
+    open: async (...args: Parameters<typeof actual.open>): Promise<FileHandle> => {
+      const handle = await actual.open(...args)
+      const original = handle.close.bind(handle)
+      const close = vi.fn(original)
+      handle.close = close
+      opened.closes.push({ close })
+      return handle
+    },
+  }
+})
+
 let dir: string
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "rc-no-follow-"))
+  opened.closes.length = 0
 })
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
@@ -21,6 +41,20 @@ describe("readRegularFile", () => {
   it("reads a regular file as UTF-8", async () => {
     await writeFile(path.join(dir, "a.json"), "é{}")
     expect(await readRegularFile(path.join(dir, "a.json"))).toBe("é{}")
+  })
+
+  it("closes the handle after reading a file", async () => {
+    await writeFile(path.join(dir, "a.json"), "{}")
+    await readRegularFile(path.join(dir, "a.json"))
+    expect(opened.closes).toHaveLength(1)
+    expect(opened.closes[0]?.close).toHaveBeenCalledTimes(1)
+  })
+
+  it("closes the handle when the path is not a regular file", async () => {
+    await mkdir(path.join(dir, "sub"))
+    await readRegularFile(path.join(dir, "sub")).catch(() => undefined)
+    expect(opened.closes).toHaveLength(1)
+    expect(opened.closes[0]?.close).toHaveBeenCalledTimes(1)
   })
 
   it("rejects a missing file with ENOENT", async () => {
@@ -57,6 +91,12 @@ describe("createExclusiveFile", () => {
   it("creates a new file with the content", async () => {
     await createExclusiveFile(path.join(dir, "new.tmp"), "data")
     expect(await readFile(path.join(dir, "new.tmp"), "utf8")).toBe("data")
+  })
+
+  it("closes the handle after writing", async () => {
+    await createExclusiveFile(path.join(dir, "new.tmp"), "data")
+    expect(opened.closes).toHaveLength(1)
+    expect(opened.closes[0]?.close).toHaveBeenCalledTimes(1)
   })
 
   it("refuses a path that already holds a file, and leaves it as it was", async () => {

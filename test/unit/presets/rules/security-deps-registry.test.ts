@@ -15,6 +15,7 @@ import {
   createSecurityDepsStub,
   judgeAuditFindings,
   normalizeAuditFindings,
+  remediationFrames,
   SECURITY_DEPS_EXCEPTION_SCHEMA,
   SECURITY_DEPS_POLICY,
   SECURITY_DEPS_REQUIREMENTS,
@@ -590,5 +591,133 @@ describe("the securityDeps preset with a registry", () => {
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
     )
     expect(result.outcome).toBe("fail")
+  })
+})
+
+describe("remediationFrames", () => {
+  it("rejects a value that is not an object with the exact message", () => {
+    expect(() => remediationFrames(null)).toThrow(
+      new TypeError("securityDeps: remediationDays must be an object, got null."),
+    )
+    expect(() => remediationFrames("x")).toThrow(
+      new TypeError('securityDeps: remediationDays must be an object, got "x".'),
+    )
+    expect(() => remediationFrames([7])).toThrow(
+      new TypeError("securityDeps: remediationDays must be an object, got [7]."),
+    )
+  })
+
+  it("puts each given frame over the defaults and freezes the result", () => {
+    const frames = remediationFrames({ high: 7 })
+    expect(frames).toEqual({ high: 7, moderate: 30, low: 90, unknown: 14 })
+    expect(Object.isFrozen(frames)).toBe(true)
+  })
+})
+
+describe("advisory ids read from npm audit", () => {
+  const advisories = (vulnerability: unknown): string[] =>
+    normalizeAuditFindings({ vulnerabilities: { a: vulnerability } }).map((f) => f.advisory)
+
+  it("reads a GHSA id from the last part of the url", () => {
+    expect(advisories({ via: [{ url: "https://github.com/advisories/GHSA-aaaa" }] })).toEqual([
+      "GHSA-aaaa",
+    ])
+  })
+
+  it("reads a numeric source when the entry has no url", () => {
+    expect(advisories({ via: [{ source: 1234, severity: "high" }] })).toEqual(["1234"])
+  })
+
+  it("reads a string source when the entry has no url", () => {
+    expect(advisories({ via: [{ source: "abc" }] })).toEqual(["abc"])
+  })
+
+  it("reads the source when the url ends in a slash", () => {
+    expect(advisories({ via: [{ url: "https://example.com/", source: 99 }] })).toEqual(["99"])
+  })
+
+  it("reads unknown when the entry has neither a url nor a source", () => {
+    expect(advisories({ via: [{ severity: "low" }] })).toEqual(["unknown"])
+    expect(advisories({ via: [{ source: true }] })).toEqual(["unknown"])
+  })
+
+  it("records a path through other packages with their names sorted", () => {
+    expect(advisories({ via: ["zeta", "alpha"] })).toEqual(["via:alpha,zeta"])
+  })
+
+  it("records a named advisory and the path through other packages together", () => {
+    expect(
+      advisories({ via: [{ url: "https://github.com/advisories/GHSA-bbbb" }, "dep"] }),
+    ).toEqual(["GHSA-bbbb", "via:dep"])
+  })
+})
+
+describe("record validation, each field on its own", () => {
+  function validate(change: Record<string, unknown>): readonly string[] {
+    const f = finding("tar", "high")
+    const { id, justification, ...raw } = { ...complete(f), ...change }
+    const errors: string[] = []
+    const record = SECURITY_DEPS_EXCEPTION_SCHEMA.validateRecord(
+      { id, version: 2, justification },
+      raw,
+      0,
+      errors,
+    )
+    expect(record).toBeUndefined()
+    return errors
+  }
+
+  it("names only an empty advisory", () => {
+    expect(validate({ advisory: "" })).toEqual([
+      "exceptions[0].advisory must be a non-empty string.",
+    ])
+  })
+
+  it("names only a bad detected date", () => {
+    expect(validate({ detected: "yesterday" })).toEqual([
+      'exceptions[0].detected must be a date written YYYY-MM-DD (got "yesterday").',
+    ])
+  })
+
+  it("names only a bad published date", () => {
+    expect(validate({ published: "2026-13-45" })).toEqual([
+      'exceptions[0].published must be the advisory\'s publication date written YYYY-MM-DD, or "" until it is known (got "2026-13-45").',
+    ])
+  })
+})
+
+describe("judgeAuditFindings messages and fix", () => {
+  it("adds no published hint when the record has a date but misses other fields", () => {
+    const f = finding("tar", "low")
+    const record = { ...complete(f), justification: "" }
+    expect(judgeAuditFindings([f], registry([record]))).toEqual({
+      outcome: "fail",
+      rationale: [
+        "1 npm audit finding(s) or stale record(s) need attention:",
+        "- security-deps:tar@<1.0.0#GHSA-test [low]: the record is incomplete (missing: justification).",
+      ].join("\n"),
+      fix: { command: "npx repo-contract except 'security-deps:tar@<1.0.0#GHSA-test'" },
+    })
+  })
+
+  it("points --dir at the folder of a registry path written with backslashes", () => {
+    const f = finding("tar", "high")
+    const result = judgeAuditFindings(
+      [f],
+      registry([]),
+      undefined,
+      new Date(),
+      "config\\exceptions\\security-deps.json",
+    )
+    expect(result.fix).toEqual({
+      command:
+        "npx repo-contract except 'security-deps:tar@<1.0.0#GHSA-test' --dir config/exceptions",
+    })
+  })
+
+  it("carries no fix key when every problem needs an upgrade", () => {
+    const f = finding("tar", "critical")
+    const result = judgeAuditFindings([f], registry([complete(f)]))
+    expect(Object.hasOwn(result, "fix")).toBe(false)
   })
 })
