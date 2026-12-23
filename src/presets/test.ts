@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises"
+import { readCheckFile, statCheckFile } from "./shared/check-files.js"
 import type { CheckDefinitionConfig, ParsedOutput } from "../types.js"
 import { exitCodeFailRationale } from "./shared/exit-code-fail-rationale.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
@@ -32,12 +32,17 @@ export const test: CheckDefinitionConfig = {
 
     // A Vitest that dies before writing its report leaves the previous run's file in place. Judging
     // that file would pass a run that tested nothing.
-    const stale = await staleReportFailure(() => stat(REPORT_PATH), result, "Vitest", REPORT_PATH)
+    const stale = await staleReportFailure(
+      () => statCheckFile(result, REPORT_PATH),
+      result,
+      "Vitest",
+      REPORT_PATH,
+    )
     if (stale) return stale
 
     let output: ParsedOutput<unknown>
     try {
-      const raw = await readFile(REPORT_PATH, "utf8")
+      const raw = await readCheckFile(result, REPORT_PATH)
       output = { format: "json", success: true, value: JSON.parse(raw) as unknown }
     } catch (error) {
       // Same rationale evaluateVitestJsonPolicy already produces for a failed

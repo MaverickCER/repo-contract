@@ -1,5 +1,4 @@
-import { stat } from "node:fs/promises"
-import { resolve } from "node:path"
+import { statCheckFile } from "./shared/check-files.js"
 import { exitsWith, reportOf, requiringExit } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import {
@@ -49,7 +48,7 @@ function hasBroken(report: Record<string, unknown>): boolean {
  * and remote links. `--skip node_modules` avoids wasting the crawl on vendored files that were
  * never authored content. A link that answered HTTP 429 passes, since a rate limit says nothing
  * about whether the page exists. A local link linkinator could not serve passes when it exists
- * on disk, resolved from the working directory: linkinator reports a bare directory link as
+ * on disk, resolved from where linkinator ran: linkinator reports a bare directory link as
  * broken, though every git host renders it.
  * @param options - configuration for this check; see {@link BrokenLinksOptions}.
  * @returns the configured check.
@@ -104,11 +103,11 @@ export function brokenLinks(options: BrokenLinksOptions = {}): CheckDefinitionCo
         }
 
         // Probed up front because the judgement is synchronous. Each path is relative and has no
-        // `..` segment, so it resolves inside the working directory.
+        // `..` segment, so it resolves inside the directory linkinator ran in.
         const onDisk = new Set<string>()
         await Promise.all(
           linksToProbe(report.links).map(async (local) => {
-            const found = await stat(resolve(local)).then(
+            const found = await statCheckFile(result, local).then(
               () => true,
               () => false,
             )

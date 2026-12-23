@@ -1,3 +1,4 @@
+import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { InvalidCheckConfigError } from "../../../src/errors.js"
 import type { ActiveCheckHandle, ExecutionCapability } from "../../../src/execution/spawn-check.js"
@@ -21,6 +22,25 @@ async function waitUntil(predicate: () => boolean, deadlineMs = 5000): Promise<v
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
 }
+
+describe("spawnCheck: the check's directory", () => {
+  it("records the check's cwd on its evidence, where the command ran", async () => {
+    const check: CheckDefinition = {
+      run: [process.execPath, "-e", "process.stdout.write(process.cwd())"],
+      cwd: "test",
+      policy: okPolicy,
+    }
+    const evidence = await spawnCheck("id", check, undefined, new Set(), execution)
+    expect(evidence.cwd).toBe("test")
+    expect(evidence.stdout).toBe(path.resolve("test"))
+  })
+
+  it("leaves cwd off the evidence of a check that sets none", async () => {
+    const check: CheckDefinition = { run: [process.execPath, "-e", ""], policy: okPolicy }
+    const evidence = await spawnCheck("id", check, undefined, new Set(), execution)
+    expect(Object.hasOwn(evidence, "cwd")).toBe(false)
+  })
+})
 
 describe("spawnCheck: command resolution", () => {
   it("array-form run is used as argv verbatim, without tokenization", async () => {

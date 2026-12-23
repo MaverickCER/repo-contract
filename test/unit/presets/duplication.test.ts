@@ -15,7 +15,11 @@ import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
 // way to avoid a collision on the filesystem, which this suite shares with
 // the contract that runs it.
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, open: openOver(readFile) }
+})
 
 beforeEach(() => {
   readFile.mockReset()

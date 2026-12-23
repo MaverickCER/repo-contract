@@ -285,6 +285,22 @@ describe("a run hides secrets in the errors a policy throws", () => {
 })
 
 describe("redactThrown", () => {
+  it("follows cause eight levels below the thrown error and leaves a deeper one as it is", () => {
+    const chain = Array.from(
+      { length: 10 },
+      (_, level) => new Error(`level ${String(level)} ${TOKEN}`),
+    )
+    for (const [level, error] of chain.entries()) {
+      if (level > 0)
+        Object.defineProperty(chain[level - 1], "cause", { value: error, writable: true })
+    }
+    redactThrown(chain[0], [TOKEN])
+    expect(chain.map((error) => error.message)).toEqual([
+      ...Array.from({ length: 9 }, (_, level) => `level ${String(level)} [redacted]`),
+      `level 9 ${TOKEN}`,
+    ])
+  })
+
   it("hides a secret in an AggregateError's errors and an error's own string fields, and survives a cycle", () => {
     const loop = new Error(`a ${TOKEN}`) as Error & { self?: unknown; detail?: string }
     loop.self = loop

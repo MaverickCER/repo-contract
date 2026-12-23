@@ -1,3 +1,7 @@
+import { existsSync } from "node:fs"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { securityDeps } from "../../../src/presets/security-deps.js"
 import { fakeContext, fakeCheckEvidence } from "./fixtures.js"
@@ -21,6 +25,28 @@ function withVulns(
 }
 
 describe("securityDeps preset", () => {
+  it("writes its registry under the check's cwd, where npm audit ran", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "rc-security-deps-cwd-"))
+    const registry = ".repo-contract/exceptions/rc-cwd-probe.json"
+    try {
+      const result = await securityDeps({ registry }).policy(
+        fakeContext(
+          fakeCheckEvidence({
+            cwd: dir,
+            output: { format: "json", success: true, value: withVulns({}) },
+          }),
+        ),
+      )
+      expect(result.outcome).toBe("pass")
+      expect(JSON.parse(await readFile(path.join(dir, registry), "utf8"))).toEqual({
+        exceptions: [],
+      })
+      expect(existsSync(registry)).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it("shells out to npm audit --omit=dev --json", () => {
     expect(securityDeps().run).toEqual(["npm", "audit", "--omit=dev", "--json"])
   })

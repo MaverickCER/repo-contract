@@ -702,14 +702,11 @@ export default tseslint.config(
       "src/helpers/file-cache-store.ts",
       // The no-follow open the six helpers above read and write through: the path is theirs.
       "src/helpers/no-follow.ts",
-      // The `crap` preset's `report` option: crap4ts writes there, and the policy reads it back.
-      "src/presets/crap.ts",
-      // The `mutation` preset reads the Stryker report its own `repo-contract mutation run` names.
-      "src/presets/mutation.ts",
-      // `brokenLinks` asks whether a local link linkinator reported broken exists on disk. The
-      // path comes from the repository's own docs and is checked for no `..`, absolute or drive
-      // form first (localLinkPath in src/presets/rules/link-results.ts).
-      "src/presets/broken-links.ts",
+      // The one place a preset's policy reads a file its check's command wrote: a report at a
+      // path the preset or its options name (`crap`'s `report`, the Stryker report `mutation run`
+      // prints), or a local link `brokenLinks` checks, which has no `..`, absolute or drive form
+      // (localLinkPath in src/presets/rules/link-results.ts). Each is joined to the check's `cwd`.
+      "src/presets/shared/check-files.ts",
     ],
     plugins: { "secure-coding": secureCoding, security },
     rules: {

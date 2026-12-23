@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises"
+import { readCheckFile, statCheckFile } from "./shared/check-files.js"
 import { staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { exitCodeFailRationale } from "./shared/exit-code-fail-rationale.js"
@@ -51,12 +51,9 @@ export interface DuplicationOptions {
   readonly maxPercentage?: number
 }
 
-// Kept in lockstep with the `--output reports/jscpd` argument below. Both are
-// relative and resolve against the *host* process's cwd, not the check's
-// `cwd` option. jscpd writes here and this policy's `readFile` reads from here.
-// A check configured with a different `cwd` would look in the wrong place.
-// This preset does not expose an output-path option: a consumer needing one
-// runs jscpd via a custom `run`/`policy` instead.
+// Kept in lockstep with the `--output reports/jscpd` argument below. Both are relative to where
+// jscpd runs: the check's `cwd` when it sets one. This preset does not expose an output-path
+// option: a consumer needing one runs jscpd via a custom `run`/`policy` instead.
 const REPORT_PATH = "reports/jscpd/jscpd-report.json"
 
 // jscpd's JSON reporter writes its report to disk. It never prints JSON to
@@ -95,7 +92,12 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
       const terminated = checkTerminatedAbnormally(result, "jscpd")
       if (terminated) return terminated
 
-      const stale = await staleReportFailure(() => stat(REPORT_PATH), result, "jscpd", REPORT_PATH)
+      const stale = await staleReportFailure(
+        () => statCheckFile(result, REPORT_PATH),
+        result,
+        "jscpd",
+        REPORT_PATH,
+      )
       if (stale) return stale
 
       const parsed = await readJsonReport<JscpdReport>(
@@ -106,7 +108,7 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
         // `toString()` encoding is itself utf8, so parsing succeeds
         // identically either way. No test can observe a difference through
         // this policy's output.
-        () => readFile(REPORT_PATH, "utf8"),
+        () => readCheckFile(result, REPORT_PATH),
         "jscpd did not produce its expected JSON report.",
         "jscpd produced invalid JSON evidence.",
       )

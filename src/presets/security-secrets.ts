@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises"
+import { readCheckFile, statCheckFile } from "./shared/check-files.js"
 import { requiringExit, staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
@@ -36,7 +36,7 @@ export const securitySecrets: CheckDefinitionConfig = {
     if (terminated) return terminated
 
     const stale = await staleReportFailure(
-      () => stat("reports/secretlint.json"),
+      () => statCheckFile(result, "reports/secretlint.json"),
       result,
       "Secretlint",
       "reports/secretlint.json",
@@ -46,7 +46,7 @@ export const securitySecrets: CheckDefinitionConfig = {
     const parsed = await readJsonReport<readonly SecretlintResult[]>(
       // Provably equivalent, not a coverage gap: see the identical
       // comment in src/presets/duplication.ts for why.
-      () => readFile("reports/secretlint.json", "utf8"),
+      () => readCheckFile(result, "reports/secretlint.json"),
       "Secretlint did not produce its expected JSON report.",
       "Secretlint produced invalid JSON evidence.",
     )

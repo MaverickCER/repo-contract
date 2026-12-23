@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises"
+import { readCheckFile, statCheckFile } from "./shared/check-files.js"
 import { requiringExit, staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { judgeMarkdownlintExit, markdownlintArguments } from "./rules/markdownlint-exit.js"
@@ -107,7 +107,7 @@ export function markdownlint(options: MarkdownlintOptions = {}): CheckDefinition
       }
 
       const stale = await staleReportFailure(
-        () => stat(REPORT_PATH),
+        () => statCheckFile(result, REPORT_PATH),
         result,
         "markdownlint-cli2",
         REPORT_PATH,
@@ -117,7 +117,7 @@ export function markdownlint(options: MarkdownlintOptions = {}): CheckDefinition
       const parsed = await readJsonReport<readonly MarkdownlintFinding[]>(
         // Provably equivalent, not a coverage gap: see the identical
         // comment in src/presets/duplication.ts for why.
-        () => readFile(REPORT_PATH, "utf8"),
+        () => readCheckFile(result, REPORT_PATH),
         "markdownlint-cli2 did not produce its expected JSON report. Confirm your " +
           ".markdownlint-cli2.jsonc configures outputFormatters to write " +
           `"${REPORT_PATH}" (requires the markdownlint-cli2-formatter-json package).`,

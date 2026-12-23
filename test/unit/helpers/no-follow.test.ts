@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { plantFifo } from "../../helpers/plant-fifo.js"
 import {
   createExclusiveFile,
   isLinkRefused,
@@ -47,7 +47,7 @@ describe("readRegularFile", () => {
     "refuses a FIFO without waiting for a writer",
     async () => {
       const fifo = path.join(dir, "fifo")
-      execFileSync("mkfifo", [fifo])
+      plantFifo(fifo)
       await expect(readRegularFile(fifo)).rejects.toMatchObject({ code: "ENOTREG" })
     },
   )

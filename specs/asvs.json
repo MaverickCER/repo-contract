@@ -5462,6 +5462,10 @@
         {
           "test": "test/unit/bin/init-cli-race.test.ts",
           "title": "refuses to write package.json through a link swapped in after it was read"
+        },
+        {
+          "test": "test/unit/presets/shared/check-files.test.ts",
+          "title": "refuses a link in place of a report, so the policy never reads the file it points at"
         }
       ]
     },

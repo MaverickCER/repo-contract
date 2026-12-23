@@ -9,11 +9,16 @@ import { fakeCheckEvidence, fakeContext } from "./fixtures.js"
  * report before it dies. No preset may pass or warn on either.
  */
 const files = vi.hoisted(() => ({ text: "", mtimeMs: 0 }))
-vi.mock("node:fs/promises", async (original) => ({
-  ...(await original<typeof FsPromises>()),
-  readFile: () => Promise.resolve(files.text),
-  stat: () => Promise.resolve({ mtimeMs: files.mtimeMs }),
-}))
+vi.mock("node:fs/promises", async (original) => {
+  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  const readFile = () => Promise.resolve(files.text)
+  return {
+    ...(await original<typeof FsPromises>()),
+    readFile,
+    open: openOver(readFile),
+    stat: () => Promise.resolve({ mtimeMs: files.mtimeMs }),
+  }
+})
 afterEach(() => {
   files.text = ""
 })

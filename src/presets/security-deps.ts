@@ -1,6 +1,7 @@
 import { exceptionRegistryStandardSchema } from "../helpers/exception-record.js"
 import { exitsWith, reportOf, requiringExit } from "./shared/tool-run.js"
 import { loadAndReconcileExceptionRegistry } from "../helpers/persist-exception-registry.js"
+import { inCheckDirectory } from "./shared/check-files.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
 import {
   auditReportProblem,
@@ -73,8 +74,9 @@ export interface SecurityDepsOptions {
    * The exception registry, such as `".repo-contract/exceptions/security-deps.json"`. With one, a
    * `critical` advisory still fails, and a lower one passes only while a complete record accepts
    * it. The check writes a blank record for each new advisory and fails on a record whose advisory
-   * is gone. An `info` finding warns and gets no record. Defaults to `false`: no registry,
-   * so any low, moderate, high or critical advisory fails.
+   * is gone. An `info` finding warns and gets no record. A relative path is relative to the
+   * check's `cwd`, where `npm audit` runs. Defaults to `false`: no registry, so any low,
+   * moderate, high or critical advisory fails.
    * @defaultValue `false`
    */
   readonly registry?: string | false
@@ -228,7 +230,7 @@ export function securityDeps(options: SecurityDepsOptions = {}): CheckDefinition
 const REGISTRY_SCHEMA = exceptionRegistryStandardSchema(SECURITY_DEPS_EXCEPTION_SCHEMA)
 
 /**
- * @param registry - the registry path, relative to the working directory or absolute.
+ * @param registry - the registry path, relative to the check's `cwd` or absolute.
  * @param frames - remediation days by severity.
  * @returns the check that judges advisories against the registry and writes it back.
  */
@@ -256,8 +258,9 @@ function securityDepsWithRegistry(
         const findings = normalizeAuditFindings(report)
         // An info finding never blocks, so it gets no record to fill in.
         const blocking = findings.filter((finding) => finding.severity !== "info")
+        // Relative to where `npm audit` ran, as every path a check's config names is.
         const persisted = await loadAndReconcileExceptionRegistry(
-          registry,
+          inCheckDirectory(result, registry),
           registry,
           REGISTRY_SCHEMA,
           blocking,

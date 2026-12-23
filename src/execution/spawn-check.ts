@@ -268,8 +268,10 @@ export async function spawnCheck(
   skip = false,
 ): Promise<CheckEvidence> {
   const evidence = await runCheckProcess(checkId, check, runSignal, activeHandles, execution, skip)
+  // A policy that reads a file the command wrote finds it from here, not from the run's directory.
+  const located = check.cwd === undefined ? evidence : { ...evidence, cwd: check.cwd }
   // Hidden here, before anything else sees the evidence: the onEvidence hook, the parser, the policy.
-  return redactEvidence(evidence, execution.secrets ?? [])
+  return redactEvidence(located, execution.secrets ?? [])
 }
 
 /**

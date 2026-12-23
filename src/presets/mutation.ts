@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises"
 import { resolveMutants } from "../affected/mutation-report.js"
 import { parseShardSpec } from "../affected/shard.js"
 import { exceptionRegistryStandardSchema } from "../helpers/exception-record.js"
 import { loadExceptionRegistry } from "../helpers/load-exception-registry.js"
-import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import type { CheckDefinitionConfig, CheckEvidence, PolicyResult } from "../types.js"
 import {
   applyMutationExceptions,
   judgeMutation,
@@ -11,6 +10,7 @@ import {
   readMutationRun,
 } from "./rules/mutation-verdict.js"
 import type { MutationExceptionRecord, MutationRunReport } from "./rules/mutation-verdict.js"
+import { inCheckDirectory, readCheckFile } from "./shared/check-files.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { readJsonReport } from "./shared/read-json-report.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
@@ -174,16 +174,18 @@ async function loadRecords(
  * @param run - the run report.
  * @param minScore - the floor.
  * @param registry - the registry option.
+ * @param result - the check's evidence: the report and registry are found where the command ran.
  * @returns the verdict.
  */
 async function judgeRun(
   run: MutationRunReport,
   minScore: number,
   registry: string | false,
+  result: CheckEvidence,
 ): Promise<PolicyResult> {
   const { report: reportPath } = run
   const parsed = await readJsonReport<unknown>(
-    () => readFile(reportPath, "utf8"),
+    () => readCheckFile(result, reportPath),
     `Mutation: cannot read the Stryker report ${reportPath}.`,
     `Mutation: the Stryker report ${reportPath} is not JSON.`,
   )
@@ -192,7 +194,7 @@ async function judgeRun(
   const resolved = resolveMutants(report)
   if (!resolved.ok) return { outcome: "fail", rationale: `Mutation: ${resolved.error}` }
 
-  const loaded = await loadRecords(registry)
+  const loaded = await loadRecords(registry === false ? false : inCheckDirectory(result, registry))
   if (!loaded.ok) return loaded.result
 
   const applied = applyMutationExceptions(resolved.mutants, loaded.records, {
@@ -299,7 +301,7 @@ export function mutation(options: MutationOptions = {}): CheckDefinitionConfig {
       const verdict: PolicyResult =
         run.state === "nothing-to-mutate"
           ? { outcome: "pass", rationale: `Mutation: ${run.message}` }
-          : await judgeRun(run, minScore, registry)
+          : await judgeRun(run, minScore, registry, result)
       if (verdict.outcome === "fail" || result.exitCode === expected) return verdict
       return {
         outcome: "fail",

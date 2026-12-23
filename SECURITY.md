@@ -180,14 +180,15 @@ particular:
     untouched, and the run prints a note naming it. It does so only on Vitest 5 or later, and only when it
     recognises both files. `mutation({ patchVitestRunner: false })` or `--no-patch-vitest-runner`
     leaves them as installed.
-  - Links: each exception registry, cache entry and `init` file is opened without following a
-    link at its last path component, then checked and used through that one handle, so a link
+  - Links: each exception registry, cache entry, `init` file and report a preset reads is opened
+    without following a link at its last path component, then checked and used through that one handle, so a link
     swapped in after an earlier check still fails. A temporary file is created exclusively, and
     `rename` replaces a link at the target rather than following it. A directory along the path
     swapped for a link between the containment check and the open is not caught: Node.js has no
     call that opens a path relative to a held directory. Anyone who can swap a directory inside
     the project can already edit the config the run executes. Windows has no no-follow flag, so
-    there the earlier link check is the guard.
+    there the earlier link check is the guard. A report the check's own command reads, such as the
+    coverage summary its `node -e` child reads, is read as that tool reads it.
 
   If you persist evidence (for baseline comparison, audit trails, etc.), you are responsible for
   where it goes and who can read it. That includes whatever secrets a check's captured output
@@ -196,10 +197,11 @@ particular:
 - **You own secret hygiene in check output.** By default a run hides the value of each
   secret-named variable any check was given, and any value you list in `redact.values`. It hides
   them in the evidence, in each policy's rationale and fix, and in an error or string a policy throws
-  ([Secrets in evidence](GUIDE.md#secrets-in-evidence)). It hides exact values only, so a secret
-  printed encoded, one the run was never given, one in a report file on disk, one in a thrown
-  object that is not an error, or one written into a `run` string (which a config error quotes)
-  still shows.
+  ([Secrets in evidence](GUIDE.md#secrets-in-evidence)). It hides exact values only. These still
+  show: a secret printed encoded, one the run was never given, and one in a report file on disk.
+  So does one in a thrown object that is not an error, or in an error more than eight `cause` or
+  `errors` levels below the thrown one. So does one written into a `run` string, which a config
+  error quotes.
   Mind what a configured command might print or write before you persist or transmit it.
 - **You own environment scoping.** `inheritEnv`/`env` are the tools. Deciding what a given check
   actually needs is a per-repository judgment call repo-contract does not make for you.

@@ -961,8 +961,9 @@ readonly registry?: string | false;
 The exception registry, such as `".repo-contract/exceptions/security-deps.json"`. With one, a
 `critical` advisory still fails, and a lower one passes only while a complete record accepts
 it. The check writes a blank record for each new advisory and fails on a record whose advisory
-is gone. An `info` finding warns and gets no record. Defaults to `false`: no registry,
-so any low, moderate, high or critical advisory fails.
+is gone. An `info` finding warns and gets no record. A relative path is relative to the
+check's `cwd`, where `npm audit` runs. Defaults to `false`: no registry, so any low,
+moderate, high or critical advisory fails.
 
 ###### Default Value
 
@@ -1214,7 +1215,7 @@ Broken-link detection via linkinator, recursing through local files and followin
 and remote links. `--skip node_modules` avoids wasting the crawl on vendored files that were
 never authored content. A link that answered HTTP 429 passes, since a rate limit says nothing
 about whether the page exists. A local link linkinator could not serve passes when it exists
-on disk, resolved from the working directory: linkinator reports a bare directory link as
+on disk, resolved from where linkinator ran: linkinator reports a bare directory link as
 broken, though every git host renders it.
 
 #### Parameters

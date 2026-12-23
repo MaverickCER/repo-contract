@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { constants, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { readFile } from "node:fs/promises"
+import { open } from "node:fs/promises"
 import type * as FsPromises from "node:fs/promises"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { mutationExceptionId } from "../../../src/affected/mutation-report.js"
@@ -11,10 +11,10 @@ import type { MutationRunReport } from "../../../src/presets/rules/mutation-verd
 import type { CheckEvidence } from "../../../src/types.js"
 import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
 
-// The real readFile, watched, so a test can see how the preset reads the report.
+// The real open, watched, so a test can see how the preset reads the report.
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
-  return { ...actual, readFile: vi.fn(actual.readFile) }
+  return { ...actual, open: vi.fn(actual.open) }
 })
 
 const dir = mkdtempSync(path.join(tmpdir(), "rc-mutation-preset-"))
@@ -434,13 +434,16 @@ describe("mutation preset", () => {
     ])
   })
 
-  it("reads the Stryker report as UTF-8 text, and adds no exit note for a run with no exit code", async () => {
+  it("reads the Stryker report through a no-follow handle, and adds no exit note for a run with no exit code", async () => {
     const report = write("adopted-killed.json", strykerReport(["Killed"]))
     const result = await verdict(
       { registry: false },
       runReport({ report, state: "adopted", exitCode: null, message: "Adopted the report." }),
     )
-    expect(readFile).toHaveBeenCalledWith(report, "utf8")
+    expect(open).toHaveBeenCalledWith(
+      report,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    )
     expect(result.rationale.split("\n").at(-1)).toBe("Adopted the report.")
   })
 

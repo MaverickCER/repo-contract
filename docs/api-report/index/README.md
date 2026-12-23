@@ -2485,6 +2485,16 @@ readonly completedAt: string;
 
 ISO 8601 timestamp of when the process reached its terminal state.
 
+##### cwd?
+
+```ts
+readonly cwd?: string;
+```
+
+The check's `cwd`, as its config gives it, when it sets one. A policy resolves a file the
+command wrote, such as a report, against it. Absent when the check ran in the run's own
+directory.
+
 ##### durationMs
 
 ```ts

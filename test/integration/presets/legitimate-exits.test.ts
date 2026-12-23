@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { afterAll, afterEach, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { defineRepoContract, runRepoContract } from "../../../src/index.js"
 import { arethetypeswrong } from "../../../src/presets/arethetypeswrong.js"
 import { brokenLinks } from "../../../src/presets/broken-links.js"
@@ -21,10 +21,6 @@ import type { CheckDefinitionConfig } from "../../../src/types.js"
  */
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
 const root = mkdtempSync(path.join(tmpdir(), "rc-exits-"))
-const home = process.cwd()
-afterEach(() => {
-  process.chdir(home)
-})
 afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
@@ -42,11 +38,13 @@ function project(files: Record<string, string>): string {
 
 const PATH = `${path.join(repo, "node_modules", ".bin")}${path.delimiter}${process.env.PATH ?? ""}`
 
-/** Runs one check in `dir` and returns its outcome with the tool's exit code. */
+/**
+ * Runs one check with `cwd: dir` and returns its outcome with the tool's exit code. The policy
+ * finds the tool's report through the check's `cwd`, so the test process never changes directory.
+ */
 async function judge(dir: string, check: CheckDefinitionConfig): Promise<[string, number | null]> {
-  process.chdir(dir)
   const result = await runRepoContract(
-    defineRepoContract({ spawn, env: { PATH }, checks: { check } }),
+    defineRepoContract({ spawn, env: { PATH }, checks: { check: { ...check, cwd: dir } } }),
   )
   const verdict = result.verdict.checks.check
   if (verdict.outcome === "fail") process.stderr.write(`${verdict.rationale}\n`)

@@ -130,7 +130,7 @@ export default defineRepoContract({
 })
 ```
 
-`redact: false` keeps output and rationales exactly as written. JSON output still parses, because `[redacted]` holds no quote. `serializeRun` and `repoContractLogs` write the hidden form. The result cache stores what its caller hands it; `mutation run` stores the Stryker report, which holds no check evidence. Redaction hides exact values only, so a secret a tool prints encoded, such as in base64, still shows. A secret no check's environment or `redact.values` holds is unknown to the run. A report file a check writes to disk stays as the tool wrote it: a policy that reads one gets the raw text, and only its rationale, fix and thrown errors are hidden. Any other object stays untouched, thrown or held in an error's field, because it may be your own, such as a config or request headers. A frozen error, a getter and a read-only field are left as they are too. An invalid config's error quotes the config itself, such as a `run` string, so keep secrets out of `run` and pass them through `env`. Keep secrets out of the commands' output where you can, and give each check only the variables it needs. Storing, rotating and destroying the secrets themselves, in a vault or your CI's secret store, stays your app's job; the `securitySecrets` preset finds any that were committed to source.
+`redact: false` keeps output and rationales exactly as written. JSON output still parses, because `[redacted]` holds no quote. `serializeRun` and `repoContractLogs` write the hidden form. The result cache stores what its caller hands it; `mutation run` stores the Stryker report, which holds no check evidence. Redaction hides exact values only, so a secret a tool prints encoded, such as in base64, still shows. A secret no check's environment or `redact.values` holds is unknown to the run. A report file a check writes to disk stays as the tool wrote it: a policy that reads one gets the raw text, and only its rationale, fix and thrown errors are hidden. Any other object stays untouched, thrown or held in an error's field, because it may be your own, such as a config or request headers. A frozen error, a getter and a read-only field are left as they are too. The run follows `cause` and `errors` eight levels below the thrown error; an error deeper than that keeps its text. An invalid config's error quotes the config itself, such as a `run` string, so keep secrets out of `run` and pass them through `env`. Keep secrets out of the commands' output where you can, and give each check only the variables it needs. Storing, rotating and destroying the secrets themselves, in a vault or your CI's secret store, stays your app's job; the `securitySecrets` preset finds any that were committed to source.
 
 ## The runner and CI integration
 
@@ -403,7 +403,7 @@ Each field is one line; `runRepoContract()` refuses a blank one, a line break or
 
 A policy that _throws_ is different: a thrown or rejected policy represents a bug in policy code, not a failed engineering check. `runRepoContract()` rejects with `PolicyThrewError`, or an `AggregateError` when multiple policies throw.
 
-Other execution options: `cwd`, `env`, `inheritEnv` (defaults to `true`; set `false` for a minimal environment), `timeoutMs`.
+Other execution options: `cwd`, `env`, `inheritEnv` (defaults to `true`; set `false` for a minimal environment), `timeoutMs`. A preset that reads a file its tool wrote, such as a report or a registry, finds it under the check's `cwd`, so a check can run in a package folder of a monorepo. The evidence records that `cwd`.
 
 ### `dependsOn` and `isolated`
 
@@ -800,10 +800,10 @@ Every preset the table above writes with `(options?)` or `(options)` takes optio
 | `securityDeps`     | `registry`          | `false`   | An exception registry for advisories. See below.                                                                                       |
 | `securityDeps`     | `remediationDays`   | see below | Days a record may accept an advisory after its publication, by severity. Needs `registry`.                                             |
 
-A `brokenLinks` start list is crawled in one linkinator run, served from the working directory. A root-relative `/x` link in `docs/` therefore resolves from the repository root. linkinator's Markdown mode is all or nothing, so one `"markdown"` start turns it on for the whole crawl. Two kinds of link pass that linkinator reports broken, and the rationale lists both:
+A `brokenLinks` start list is crawled in one linkinator run, served from the check's directory (its `cwd` when set). A root-relative `/x` link in `docs/` therefore resolves from the repository root. linkinator's Markdown mode is all or nothing, so one `"markdown"` start turns it on for the whole crawl. Two kinds of link pass that linkinator reports broken, and the rationale lists both:
 
 - a link that answered HTTP 429, since a rate limit says nothing about whether the page exists;
-- a local link that exists on disk inside the working directory, such as a bare directory link every git host renders.
+- a local link that exists on disk inside the check's directory, such as a bare directory link every git host renders.
 
 **SecurityDeps with a registry.** `securityDeps({ registry: ".repo-contract/exceptions/security-deps.json" })` lets a complete record accept an advisory:
 
@@ -973,7 +973,7 @@ A check you replace by hand this way keeps the tier's settings in the metadata, 
 
 ### Private packages
 
-On a `private: true` package, Packaging, TypeResolution, BundledDependencies and QuickStart pass as not applicable. They judge a package someone installs, and a private one has no such consumer, so a private app can run `strict`. The tools still run; only the verdict changes. The verdict reads `package.json` in the working directory, not a check's `cwd`. A missing or unreadable manifest counts as public, so the checks still judge.
+On a `private: true` package, Packaging, TypeResolution, BundledDependencies and QuickStart pass as not applicable. They judge a package someone installs, and a private one has no such consumer, so a private app can run `strict`. The tools still run; only the verdict changes. The verdict reads `package.json` where the check ran: its `cwd` when it sets one. A missing or unreadable manifest counts as public, so the checks still judge.
 
 ### Planned checks
 
@@ -1199,9 +1199,9 @@ npx repo-contract affected --mutate --shard 2/3 --timings timings.json     # thi
 
 repo-contract has no built-in baseline system. The core engine does not read or write files on its own initiative. Beyond spawning the commands you configure, it only parses that command's own captured stdout when you set `output: { format: "json" | "text" }`.
 
-Seven published presets (`brokenLinks`, `crap`, `duplication`, `markdownlint`, `mutation`, `securitySecrets`, `test`) also touch the file system in their policy. Four read back the report file their own `run` command wrote: one fixed path each, and no other file. `crap` reads back the report crap4ts wrote, at the path its `report` option names. `mutation` reads the Stryker report its run names, and its `registry` file. `brokenLinks` asks whether each local link linkinator reported broken exists on disk; it never reads a file's contents or looks outside the working directory. `test/unit/docs/preset-file-reads.test.ts` fails when this list disagrees with the presets that import `node:fs`.
+Seven published presets (`brokenLinks`, `crap`, `duplication`, `markdownlint`, `mutation`, `securitySecrets`, `test`) also touch the file system in their policy. Four read back the report file their own `run` command wrote: one fixed path each, and no other file. `crap` reads back the report crap4ts wrote, at the path its `report` option names. `mutation` reads the Stryker report its run names, and its `registry` file. `brokenLinks` asks whether each local link linkinator reported broken exists on disk; it never reads a file's contents or looks outside the check's directory (its `cwd` when set). Each of the seven resolves these paths against that directory, and reads a report without following a link. `test/unit/docs/preset-file-reads.test.ts` fails when this list disagrees with the presets that read a file in their policy.
 
-Two more pieces touch files without importing `node:fs` in a preset. With a `registry`, `securityDeps` writes that one registry file through `repo-contract/helpers`: a blank stub per new advisory. A tier's library-only checks read `package.json` in the working directory to tell whether the package is private.
+Two more pieces touch files without importing `node:fs` in a preset. With a `registry`, `securityDeps` writes that one registry file through `repo-contract/helpers`: a blank stub per new advisory. A tier's library-only checks read `package.json` in the check's directory (its `cwd` when set) to tell whether the package is private. With a relative `registry`, `securityDeps` resolves it against that directory too.
 
 The opt-in pieces added in 0.12.0 write only where you point them:
 

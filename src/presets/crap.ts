@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises"
+import { readCheckFile, statCheckFile } from "./shared/check-files.js"
 import { staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
 import { checkCrapLimits, evaluateCrapReport } from "./rules/crap-report.js"
@@ -117,12 +117,17 @@ export function crap(options: CrapOptions = {}): CheckDefinitionConfig {
         }
       }
 
-      const stale = await staleReportFailure(() => stat(report), result, "crap4ts", report)
+      const stale = await staleReportFailure(
+        () => statCheckFile(result, report),
+        result,
+        "crap4ts",
+        report,
+      )
       if (stale) return stale
 
       const printed = combinedOutput(result)
       const parsed = await readJsonReport<unknown>(
-        () => readFile(report, "utf8"),
+        () => readCheckFile(result, report),
         `crap4ts wrote no readable ${report}. Is ${coverage} there? The tests must run with coverage first.${printed ? `\n${printed}` : ""}`,
         `crap4ts wrote ${report}, but it is not valid JSON.`,
       )

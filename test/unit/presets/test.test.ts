@@ -9,7 +9,11 @@ import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
 // this test suite. File I/O here would race the check. Mocking
 // `node:fs/promises` avoids that collision.
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, open: openOver(readFile) }
+})
 
 beforeEach(() => {
   readFile.mockReset()

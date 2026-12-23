@@ -10,22 +10,16 @@ import type { CheckEvidence, Evidence, PolicyContext } from "../../../src/types.
 // The wrapper and the preset under it read the Stryker report, and the preset reads the mutation
 // registry, through node:fs/promises. The real files are what `npm run contract` writes, so a
 // test must never touch them.
-// The registry loader probes for a symbolic link first; here no path exists to be one. It then
-// reads through a handle from `open`, which serves whatever the `readFile` mock gives.
-const { readFile, lstat, open } = vi.hoisted(() => {
-  const readFile = vi.fn()
-  return {
-    readFile,
-    lstat: () => Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
-    open: (file: string) =>
-      Promise.resolve({
-        stat: () => Promise.resolve({ isFile: () => true }),
-        readFile: () => readFile(file) as Promise<string>,
-        close: () => Promise.resolve(),
-      }),
-  }
+// The registry loader probes for a symbolic link first; here no path exists to be one. Files
+// are read through a no-follow `open`, whose handle serves the `readFile` mock's bytes.
+const { readFile, lstat } = vi.hoisted(() => ({
+  readFile: vi.fn(),
+  lstat: () => Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
+}))
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, lstat, open: openOver(readFile) }
 })
-vi.mock("node:fs/promises", () => ({ readFile, lstat, open }))
 
 const REPORT = "reports/mutation/mutation.json"
 

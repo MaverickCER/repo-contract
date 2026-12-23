@@ -261,7 +261,7 @@
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:@typescript-eslint/unbound-method:test/unit/execution/spawn-check.test.ts:577",
+      "id": "suppression:eslint:@typescript-eslint/unbound-method:test/unit/execution/spawn-check.test.ts:597",
       "version": 2,
       "justification": "`originalAny` stores a reference to `AbortSignal.any`, a static function with no `this` binding to lose -- the rule exists to catch instance methods torn off their receiver, which doesn't apply to a static method reference that is never invoked at all in this test (only saved, then reassigned back onto `AbortSignal.any` to restore it). Identical reasoning to the pre-existing suppression at test/unit/execution/abort-signals.test.ts:6, for the same pattern copied into this file.\n\nAlternatives considered: Wrap the reference in an arrow function (`() => AbortSignal.any(...)`) to sidestep the rule.\n\nRemediation: The reference is never called here -- it is saved and later reassigned back onto `AbortSignal.any` to restore it after the test forces composeSignals' manual-fallback path, so a wrapping arrow function would add indirection purely to satisfy a rule about call-time `this` binding that this code path never exercises.",
       "attempted": "Wrap the reference in an arrow function (`() => AbortSignal.any(...)`) to sidestep the rule.  Remediation: The reference is never called here -- it is saved and later reassigned back onto `AbortSignal.any` to restore it after the test forces composeSignals' manual-fallback path, so a wrapping arrow function would add indirection purely to satisfy a rule about call-time `this` binding that this code path never exercises.",
@@ -270,13 +270,13 @@
       "domain": "eslint",
       "expires": "",
       "file": "test/unit/execution/spawn-check.test.ts",
-      "line": 577,
+      "line": 597,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "@typescript-eslint/unbound-method"
       ],
-      "ruleBroken": "The eslint rule `['@typescript-eslint/unbound-method']` is disabled at test/unit/execution/spawn-check.test.ts:577.",
+      "ruleBroken": "The eslint rule `['@typescript-eslint/unbound-method']` is disabled at test/unit/execution/spawn-check.test.ts:597.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },

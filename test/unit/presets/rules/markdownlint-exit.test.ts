@@ -5,7 +5,11 @@ import { enoentEvidence, fakeCheckEvidence, fakeContext } from "../fixtures.js"
 
 // The JSON verdict reads a fixed report path. markdownlint.test.ts explains why the read is mocked.
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../../helpers/open-over-read-file.js")
+  return { readFile, open: openOver(readFile) }
+})
 
 beforeEach(() => {
   readFile.mockReset()

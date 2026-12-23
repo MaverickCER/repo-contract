@@ -131,6 +131,12 @@ export interface CheckEvidence {
   /** Populated only for `status === "spawn_error"`: the underlying Node `ErrnoException`'s structured `.code` (e.g. `"ENOENT"`, `"EACCES"`), when Node provides one. Never populated for any other status. Distinguishes "the executable does not exist" from other spawn failures (permission denied, invalid executable format, etc.) without parsing `spawnError`'s free-text message. */
   readonly spawnErrorCode?: string
   /**
+   * The check's `cwd`, as its config gives it, when it sets one. A policy resolves a file the
+   * command wrote, such as a report, against it. Absent when the check ran in the run's own
+   * directory.
+   */
+  readonly cwd?: string
+  /**
    * The parsed interpretation of `stdout`, present only if this check's config requested a
    * `format`. When that config also supplied `output.schema`, that schema validates (and may
    * transform) a successful parse before it lands here. See this interface's doc comment above
