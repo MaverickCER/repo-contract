@@ -35,6 +35,13 @@ const isScope = (value: string): value is RequestedScope => SCOPES.includes(valu
  * Reads `--scope` and `--base` out of a command line, in both `--flag value` and `--flag=value` forms.
  * @param argv - The arguments, without the executable and script.
  * @returns The requested scope and base, and every other argument in order; or the reason they are unusable.
+ * @example
+ * ```ts
+ * import { parseScopeArgs } from "repo-contract/affected"
+ *
+ * const args = parseScopeArgs(["--scope", "affected", "--base=origin/main"])
+ * if (!args.ok) throw new Error(args.error)
+ * ```
  */
 export function parseScopeArgs(argv: readonly string[]): ParsedScopeArgs {
   const rest: string[] = []
@@ -107,6 +114,13 @@ export interface ResolveScopeInput {
  * @param input - The request and the environment, as data.
  * @returns The scope and why.
  * @throws {Error} If `REPO_CONTRACT_SCOPE` is not one of the three choices.
+ * @example
+ * ```ts
+ * import { resolveScope } from "repo-contract/affected"
+ *
+ * const { scope, reason } = resolveScope({ requested: "auto", env: process.env })
+ * console.log(`Running the ${scope} scope: ${reason}`)
+ * ```
  */
 export function resolveScope(input: ResolveScopeInput): ScopeDecision {
   const { env } = input

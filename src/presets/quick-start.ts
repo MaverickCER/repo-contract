@@ -1,13 +1,20 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import { requiringExit } from "./shared/tool-run.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
 import { checkOptionsObject } from "./rules/option-checks.js"
 
 /** Options accepted by {@link quickStart}. */
 export interface QuickStartOptions {
-  /** The Markdown file that holds the marked quick start, relative to the working directory. Defaults to `"README.md"`. */
+  /**
+   * The Markdown file that holds the marked quick start, relative to the working directory. Defaults to `"README.md"`.
+   * @defaultValue `"README.md"`
+   */
   readonly readme?: string
-  /** Time all of the quick start's commands together may take, in milliseconds. Defaults to `300000` (five minutes). */
+  /**
+   * Time all of the quick start's commands together may take, in milliseconds. Defaults to `300000` (five minutes).
+   * @defaultValue `300000` (five minutes)
+   */
   readonly timeoutMs?: number
 }
 
@@ -96,6 +103,14 @@ function howItEnded(command: CommandResult, timeoutMs: number): string {
  * @param options - configuration for this check; see {@link QuickStartOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
+ * @example
+ * ```ts
+ * import { quickStart } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   "quick-start": quickStart({ readme: "README.md" }),
+ * }
+ * ```
  * @beta
  */
 export function quickStart(options: QuickStartOptions = {}): CheckDefinitionConfig {
@@ -114,7 +129,7 @@ export function quickStart(options: QuickStartOptions = {}): CheckDefinitionConf
     ],
     output: { format: "json" },
     timeoutMs: timeoutMs + PACK_ALLOWANCE_MS,
-    policy: ({ result }): PolicyResult => {
+    policy: requiringExit("repo-contract quick-start", [0], ({ result }): PolicyResult => {
       const missing = checkDependencyInstalled(result, "repo-contract")
       if (missing) return missing
 
@@ -146,6 +161,6 @@ export function quickStart(options: QuickStartOptions = {}): CheckDefinitionConf
           ...output.split("\n").map((line) => `  ${line}`),
         ].join("\n"),
       }
-    },
+    }),
   }
 }

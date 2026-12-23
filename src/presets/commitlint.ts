@@ -48,6 +48,14 @@ function remediation(from: string): string {
  * @param options - configuration for this check; see {@link CommitlintOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
+ * @example
+ * ```ts
+ * import { commitlint } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   commitlint: commitlint(),
+ * }
+ * ```
  * @beta
  */
 export function commitlint(options: CommitlintOptions = {}): CheckDefinitionConfig {

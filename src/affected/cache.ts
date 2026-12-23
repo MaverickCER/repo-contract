@@ -73,9 +73,17 @@ export interface CacheStoreInput {
 
 /** The limits `prune` enforces; an absent limit is not enforced. */
 export interface PruneLimits {
-  /** Entries older than this are removed. */
+  /**
+   * Entries older than this are removed.
+   * No age limit by default.
+   * @defaultValue `undefined` (no age limit)
+   */
   readonly maxAgeMs?: number
-  /** Only this many of the newest entries are kept. */
+  /**
+   * Only this many of the newest entries are kept.
+   * No count limit by default.
+   * @defaultValue `undefined` (no count limit)
+   */
   readonly maxEntries?: number
 }
 
@@ -119,6 +127,16 @@ const byName = (record: Readonly<Record<string, string>>): [string, string][] =>
  * @param input.inputs - Each input's name and a digest of its content.
  * @param input.tools - Each tool's name and version.
  * @returns A 64-character hex digest.
+ * @example
+ * ```ts
+ * import { cacheKey } from "repo-contract/affected"
+ *
+ * const key = cacheKey({
+ *   check: "lint",
+ *   inputs: { "src/index.ts": "<content digest>" },
+ *   tools: { eslint: "9.39.1" },
+ * })
+ * ```
  */
 export function cacheKey(input: {
   readonly check: string
@@ -140,6 +158,13 @@ export function cacheKey(input: {
  * @param input.flag - A mode given on the command line.
  * @returns The mode and why.
  * @throws {Error} If `REPO_CONTRACT_CACHE` is not one of off, ro, rw.
+ * @example
+ * ```ts
+ * import { resolveCacheMode } from "repo-contract/affected"
+ *
+ * const { mode, reason } = resolveCacheMode({ scope: "affected", env: process.env })
+ * console.log(`cache ${mode}: ${reason}`)
+ * ```
  */
 export function resolveCacheMode(input: {
   readonly scope: RunScope
@@ -236,6 +261,17 @@ interface Found {
  * @param options.mode - Whether to read and write.
  * @param options.now - The clock, for an entry's creation time and for pruning by age.
  * @returns The cache.
+ * @example
+ * ```ts
+ * import { cacheKey, createCache } from "repo-contract/affected"
+ * import { createFileCacheStore } from "repo-contract/helpers"
+ *
+ * const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"), mode: "read-write" })
+ * const inputs = { "src/index.ts": "<content digest>" }
+ * const key = cacheKey({ check: "lint", inputs, tools: { eslint: "9.39.1" } })
+ * const found = await cache.lookup("lint", key)
+ * console.log(found)
+ * ```
  */
 export function createCache(options: {
   readonly store: CacheStore

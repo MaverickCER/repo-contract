@@ -36,6 +36,12 @@ export const LOOSENING_RULES: readonly LooseningRule[] = [
  * @param baseline - the baseline's value, or `undefined` when the baseline does not judge it.
  * @param value - the config's value, or `undefined` when the config does not judge it.
  * @returns whether the config is stricter, the same or looser.
+ * @example
+ * ```ts
+ * import { compareSetting } from "repo-contract/tiers"
+ *
+ * const comparison = compareSetting("higher-is-stricter", 80, 60) // the coverage floor went down
+ * ```
  */
 export function compareSetting(
   direction: LooseningDirection,

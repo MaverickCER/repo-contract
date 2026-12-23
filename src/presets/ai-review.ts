@@ -48,9 +48,13 @@ export interface AiReviewOptions {
    * place of the text, for an agent that reads its prompt from a file. The default prompt asks for
    * {@link AiReviewReply} and shows an example of it. A replacement must ask for the same shape, or
    * every reply goes to `fallback`.
+   * @defaultValue a prompt that asks for `AiReviewReply` and shows an example
    */
   readonly prompt?: string | { readonly file: string }
-  /** Files the review is limited to, listed at the end of a string prompt. Empty by default: the agent reviews the repository's changes. */
+  /**
+   * Files the review is limited to, listed at the end of a string prompt. Empty by default: the agent reviews the repository's changes.
+   * @defaultValue `[]` (the repository's changes)
+   */
   readonly files?: readonly string[]
   /**
    * Environment variables the agent authenticates with, by name, for example
@@ -59,22 +63,37 @@ export interface AiReviewOptions {
    * enters the command line, and every occurrence of it in a reason is replaced with `[redacted]`.
    * The evidence keeps the agent's stdout and stderr, so a value the agent prints lands there.
    * A name whose value is `undefined` or `""` is left unset and turns a `pass` into a `warn`.
+   * Defaults to `{}`: the agent gets no credentials from the check.
+   * @defaultValue `{}`
    */
   readonly credentials?: Readonly<Record<string, string | undefined>>
-  /** An `error` finding at or above this confidence fails the check; below it, the finding warns. From 0 to 1. Defaults to `0.8`. */
+  /**
+   * An `error` finding at or above this confidence fails the check; below it, the finding warns. From 0 to 1. Defaults to `0.8`.
+   * @defaultValue `0.8`
+   */
   readonly errorThreshold?: number
   /**
    * The review used when the output cannot be parsed into an {@link AiReviewReply}. Defaults to one
    * `warn` finding (rule `unparsed-output`, score 1) whose reason is "the reviewer's output could
    * not be parsed", so an unusable reply never passes silently. An `error` finding at score 1 here
    * makes an unusable reply fail the check.
+   * @defaultValue one `warn` finding, rule `unparsed-output`, score 1
    */
   readonly fallback?: AiReviewReply
-  /** How the reasons name the reviewer. Defaults to `"The AI reviewer"`. */
+  /**
+   * How the reasons name the reviewer. Defaults to `"The AI reviewer"`.
+   * @defaultValue `"The AI reviewer"`
+   */
   readonly label?: string
-  /** Milliseconds before the agent's process is stopped and the check fails. Defaults to `600_000` (10 minutes). */
+  /**
+   * Milliseconds before the agent's process is stopped and the check fails. Defaults to `600_000` (10 minutes).
+   * @defaultValue `600_000` (10 minutes)
+   */
   readonly timeoutMs?: number
-  /** The agent's working directory. Defaults to the runner's. */
+  /**
+   * The agent's working directory. Defaults to the runner's.
+   * @defaultValue the runner's working directory
+   */
   readonly cwd?: string
 }
 
@@ -296,18 +315,22 @@ function redact(text: string, secrets: readonly string[]): string {
  * findings only. Each reason lists every `warn` and `error` finding with its file, line, rule and
  * confidence.
  * A timeout, a missing agent or a process killed by a signal fails. A non-zero exit code alone
- * does not: a well-formed reply still counts, and an unreadable one names the code. The tests prove
- * the parsing and the policy; they do not prove a model's judgement.
+ * does not: a well-formed reply still counts, and an unreadable one names the code. The tests check
+ * the parsing and the policy; they do not check a model's judgement.
  * @param options - The agent to run and how to judge it; see {@link AiReviewOptions}.
  * @returns The configured check.
  * @throws {TypeError} When `options` is not an object.
  * @example
  * ```ts
- * aiReview: aiReview({
- *   agent: ["claude", "-p", "{prompt}"],
- *   credentials: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY },
- *   errorThreshold: 0.8,
- * }),
+ * import { aiReview } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   "ai-review": aiReview({
+ *     agent: ["claude", "-p", "{prompt}"],
+ *     credentials: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY },
+ *     errorThreshold: 0.8,
+ *   }),
+ * }
  * ```
  * @beta
  */
@@ -389,6 +412,15 @@ export function aiReview(options: AiReviewOptions): CheckDefinitionConfig {
       )
     }
     const verdict = judge(parsed.ok ? parsed.reply : fallback, errorThreshold, label)
+    if (result.exitCode !== 0 && verdict.outcome !== "fail") {
+      return {
+        outcome: "fail",
+        rationale: [
+          ...notes,
+          `${label} exited ${String(result.exitCode)} so this run has no review to trust.`,
+        ].join("\n"),
+      }
+    }
     return {
       outcome: missing.length > 0 && verdict.outcome === "pass" ? "warn" : verdict.outcome,
       rationale: [...notes, verdict.rationale].join("\n"),

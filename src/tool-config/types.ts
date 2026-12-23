@@ -21,13 +21,27 @@ export interface EntryPoint {
 export interface ToolConfigOptions {
   /** The parsed package.json. Its `exports` decide the entry points. */
   readonly manifest: PackageManifest
-  /** The source file per `exports` subpath, where the convention does not hold, such as `{ ".": "src/runtime/index.ts" }`. */
+  /**
+   * The source file per `exports` subpath, where the convention does not hold, such as `{ ".": "src/runtime/index.ts" }`.
+   * Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+   * @defaultValue `{}`
+   */
   readonly sources?: Readonly<Record<string, string>>
-  /** The source directory. Defaults to `"src"`. */
+  /**
+   * The source directory. Defaults to `"src"`.
+   * @defaultValue `"src"`
+   */
   readonly srcDir?: string
-  /** Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to {@link DEFAULT_EXCLUDE}. */
+  /**
+   * Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to {@link DEFAULT_EXCLUDE}.
+   * Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+   * @defaultValue `[]`
+   */
   readonly exclude?: readonly string[]
-  /** Whether a file exists, relative to the working directory. Defaults to `node:fs`'s `existsSync`; tests pass their own. */
+  /**
+   * Whether a file exists, relative to the working directory. Defaults to `node:fs`'s `existsSync`; tests pass their own.
+   * @defaultValue `existsSync` from `node:fs`
+   */
   readonly exists?: (path: string) => boolean
 }
 

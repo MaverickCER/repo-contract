@@ -10,6 +10,7 @@
  */
 
 export { defineRepoContract } from "./config/define-repo-contract.js"
+export { isSecretEnvName } from "./execution/redact.js"
 export { runRepoContract } from "./run-repo-contract.js"
 export { renderMarkdownSummary, serializeRun } from "./report/render-summary.js"
 export type { RenderMarkdownSummaryOptions } from "./report/render-summary.js"
@@ -41,8 +42,10 @@ export type {
   ParsedOutputSuccess,
   Policy,
   PolicyContext,
+  PolicyFix,
   PolicyOutcome,
   PolicyResult,
+  RedactSettings,
   RepoContractConfig,
   RunRepoContractOptions,
   Spawner,

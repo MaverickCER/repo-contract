@@ -319,6 +319,19 @@ describe("aiReview: reading the output", () => {
     expect(result.outcome).toBe("fail")
   })
 
+  it("keeps the review's own verdict when a failing review comes with a non-zero exit", async () => {
+    const result = await judge({ stdout: reply(finding("error", 0.9)), exitCode: 1 })
+    expect(result.rationale).not.toContain("exited")
+    expect(result.rationale).toContain("error-rule")
+  })
+
+  it("fails a passing review when the agent exited non-zero, naming the exit code", async () => {
+    expect(await judge({ stdout: reply(), exitCode: 2 })).toEqual({
+      outcome: "fail",
+      rationale: "The AI reviewer exited 2 so this run has no review to trust.",
+    })
+  })
+
   it("never slices JSON that parsed whole but is off-shape", async () => {
     const stdout = `{"findings": "none", "summary": {"score": 1}}`
     expect((await output(stdout)).rationale.split("\n")[0]).toBe(

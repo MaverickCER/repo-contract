@@ -101,7 +101,7 @@
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:@typescript-eslint/only-throw-error:test/unit/policy/run-policies.test.ts:432",
+      "id": "suppression:eslint:@typescript-eslint/only-throw-error:test/unit/policy/run-policies.test.ts:444",
       "version": 2,
       "justification": "This test verifies runPolicies preserves a non-Error thrown value verbatim as PolicyThrewError's `cause` -- throwing a string is the deliberate, minimal input needed to exercise that path.\n\nAlternatives considered: Throw an Error instance instead of a raw string.\n\nRemediation: An Error instance is already covered by the adjacent 'preserves the original error as cause' test above this one; this test exists specifically to prove non-Error throws are also preserved verbatim rather than coerced or wrapped, which requires actually throwing a non-Error value.",
       "attempted": "Throw an Error instance instead of a raw string.  Remediation: An Error instance is already covered by the adjacent 'preserves the original error as cause' test above this one; this test exists specifically to prove non-Error throws are also preserved verbatim rather than coerced or wrapped, which requires actually throwing a non-Error value.",
@@ -110,13 +110,13 @@
       "domain": "eslint",
       "expires": "",
       "file": "test/unit/policy/run-policies.test.ts",
-      "line": 432,
+      "line": 444,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "@typescript-eslint/only-throw-error"
       ],
-      "ruleBroken": "The eslint rule `['@typescript-eslint/only-throw-error']` is disabled at test/unit/policy/run-policies.test.ts:432.",
+      "ruleBroken": "The eslint rule `['@typescript-eslint/only-throw-error']` is disabled at test/unit/policy/run-policies.test.ts:444.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
@@ -201,7 +201,7 @@
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:@typescript-eslint/prefer-promise-reject-errors:test/unit/helpers/write-exception-registry.test.ts:147",
+      "id": "suppression:eslint:@typescript-eslint/prefer-promise-reject-errors:test/unit/helpers/write-exception-registry.test.ts:175",
       "version": 2,
       "justification": "This test's whole purpose is to reject the readFile capability with values that are deliberately NOT Errors -- a bare string and `null` -- to prove `isEnoent`'s `typeof`/`!== null` guards and the `String(error)` fallback never throw a TypeError out of writeExceptionRegistry's `{ ok: false }` path. Wrapping the reason in an Error would defeat the test.\n\nAlternatives considered: Wrap each reason in `new Error(String(reason))` before rejecting, satisfying the rule.\n\nRemediation: Wrapping would make the test exercise only the happy 'error is an Error' path and stop covering the exact non-Error inputs the defensive guards exist for -- the same trade-off, and the same resolution, as the three prefer-promise-reject-errors exceptions recorded for test/unit/helpers/load-exception-registry.test.ts at lines 83, 96, and 108.",
       "attempted": "Wrap each reason in `new Error(String(reason))` before rejecting, satisfying the rule.  Remediation: Wrapping would make the test exercise only the happy 'error is an Error' path and stop covering the exact non-Error inputs the defensive guards exist for -- the same trade-off, and the same resolution, as the three prefer-promise-reject-errors exceptions recorded for test/unit/helpers/load-exception-registry.test.ts at lines 83, 96, and 108.",
@@ -210,13 +210,13 @@
       "domain": "eslint",
       "expires": "",
       "file": "test/unit/helpers/write-exception-registry.test.ts",
-      "line": 147,
+      "line": 175,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "@typescript-eslint/prefer-promise-reject-errors"
       ],
-      "ruleBroken": "The eslint rule `['@typescript-eslint/prefer-promise-reject-errors']` is disabled at test/unit/helpers/write-exception-registry.test.ts:147.",
+      "ruleBroken": "The eslint rule `['@typescript-eslint/prefer-promise-reject-errors']` is disabled at test/unit/helpers/write-exception-registry.test.ts:175.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
@@ -261,7 +261,7 @@
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:@typescript-eslint/unbound-method:test/unit/execution/spawn-check.test.ts:577",
+      "id": "suppression:eslint:@typescript-eslint/unbound-method:test/unit/execution/spawn-check.test.ts:597",
       "version": 2,
       "justification": "`originalAny` stores a reference to `AbortSignal.any`, a static function with no `this` binding to lose -- the rule exists to catch instance methods torn off their receiver, which doesn't apply to a static method reference that is never invoked at all in this test (only saved, then reassigned back onto `AbortSignal.any` to restore it). Identical reasoning to the pre-existing suppression at test/unit/execution/abort-signals.test.ts:6, for the same pattern copied into this file.\n\nAlternatives considered: Wrap the reference in an arrow function (`() => AbortSignal.any(...)`) to sidestep the rule.\n\nRemediation: The reference is never called here -- it is saved and later reassigned back onto `AbortSignal.any` to restore it after the test forces composeSignals' manual-fallback path, so a wrapping arrow function would add indirection purely to satisfy a rule about call-time `this` binding that this code path never exercises.",
       "attempted": "Wrap the reference in an arrow function (`() => AbortSignal.any(...)`) to sidestep the rule.  Remediation: The reference is never called here -- it is saved and later reassigned back onto `AbortSignal.any` to restore it after the test forces composeSignals' manual-fallback path, so a wrapping arrow function would add indirection purely to satisfy a rule about call-time `this` binding that this code path never exercises.",
@@ -270,13 +270,13 @@
       "domain": "eslint",
       "expires": "",
       "file": "test/unit/execution/spawn-check.test.ts",
-      "line": 577,
+      "line": 597,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "@typescript-eslint/unbound-method"
       ],
-      "ruleBroken": "The eslint rule `['@typescript-eslint/unbound-method']` is disabled at test/unit/execution/spawn-check.test.ts:577.",
+      "ruleBroken": "The eslint rule `['@typescript-eslint/unbound-method']` is disabled at test/unit/execution/spawn-check.test.ts:597.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
@@ -321,7 +321,7 @@
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:secure-coding/no-improper-type-validation:src/config/validate-config.ts:340",
+      "id": "suppression:eslint:secure-coding/no-improper-type-validation:src/config/validate-config.ts:342",
       "version": 2,
       "justification": "The rule's underlying premise -- typeof x === \"object\" can silently also match null or an array -- is false for this exact code path: null is already excluded by the preceding `schema === null` short-circuit before this typeof check ever runs, and an array that slips past it (typeof [] === \"object\") is still correctly rejected two lines later when it has no \"~standard\" property, so the bug class this rule guards against cannot actually reach a caller undetected.\n\nAlternatives considered: Rewriting to the rule's own suggested null/array-safe form (value != null && typeof value === \"object\" && !Array.isArray(value)) was already tried and rejected for the sibling case in format-schema-issues.ts, where it was itself flagged as an unreachable condition by @typescript-eslint/no-unnecessary-condition; here the null check is already redundant with the preceding `schema === null` branch, and adding an explicit !Array.isArray(schema) would only duplicate the \"~standard\" property check that already rejects arrays two lines below for the same reason.\n\nRemediation: None needed: the preceding short-circuit already rules out null, and the very next check in this same function already rejects any object (including an array) that lacks a \"~standard\" property, so no runtime gap exists for this rule to actually be guarding.",
       "attempted": "Rewriting to the rule's own suggested null/array-safe form (value != null && typeof value === \"object\" && !Array.isArray(value)) was already tried and rejected for the sibling case in format-schema-issues.ts, where it was itself flagged as an unreachable condition by @typescript-eslint/no-unnecessary-condition; here the null check is already redundant with the preceding `schema === null` branch, and adding an explicit !Array.isArray(schema) would only duplicate the \"~standard\" property check that already rejects arrays two lines below for the same reason.  Remediation: None needed: the preceding short-circuit already rules out null, and the very next check in this same function already rejects any object (including an array) that lacks a \"~standard\" property, so no runtime gap exists for this rule to actually be guarding.",
@@ -330,18 +330,18 @@
       "domain": "eslint",
       "expires": "",
       "file": "src/config/validate-config.ts",
-      "line": 340,
+      "line": 342,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "secure-coding/no-improper-type-validation"
       ],
-      "ruleBroken": "The eslint rule `['secure-coding/no-improper-type-validation']` is disabled at src/config/validate-config.ts:340.",
+      "ruleBroken": "The eslint rule `['secure-coding/no-improper-type-validation']` is disabled at src/config/validate-config.ts:342.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },
     {
-      "id": "suppression:eslint:secure-coding/no-improper-type-validation:src/helpers/load-exception-registry.ts:18",
+      "id": "suppression:eslint:secure-coding/no-improper-type-validation:src/helpers/load-exception-registry.ts:19",
       "version": 2,
       "justification": "The rule's underlying premise -- typeof x === \"object\" can silently also match null or an array -- is false for this exact code: segment's declared type (PropertyKey | StandardSchemaV1.PathSegment) can never be null or an array, only a string/number/symbol or the PathSegment object shape, so the bug class this rule guards against cannot occur here. This is the exact same construct, with the exact same type-level guarantee, already justified for its sibling in src/parsing/format-schema-issues.ts:47 -- this file's own formatIssue is an intentionally independent, much smaller copy (src/helpers/** must not depend on src/parsing/, an internal layer of the root barrel; see specs/decisions/0013-reusable-exception-policy-helper.md) that reproduces the same path-rendering logic and therefore the same rule interaction.\n\nAlternatives considered: Rewriting to the rule's own suggested null/array-safe form (segment != null && typeof segment === \"object\" && !Array.isArray(segment)) was tried directly and is itself flagged by @typescript-eslint/no-unnecessary-condition as an unreachable condition given segment's declared type -- the two rules' suggested fixes are mutually exclusive here, so one must be suppressed.\n\nRemediation: None needed: the type system already rules out the unsafe cases (null, array) this rule exists to catch, so no runtime guard adds real safety beyond what TypeScript already guarantees at every call site.",
       "attempted": "Rewriting to the rule's own suggested null/array-safe form (segment != null && typeof segment === \"object\" && !Array.isArray(segment)) was tried directly and is itself flagged by @typescript-eslint/no-unnecessary-condition as an unreachable condition given segment's declared type -- the two rules' suggested fixes are mutually exclusive here, so one must be suppressed.  Remediation: None needed: the type system already rules out the unsafe cases (null, array) this rule exists to catch, so no runtime guard adds real safety beyond what TypeScript already guarantees at every call site.",
@@ -350,13 +350,13 @@
       "domain": "eslint",
       "expires": "",
       "file": "src/helpers/load-exception-registry.ts",
-      "line": 18,
+      "line": 19,
       "residualRisk": "The rule no longer covers this line, so a later change to it is not flagged by that rule.",
       "revisitWhen": "The code at this location changes, or the rule or the upstream shape it mirrors changes.",
       "rule": [
         "secure-coding/no-improper-type-validation"
       ],
-      "ruleBroken": "The eslint rule `['secure-coding/no-improper-type-validation']` is disabled at src/helpers/load-exception-registry.ts:18.",
+      "ruleBroken": "The eslint rule `['secure-coding/no-improper-type-validation']` is disabled at src/helpers/load-exception-registry.ts:19.",
       "verificationMethod": "static-reasoning",
       "whyPreferable": "The suppression, with its reason recorded, is preferable to restructuring the code in the way the justification rules out."
     },

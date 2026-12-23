@@ -88,6 +88,16 @@ function stringOr(value: unknown): string | undefined {
  * Reads every mutant of a Stryker JSON report (schema version 1 or 2).
  * @param report - the parsed report.
  * @returns the mutants in file then report order, or why the report cannot be read.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { mutationExceptionId, resolveMutants } from "repo-contract/affected"
+ *
+ * const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
+ * if (!resolved.ok) throw new Error(resolved.error)
+ * const survivors = resolved.mutants.filter((mutant) => mutant.status === "Survived")
+ * for (const mutant of survivors) console.log(mutationExceptionId(mutant))
+ * ```
  */
 export function resolveMutants(
   report: unknown,
@@ -136,6 +146,17 @@ export function resolveMutants(
  * matches internal-package-contract's, so existing `mutation.json` records keep their ids.
  * @param mutant - the identity fields.
  * @returns the id.
+ * @example
+ * ```ts
+ * import { mutationExceptionId } from "repo-contract/affected"
+ *
+ * const id = mutationExceptionId({
+ *   file: "src/math.ts",
+ *   mutator: "ArithmeticOperator",
+ *   original: "a + b",
+ *   replacement: "a - b",
+ * }) // "mutation:src/math.ts:ArithmeticOperator:<12 hex digits>"
+ * ```
  */
 export function mutationExceptionId(mutant: MutantIdentity): string {
   const digest = hashRequirementFields(mutant, ["original", "replacement"], (identity, field) =>
@@ -149,6 +170,15 @@ export function mutationExceptionId(mutant: MutantIdentity): string {
  * @param mutants - a report's mutants.
  * @param id - a `mutation:` id.
  * @returns the first mutant with that id, or `undefined`.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { findMutantById, resolveMutants } from "repo-contract/affected"
+ *
+ * const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
+ * const mutant = resolved.ok ? findMutantById(resolved.mutants, process.argv[2] ?? "") : undefined
+ * if (mutant !== undefined) console.log(`${mutant.file}:${mutant.line}`)
+ * ```
  */
 export function findMutantById(
   mutants: readonly ResolvedMutant[],

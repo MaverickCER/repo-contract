@@ -42,6 +42,11 @@ readonly exclude?: readonly string[];
 ```
 
 Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
 
 ###### Inherited from
 
@@ -65,6 +70,10 @@ Whether a file exists, relative to the working directory. Defaults to `node:fs`'
 
 `boolean`
 
+###### Default Value
+
+`existsSync` from `node:fs`
+
 ###### Inherited from
 
 [`ToolConfigOptions`](../tool-config.md#toolconfigoptions).[`exists`](../tool-config.md#exists-1)
@@ -76,6 +85,7 @@ readonly extraEntries?: readonly string[];
 ```
 
 More entry files, such as scripts and bins.
+Defaults to `[]`: only the `exports` entries.
 
 ##### manifest
 
@@ -96,6 +106,11 @@ readonly sources?: Readonly<Record<string, string>>;
 ```
 
 The source file per `exports` subpath, where the convention does not hold, such as `{ ".": "src/runtime/index.ts" }`.
+Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+
+###### Default Value
+
+`{}`
 
 ###### Inherited from
 
@@ -108,6 +123,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ###### Inherited from
 
@@ -123,6 +142,8 @@ function knipConfig(options): KnipConfigFragment;
 
 **`Beta`**
 
+Builds knip settings whose entries are the package's `exports`, so knip reports code no entry point reaches.
+
 #### Parameters
 
 | Parameter | Type | Description |
@@ -134,3 +155,17 @@ function knipConfig(options): KnipConfigFragment;
 [`KnipConfigFragment`](#knipconfigfragment)
 
 the knip settings, with each entry listed once.
+
+#### Example
+
+```ts
+// knip.config.ts
+import { readFileSync } from "node:fs"
+import { knipConfig } from "repo-contract/config/knip"
+
+const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+export default knipConfig({
+  manifest: manifest as { exports?: unknown },
+  extraEntries: ["scripts/*.mjs"],
+})
+```

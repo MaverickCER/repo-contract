@@ -33,6 +33,10 @@ Whether a file exists, relative to the working directory. Defaults to `node:fs`'
 
 `boolean`
 
+###### Default Value
+
+`existsSync` from `node:fs`
+
 ##### sources?
 
 ```ts
@@ -40,6 +44,11 @@ readonly sources?: Readonly<Record<string, string>>;
 ```
 
 The source file per `exports` subpath, where the convention does not hold.
+Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+
+###### Default Value
+
+`{}`
 
 ##### srcDir?
 
@@ -48,6 +57,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ***
 
@@ -139,6 +152,11 @@ readonly exclude?: readonly string[];
 ```
 
 Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
 
 ##### exists?
 
@@ -158,6 +176,10 @@ Whether a file exists, relative to the working directory. Defaults to `node:fs`'
 
 `boolean`
 
+###### Default Value
+
+`existsSync` from `node:fs`
+
 ##### manifest
 
 ```ts
@@ -173,6 +195,11 @@ readonly sources?: Readonly<Record<string, string>>;
 ```
 
 The source file per `exports` subpath, where the convention does not hold, such as `{ ".": "src/runtime/index.ts" }`.
+Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+
+###### Default Value
+
+`{}`
 
 ##### srcDir?
 
@@ -181,6 +208,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ## Variables
 
@@ -224,6 +255,16 @@ the entry points in `exports` order.
 when `sources` names a subpath with no code entry, when a wildcard subpath has
 a JavaScript target (one entry cannot stand for many files), or when two subpaths build one file.
 
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { entries } from "repo-contract/config"
+
+const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+for (const entry of entries(manifest as { exports?: unknown })) console.log(entry.source)
+```
+
 ***
 
 ### excludeGlobs()
@@ -251,6 +292,14 @@ the merged list, a new array on every call.
 
 on a blank glob or one that starts with `!`.
 
+#### Example
+
+```ts
+import { excludeGlobs } from "repo-contract/config"
+
+const exclude = excludeGlobs(["src/generated/**"]) // the defaults plus yours
+```
+
 ***
 
 ### negateGlobs()
@@ -258,6 +307,8 @@ on a blank glob or one that starts with `!`.
 ```ts
 function negateGlobs(globs): readonly string[];
 ```
+
+Turns globs to leave out into the `!glob` form tools such as Stryker and knip read in an include list.
 
 #### Parameters
 
@@ -274,3 +325,11 @@ each glob prefixed with `!`, for Stryker's `mutate` and knip's `project`.
 #### Throws
 
 on a blank glob or one that already starts with `!`.
+
+#### Example
+
+```ts
+import { excludeGlobs, negateGlobs } from "repo-contract/config"
+
+const project = ["src/**", ...negateGlobs(excludeGlobs())]
+```

@@ -24,6 +24,17 @@ export interface CanaryResult {
  * would have shipped. Run it on merges to the main branch, where both answers exist.
  * @param input - The affected tests, all tests and the full run's failures.
  * @returns Whether the narrow scope was sound, and which tests escaped it.
+ * @example
+ * ```ts
+ * import { findEscapes } from "repo-contract/affected"
+ *
+ * const { clean, escapes } = findEscapes({
+ *   affectedTests: ["test/math.test.ts"],
+ *   allTests: ["test/math.test.ts", "test/io.test.ts"],
+ *   failedInFullRun: ["test/io.test.ts"],
+ * })
+ * if (!clean) console.log(`The affected run missed: ${escapes.join(", ")}`)
+ * ```
  */
 export function findEscapes(input: CanaryInput): CanaryResult {
   const affected = new Set(input.affectedTests)

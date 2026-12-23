@@ -103,5 +103,5 @@ runs the package's real command line.
 
 ## Where to read more
 
-- [Speed features and their proof](../../GUIDE.md#speed-features-and-their-proof): this walkthrough plus caching, fail-fast, metrics and the soundness check.
+- [Speed features and how they are tested](../../GUIDE.md#speed-features-and-how-they-are-tested): this walkthrough plus caching, fail-fast, metrics and the soundness check.
 - [ADR 0023](../../specs/decisions/0023-speed-features-are-opt-in-and-every-skip-is-visible.md): the design and the rules for widening.

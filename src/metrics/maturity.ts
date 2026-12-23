@@ -69,6 +69,19 @@ function gaps(input: MaturityInput): readonly (readonly string[])[] {
  * - 4 with a clean soundness canary and an evidence manifest.
  * @param input - The facts to judge.
  * @returns The level, and what the next one needs.
+ * @example
+ * ```ts
+ * import { maturityLevel } from "repo-contract/metrics"
+ *
+ * const { level, next } = maturityLevel({
+ *   hasRuns: true,
+ *   pillars: { correctness: 3, security: 2, performance: 0, accessibility: 0, compliance: 1, maintainability: 4 },
+ *   exceptions: { count: 2, budget: 10 },
+ *   zeroTolerance: false,
+ *   manifestPresent: false,
+ * })
+ * if (next !== undefined) console.log(`Level ${next.level} needs: ${next.missing.join(", ")}`)
+ * ```
  */
 export function maturityLevel(input: MaturityInput): MaturityResult {
   const needs = gaps(input)

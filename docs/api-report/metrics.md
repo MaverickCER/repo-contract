@@ -983,6 +983,8 @@ Only runs started at or after this ISO 8601 time.
 type CacheOutcome = "hit" | "miss" | "off";
 ```
 
+How the cache treated a check in a run. `hit` reused a stored result. `miss` found none it could use and ran the check. `off` ran it with the cache turned off.
+
 ***
 
 ### Pillar
@@ -991,6 +993,8 @@ type CacheOutcome = "hit" | "miss" | "off";
 type Pillar = typeof PILLARS[number];
 ```
 
+One of the [PILLARS](#pillars-1): the quality a check declares it protects.
+
 ***
 
 ### Verdict
@@ -998,6 +1002,8 @@ type Pillar = typeof PILLARS[number];
 ```ts
 type Verdict = "pass" | "warn" | "fail";
 ```
+
+A check's outcome in a run record.
 
 ## Variables
 
@@ -1036,6 +1042,23 @@ The manifest.
 
 If the run was not a full, cache-bypassing one, or a check id repeats.
 
+#### Example
+
+```ts
+import { buildEvidenceManifest } from "repo-contract/metrics"
+
+const manifest = buildEvidenceManifest({
+  package: { name: "my-lib", version: "1.4.0" },
+  createdAt: new Date().toISOString(),
+  scope: "full",
+  cache: "bypassed",
+  inputHash: "<digest of the run's inputs>",
+  tools: { node: process.version },
+  subject: { commit: "4d2a9e1", ref: "refs/tags/v1.4.0" },
+  checks: [{ id: "lint", verdict: "pass", evidence: { exitCode: 0 } }],
+})
+```
+
 ***
 
 ### createRunRecord()
@@ -1063,6 +1086,21 @@ The record.
 
 If a field is missing or out of range.
 
+#### Example
+
+```ts
+import { appendFileSync } from "node:fs"
+import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
+
+const record = createRunRecord({
+  startedAt: new Date().toISOString(),
+  durationMs: 4200,
+  scope: "full",
+  checks: [{ id: "lint", durationMs: 900, verdict: "pass", pillar: "maintainability" }],
+})
+appendFileSync(".repo-contract/runs.jsonl", serializeRunRecord(record))
+```
+
 ***
 
 ### maturityLevel()
@@ -1088,6 +1126,21 @@ Computes a maturity level deterministically from recorded facts:
 [`MaturityResult`](#maturityresult)
 
 The level, and what the next one needs.
+
+#### Example
+
+```ts
+import { maturityLevel } from "repo-contract/metrics"
+
+const { level, next } = maturityLevel({
+  hasRuns: true,
+  pillars: { correctness: 3, security: 2, performance: 0, accessibility: 0, compliance: 1, maintainability: 4 },
+  exceptions: { count: 2, budget: 10 },
+  zeroTolerance: false,
+  manifestPresent: false,
+})
+if (next !== undefined) console.log(`Level ${next.level} needs: ${next.missing.join(", ")}`)
+```
 
 ***
 
@@ -1132,6 +1185,16 @@ readonly errors: readonly RunLogError[];
 readonly records: readonly RunRecord[];
 ```
 
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { parseRunLog } from "repo-contract/metrics"
+
+const { records, errors } = parseRunLog(readFileSync(".repo-contract/runs.jsonl", "utf8"))
+for (const error of errors) console.warn(`line ${error.line}: ${error.message}`)
+```
+
 ***
 
 ### pillarCoverage()
@@ -1139,6 +1202,8 @@ readonly records: readonly RunRecord[];
 ```ts
 function pillarCoverage(checks): PillarCoverage;
 ```
+
+Counts how many checks protect each pillar and names the pillars nothing protects.
 
 #### Parameters
 
@@ -1152,6 +1217,18 @@ function pillarCoverage(checks): PillarCoverage;
 
 Per pillar, how many checks cover it; which pillars nothing covers; which checks declare none.
 
+#### Example
+
+```ts
+import { pillarCoverage } from "repo-contract/metrics"
+
+const coverage = pillarCoverage([
+  { id: "lint", pillar: "maintainability" },
+  { id: "security-deps", pillar: "security" },
+  { id: "format" },
+])
+```
+
 ***
 
 ### serializeRunRecord()
@@ -1159,6 +1236,8 @@ Per pillar, how many checks cover it; which pillars nothing covers; which checks
 ```ts
 function serializeRunRecord(record): string;
 ```
+
+Writes a run record as one line of the JSON Lines run log.
 
 #### Parameters
 
@@ -1172,6 +1251,20 @@ function serializeRunRecord(record): string;
 
 The record as one JSON line, newline included, ready to append to the log.
 
+#### Example
+
+```ts
+import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
+
+const record = createRunRecord({
+  startedAt: new Date().toISOString(),
+  durationMs: 4200,
+  scope: "full",
+  checks: [{ id: "lint", durationMs: 900, verdict: "pass", pillar: "maintainability" }],
+})
+const line = serializeRunRecord(record) // '{"schemaVersion":1,...}\n'
+```
+
 ***
 
 ### summarizeRuns()
@@ -1179,6 +1272,8 @@ The record as one JSON line, newline included, ready to append to the log.
 ```ts
 function summarizeRuns(records, filter?): RunSummary;
 ```
+
+Counts runs, passes, failures, failures per check and per pillar, and the reasons affected runs widened, over the run log.
 
 #### Parameters
 
@@ -1192,6 +1287,17 @@ function summarizeRuns(records, filter?): RunSummary;
 [`RunSummary`](#runsummary)
 
 The summary.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { parseRunLog, summarizeRuns } from "repo-contract/metrics"
+
+const { records } = parseRunLog(readFileSync(".repo-contract/runs.jsonl", "utf8"))
+const summary = summarizeRuns(records, { since: "2026-12-01", actor: "agent" })
+console.log(`${summary.failed} of ${summary.runs} agent runs failed`)
+```
 
 ***
 
@@ -1217,3 +1323,13 @@ what the manifest recorded.
 [`ManifestVerification`](#manifestverification)
 
 Whether it holds, and every problem found.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { verifyEvidenceManifest } from "repo-contract/metrics"
+
+const result = verifyEvidenceManifest(JSON.parse(readFileSync("evidence/manifest.json", "utf8")))
+if (!result.ok) throw new Error(result.problems.join("\n"))
+```

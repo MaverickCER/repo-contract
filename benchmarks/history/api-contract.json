@@ -14924,6 +14924,427 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2026-12-23T15:56:13.984Z",
+      "gitCommit": "bc46f7ff5ebe1f1e72b82f63ad7cd8cf3a2abf75",
+      "nodeVersion": "v24.24.0",
+      "runner": "GitHub Actions",
+      "cpuModel": "AMD EPYC 7763 64-Core Processor",
+      "versions": {},
+      "measurements": {
+        "end-to-end:baseline": {
+          "n20": {
+            "medianMs": 0.47029599999950733,
+            "inputs": {
+              "export": 20
+            },
+            "stdDevMs": 0.029010716786791593,
+            "p95Ms": 0.5166529999996783,
+            "iterations": 7,
+            "unitsPerSecond": 42526.41
+          },
+          "n40": {
+            "medianMs": 0.6963570000007167,
+            "inputs": {
+              "export": 40
+            },
+            "stdDevMs": 0.016361871340581754,
+            "p95Ms": 0.7208929999997054,
+            "iterations": 5,
+            "unitsPerSecond": 57441.8
+          },
+          "n80": {
+            "medianMs": 1.2003779999995459,
+            "inputs": {
+              "export": 80
+            },
+            "stdDevMs": 0.05403705558407295,
+            "p95Ms": 1.2861470000007102,
+            "iterations": 3,
+            "unitsPerSecond": 66645.67
+          },
+          "n160": {
+            "medianMs": 2.5141550000007555,
+            "inputs": {
+              "export": 160
+            },
+            "stdDevMs": 0.058794709526268814,
+            "p95Ms": 2.5665049999952316,
+            "iterations": 10,
+            "unitsPerSecond": 63639.67
+          },
+          "n320": {
+            "medianMs": 4.39241800000309,
+            "inputs": {
+              "export": 320
+            },
+            "stdDevMs": 0.1396221328054447,
+            "p95Ms": 4.671489000000292,
+            "iterations": 3,
+            "unitsPerSecond": 72852.81
+          },
+          "n640": {
+            "medianMs": 7.157368999993196,
+            "inputs": {
+              "export": 640
+            },
+            "stdDevMs": 0.038908016558629875,
+            "p95Ms": 7.16363999999885,
+            "iterations": 3,
+            "unitsPerSecond": 89418.33
+          },
+          "n1280": {
+            "medianMs": 12.182766999991145,
+            "inputs": {
+              "export": 1280
+            },
+            "stdDevMs": 0.2087439996564522,
+            "p95Ms": 12.537700999993831,
+            "iterations": 3,
+            "unitsPerSecond": 105066.44
+          }
+        },
+        "end-to-end:with-package": {
+          "n20": {
+            "medianMs": 210.99731999999995,
+            "inputs": {
+              "export": 20
+            },
+            "stdDevMs": 12.326549716424628,
+            "p95Ms": 242.77315599999974,
+            "iterations": 7,
+            "unitsPerSecond": 94.79
+          },
+          "n40": {
+            "medianMs": 395.8748830000004,
+            "inputs": {
+              "export": 40
+            },
+            "stdDevMs": 13.699848403348263,
+            "p95Ms": 428.43458700000065,
+            "iterations": 5,
+            "unitsPerSecond": 101.04
+          },
+          "n80": {
+            "medianMs": 769.4351609999994,
+            "inputs": {
+              "export": 80
+            },
+            "stdDevMs": 3.946021518093625,
+            "p95Ms": 774.4321040000013,
+            "iterations": 3,
+            "unitsPerSecond": 103.97
+          },
+          "n160": {
+            "medianMs": 1723.4995290000043,
+            "inputs": {
+              "export": 160
+            },
+            "stdDevMs": 7.940085474386539,
+            "p95Ms": 1736.1975440000024,
+            "iterations": 10,
+            "unitsPerSecond": 92.83
+          },
+          "n320": {
+            "medianMs": 3351.689468000004,
+            "inputs": {
+              "export": 320
+            },
+            "stdDevMs": 15.049311124807284,
+            "p95Ms": 3377.779118999999,
+            "iterations": 3,
+            "unitsPerSecond": 95.47
+          },
+          "n640": {
+            "medianMs": 6907.518408000004,
+            "inputs": {
+              "export": 640
+            },
+            "stdDevMs": 36.473501621384635,
+            "p95Ms": 6965.184759000003,
+            "iterations": 3,
+            "unitsPerSecond": 92.65
+          },
+          "n1280": {
+            "medianMs": 13893.216906000001,
+            "inputs": {
+              "export": 1280
+            },
+            "stdDevMs": 4.164231195999171,
+            "p95Ms": 13895.537930999999,
+            "iterations": 3,
+            "unitsPerSecond": 92.13
+          }
+        },
+        "fn:load-api-model": {
+          "n20": {
+            "medianMs": 11.753456000005826,
+            "inputs": {
+              "export": 20
+            },
+            "stdDevMs": 2.301563907682369,
+            "p95Ms": 14.316325000021607,
+            "iterations": 10,
+            "unitsPerSecond": 1701.63
+          },
+          "n40": {
+            "medianMs": 18.67481199998292,
+            "inputs": {
+              "export": 40
+            },
+            "stdDevMs": 0.8591373536500381,
+            "p95Ms": 19.478000000002794,
+            "iterations": 10,
+            "unitsPerSecond": 2141.92
+          },
+          "n80": {
+            "medianMs": 25.19793500000378,
+            "inputs": {
+              "export": 80
+            },
+            "stdDevMs": 1.16314471306836,
+            "p95Ms": 27.69180599998799,
+            "iterations": 10,
+            "unitsPerSecond": 3174.86
+          },
+          "n160": {
+            "medianMs": 38.73680000001332,
+            "inputs": {
+              "export": 160
+            },
+            "stdDevMs": 2.729100861452103,
+            "p95Ms": 46.048454999981914,
+            "iterations": 10,
+            "unitsPerSecond": 4130.44
+          },
+          "n320": {
+            "medianMs": 58.06201500000316,
+            "inputs": {
+              "export": 320
+            },
+            "stdDevMs": 4.800671293939102,
+            "p95Ms": 65.72608600000967,
+            "iterations": 10,
+            "unitsPerSecond": 5511.35
+          },
+          "n640": {
+            "medianMs": 104.66994299998623,
+            "inputs": {
+              "export": 640
+            },
+            "stdDevMs": 4.439383884664442,
+            "p95Ms": 114.85464399997727,
+            "iterations": 10,
+            "unitsPerSecond": 6114.46
+          },
+          "n1280": {
+            "medianMs": 197.03316700001596,
+            "inputs": {
+              "export": 1280
+            },
+            "stdDevMs": 5.3049176992036475,
+            "p95Ms": 203.72619800001848,
+            "iterations": 9,
+            "unitsPerSecond": 6496.37
+          }
+        },
+        "fn:normalize-api-package": {
+          "n20": {
+            "medianMs": 0.417537999979686,
+            "inputs": {
+              "export": 20
+            },
+            "stdDevMs": 0.03017227840114026,
+            "p95Ms": 0.49182600001222454,
+            "iterations": 10,
+            "unitsPerSecond": 47899.83
+          },
+          "n40": {
+            "medianMs": 0.7513090000138618,
+            "inputs": {
+              "export": 40
+            },
+            "stdDevMs": 1.234316749185502,
+            "p95Ms": 3.818261000007624,
+            "iterations": 10,
+            "unitsPerSecond": 53240.41
+          },
+          "n80": {
+            "medianMs": 1.2440970000170637,
+            "inputs": {
+              "export": 80
+            },
+            "stdDevMs": 0.06033576060588688,
+            "p95Ms": 1.340515999996569,
+            "iterations": 10,
+            "unitsPerSecond": 64303.67
+          },
+          "n160": {
+            "medianMs": 1.3809919999912381,
+            "inputs": {
+              "export": 160
+            },
+            "stdDevMs": 0.2531146249224835,
+            "p95Ms": 2.1927929999947082,
+            "iterations": 10,
+            "unitsPerSecond": 115858.75
+          },
+          "n320": {
+            "medianMs": 2.3760150000161957,
+            "inputs": {
+              "export": 320
+            },
+            "stdDevMs": 0.09392548011883975,
+            "p95Ms": 2.461223999998765,
+            "iterations": 10,
+            "unitsPerSecond": 134679.28
+          },
+          "n640": {
+            "medianMs": 4.763531999982661,
+            "inputs": {
+              "export": 640
+            },
+            "stdDevMs": 0.7678631791965798,
+            "p95Ms": 5.210955000016838,
+            "iterations": 10,
+            "unitsPerSecond": 134354.09
+          },
+          "n1280": {
+            "medianMs": 8.549082000012277,
+            "inputs": {
+              "export": 1280
+            },
+            "stdDevMs": 0.8140103046745808,
+            "p95Ms": 9.672053999995114,
+            "iterations": 10,
+            "unitsPerSecond": 149723.68
+          }
+        },
+        "fn:classify-contract-changes": {
+          "n20": {
+            "medianMs": 186.39486000000034,
+            "inputs": {
+              "export": 20
+            },
+            "stdDevMs": 5.208287574410759,
+            "p95Ms": 197.27714600000763,
+            "iterations": 9,
+            "unitsPerSecond": 107.3
+          },
+          "n40": {
+            "medianMs": 360.4889949999924,
+            "inputs": {
+              "export": 40
+            },
+            "stdDevMs": 5.369217746820099,
+            "p95Ms": 372.47738100000424,
+            "iterations": 5,
+            "unitsPerSecond": 110.96
+          },
+          "n80": {
+            "medianMs": 720.2000249999983,
+            "inputs": {
+              "export": 80
+            },
+            "stdDevMs": 3.7256796382784363,
+            "p95Ms": 720.8696679999994,
+            "iterations": 3,
+            "unitsPerSecond": 111.08
+          },
+          "n160": {
+            "medianMs": 1650.4280110000109,
+            "inputs": {
+              "export": 160
+            },
+            "stdDevMs": 5.822961617489689,
+            "p95Ms": 1653.8607410000113,
+            "iterations": 3,
+            "unitsPerSecond": 96.94
+          },
+          "n320": {
+            "medianMs": 3255.071586999984,
+            "inputs": {
+              "export": 320
+            },
+            "stdDevMs": 7.103106798598648,
+            "p95Ms": 3261.091235,
+            "iterations": 3,
+            "unitsPerSecond": 98.31
+          },
+          "n640": {
+            "medianMs": 6749.545450000005,
+            "inputs": {
+              "export": 640
+            },
+            "stdDevMs": 41.66665640893861,
+            "p95Ms": 6789.99475100002,
+            "iterations": 3,
+            "unitsPerSecond": 94.82
+          },
+          "n1280": {
+            "medianMs": 13622.696752999997,
+            "inputs": {
+              "export": 1280
+            },
+            "stdDevMs": 81.66040435377717,
+            "p95Ms": 13758.697331000003,
+            "iterations": 3,
+            "unitsPerSecond": 93.96
+          }
+        },
+        "end-to-end:overhead": {
+          "n20": {
+            "medianMs": 210.56359199999997,
+            "inputs": {
+              "export": 20
+            },
+            "unitsPerSecond": 94.98
+          },
+          "n40": {
+            "medianMs": 395.20457400000123,
+            "inputs": {
+              "export": 40
+            },
+            "unitsPerSecond": 101.21
+          },
+          "n80": {
+            "medianMs": 768.2792069999978,
+            "inputs": {
+              "export": 80
+            },
+            "unitsPerSecond": 104.13
+          },
+          "n160": {
+            "medianMs": 1721.1312730000027,
+            "inputs": {
+              "export": 160
+            },
+            "unitsPerSecond": 92.96
+          },
+          "n320": {
+            "medianMs": 3347.017979000004,
+            "inputs": {
+              "export": 320
+            },
+            "unitsPerSecond": 95.61
+          },
+          "n640": {
+            "medianMs": 6900.36103900001,
+            "inputs": {
+              "export": 640
+            },
+            "unitsPerSecond": 92.75
+          },
+          "n1280": {
+            "medianMs": 13881.175418999992,
+            "inputs": {
+              "export": 1280
+            },
+            "unitsPerSecond": 92.21
+          }
+        }
+      }
     }
   ]
 }

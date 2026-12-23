@@ -52,6 +52,13 @@ function positiveWholeNumber(name: string, value: number): number {
  * @param options - the source directory, exclude list and run limits.
  * @returns the Stryker settings.
  * @throws {RangeError} when `concurrency` or `timeoutMS` is not a positive whole number.
+ * @example
+ * ```ts
+ * // stryker.config.mjs
+ * import { strykerConfig } from "repo-contract/config/stryker"
+ *
+ * export default { ...strykerConfig({ concurrency: 4 }), thresholds: { break: 80 } }
+ * ```
  * @beta
  */
 export function strykerConfig(options: StrykerConfigOptions = {}): StrykerConfigFragment {

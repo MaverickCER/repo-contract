@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises"
 import { resolveMutants } from "../affected/mutation-report.js"
 import { parseShardSpec } from "../affected/shard.js"
 import { exceptionRegistryStandardSchema } from "../helpers/exception-record.js"
 import { loadExceptionRegistry } from "../helpers/load-exception-registry.js"
-import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import type { CheckDefinitionConfig, CheckEvidence, PolicyResult } from "../types.js"
 import {
   applyMutationExceptions,
   judgeMutation,
@@ -11,6 +10,7 @@ import {
   readMutationRun,
 } from "./rules/mutation-verdict.js"
 import type { MutationExceptionRecord, MutationRunReport } from "./rules/mutation-verdict.js"
+import { inCheckDirectory, readCheckFile } from "./shared/check-files.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { readJsonReport } from "./shared/read-json-report.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
@@ -18,29 +18,61 @@ import { checkOptionsObject } from "./rules/option-checks.js"
 
 /** Options accepted by {@link mutation}. */
 export interface MutationOptions {
-  /** The lowest mutation score that passes, in percent. `100` demands every mutant detected or recorded. Defaults to `80`. */
+  /**
+   * The lowest mutation score that passes, in percent. `100` demands every mutant detected or recorded. Defaults to `80`.
+   * @defaultValue `80`
+   */
   readonly minScore?: number
-  /** The registry of hand-verified mutants. Defaults to `".repo-contract/exceptions/mutation.json"`; `false` reads none. */
+  /**
+   * The registry of hand-verified mutants. Defaults to `".repo-contract/exceptions/mutation.json"`; `false` reads none.
+   * @defaultValue `".repo-contract/exceptions/mutation.json"`
+   */
   readonly registry?: string | false
-  /** Mutate one slice, written `<index>/<total>`. A sharded run cannot call a record stale. */
+  /**
+   * Mutate one slice, written `<index>/<total>`. A sharded run cannot call a record stale.
+   * Not set by default: the whole run happens in one job.
+   * @defaultValue `undefined` (one job)
+   */
   readonly shard?: string
-  /** Mutate only these files. An empty list passes with nothing to mutate. */
+  /**
+   * Mutate only these files. An empty list passes with nothing to mutate.
+   * Defaults to the `mutate` list in the Stryker config.
+   * @defaultValue the `mutate` list in the Stryker config
+   */
   readonly mutate?: readonly string[]
-  /** Judge this Stryker report and mutate nothing, such as the merged report of a sharded run. */
+  /**
+   * Judge this Stryker report and mutate nothing, such as the merged report of a sharded run.
+   * Not set by default: Stryker runs and the preset judges the report it writes.
+   * @defaultValue `undefined` (Stryker runs)
+   */
   readonly report?: string
-  /** Reuse a clean run while nothing it depends on has changed. Defaults to `"off"`; a CI run should keep it off. */
+  /**
+   * Reuse a clean run while nothing it depends on has changed. Defaults to `"off"`; a CI run should keep it off.
+   * @defaultValue `"off"`
+   */
   readonly cache?: "read-write" | "read-only" | "off"
-  /** The Stryker config file. Defaults to the first `stryker.config.*` or `stryker.conf.*` found. */
+  /**
+   * The Stryker config file. Defaults to the first `stryker.config.*` or `stryker.conf.*` found.
+   * @defaultValue the first `stryker.config.*` or `stryker.conf.*` found
+   */
   readonly config?: string
-  /** Re-run at most this many timed-out mutants alone before a timeout counts. Defaults to `5`. */
+  /**
+   * Re-run at most this many timed-out mutants alone before a timeout counts. Defaults to `5`.
+   * @defaultValue `5`
+   */
   readonly confirmTimeouts?: number
-  /** Time the whole run may take, in milliseconds. */
+  /**
+   * Time the whole run may take, in milliseconds.
+   * No limit by default.
+   * @defaultValue `undefined` (no limit)
+   */
   readonly timeoutMs?: number
   /**
    * Patch `@stryker-mutator/vitest-runner` when Vitest 5 needs it. Defaults to `true`. The patch
    * changes the runner's test-name separator to Vitest 5's (stryker-js#6210). Without it, every
    * mutant runs 0 tests. Only an install inside the project is patched. `false` passes
    * `--no-patch-vitest-runner`.
+   * @defaultValue `true`
    */
   readonly patchVitestRunner?: boolean
 }
@@ -142,16 +174,18 @@ async function loadRecords(
  * @param run - the run report.
  * @param minScore - the floor.
  * @param registry - the registry option.
+ * @param result - the check's evidence: the report and registry are found where the command ran.
  * @returns the verdict.
  */
 async function judgeRun(
   run: MutationRunReport,
   minScore: number,
   registry: string | false,
+  result: CheckEvidence,
 ): Promise<PolicyResult> {
   const { report: reportPath } = run
   const parsed = await readJsonReport<unknown>(
-    () => readFile(reportPath, "utf8"),
+    () => readCheckFile(result, reportPath),
     `Mutation: cannot read the Stryker report ${reportPath}.`,
     `Mutation: the Stryker report ${reportPath} is not JSON.`,
   )
@@ -160,7 +194,7 @@ async function judgeRun(
   const resolved = resolveMutants(report)
   if (!resolved.ok) return { outcome: "fail", rationale: `Mutation: ${resolved.error}` }
 
-  const loaded = await loadRecords(registry)
+  const loaded = await loadRecords(registry === false ? false : inCheckDirectory(result, registry))
   if (!loaded.ok) return loaded.result
 
   const applied = applyMutationExceptions(resolved.mutants, loaded.records, {
@@ -181,6 +215,14 @@ async function judgeRun(
  * @param options - configuration for this check; see {@link MutationOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
+ * @example
+ * ```ts
+ * import { mutation } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   mutation: mutation({ minScore: 100, confirmTimeouts: 5 }),
+ * }
+ * ```
  * @beta
  */
 export function mutation(options: MutationOptions = {}): CheckDefinitionConfig {
@@ -253,10 +295,18 @@ export function mutation(options: MutationOptions = {}): CheckDefinitionConfig {
         }
       }
       if (run.state === "error") return { outcome: "fail", rationale: `Mutation: ${run.message}` }
-      if (run.state === "nothing-to-mutate") {
-        return { outcome: "pass", rationale: `Mutation: ${run.message}` }
+      // The command exits with Stryker's status for a run, and 0 otherwise. Any other status means
+      // it died after printing, so its report is not trusted.
+      const expected = run.state === "ran" ? (run.exitCode ?? 1) : 0
+      const verdict: PolicyResult =
+        run.state === "nothing-to-mutate"
+          ? { outcome: "pass", rationale: `Mutation: ${run.message}` }
+          : await judgeRun(run, minScore, registry, result)
+      if (verdict.outcome === "fail" || result.exitCode === expected) return verdict
+      return {
+        outcome: "fail",
+        rationale: `Mutation: the command exited ${String(result.exitCode)}, not the ${String(expected)} its report records, so the report is not trusted.`,
       }
-      return judgeRun(run, minScore, registry)
     },
   }
 }

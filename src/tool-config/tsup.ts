@@ -35,6 +35,15 @@ export interface TsupConfigFragment {
  * @param options - the manifest and overrides.
  * @returns the tsup settings.
  * @throws {RangeError} when `format` is empty.
+ * @example
+ * ```ts
+ * // tsup.config.ts
+ * import { readFileSync } from "node:fs"
+ * import { tsupConfig } from "repo-contract/config/tsup"
+ *
+ * const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+ * export default tsupConfig({ manifest: manifest as { exports?: unknown }, platform: "neutral" })
+ * ```
  * @beta
  */
 export function tsupConfig(options: TsupConfigOptions): TsupConfigFragment {

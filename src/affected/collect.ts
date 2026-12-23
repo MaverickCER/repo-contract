@@ -17,6 +17,9 @@ export interface GitCapabilities {
   readFile(path: string): Promise<string | undefined>
 }
 
+/**
+ * What {@link computeAffectedFromGit} needs: the TypeScript API, git and file access, and optionally the base ref, compiler options and affected settings.
+ */
 export interface ComputeAffectedFromGitInput {
   readonly ts: TypeScriptApi
   readonly capabilities: GitCapabilities
@@ -42,6 +45,13 @@ const STATUS_KINDS: Readonly<Record<string, ChangedFile["kind"]>> = {
  * Parses `git diff --name-status -M -z` output.
  * @param output - The NUL-separated output.
  * @returns The changes, or `undefined` if any entry is not understood (never a partial guess).
+ * @example
+ * ```ts
+ * import { parseNameStatus } from "repo-contract/affected"
+ *
+ * // The output of `git diff --name-status -z <base>`.
+ * const changed = parseNameStatus("M\0src/a.ts\0R100\0src/old.ts\0src/new.ts\0")
+ * ```
  */
 export function parseNameStatus(output: string): ChangedFile[] | undefined {
   const tokens = output.split("\0")
@@ -97,6 +107,23 @@ const names = (output: string): string[] => output.split("\0").filter((name) => 
  * caller supplies. Anything git cannot answer makes the result `"full"`.
  * @param input - The TypeScript API, the capabilities and optional tuning.
  * @returns The affected sets, as from `computeAffected`.
+ * @example
+ * ```ts
+ * import { execFile } from "node:child_process"
+ * import { readFile } from "node:fs/promises"
+ * import { promisify } from "node:util"
+ * import ts from "typescript"
+ * import { computeAffectedFromGit, explainAffected } from "repo-contract/affected"
+ *
+ * const run = promisify(execFile)
+ * const capabilities = {
+ *   git: (args: readonly string[]) =>
+ *     run("git", [...args], { maxBuffer: 64 * 1024 * 1024 }).then(({ stdout }) => stdout, () => undefined),
+ *   readFile: (path: string) => readFile(path, "utf8").catch(() => undefined),
+ * }
+ * const result = await computeAffectedFromGit({ ts, capabilities, base: "origin/main" })
+ * for (const line of explainAffected(result)) console.log(line)
+ * ```
  */
 export async function computeAffectedFromGit(
   input: ComputeAffectedFromGitInput,

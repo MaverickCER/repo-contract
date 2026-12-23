@@ -1,4 +1,5 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import { exitsWith, reportOf, requiringExit } from "./shared/tool-run.js"
 import {
   type AttwResolutionKind,
   checkResolutionKinds,
@@ -74,6 +75,14 @@ export function evaluateAttwReport(report: unknown): PolicyResult {
     .flat()
     .filter((problem): problem is AttwProblem => typeof problem === "object" && problem !== null)
 
+  // A report attw finished has its problem list, or at least its analysis when there is none.
+  if (rawProblems === undefined && !("analysis" in report)) {
+    return {
+      outcome: "fail",
+      rationale: "@arethetypeswrong/cli produced invalid JSON report data.",
+    }
+  }
+
   if (problems.length === 0) {
     return {
       outcome: "pass",
@@ -102,8 +111,24 @@ export type { AttwResolutionKind }
 
 /** Options accepted by {@link arethetypeswrong}. */
 export interface ArethetypeswrongOptions {
-  /** Resolutions whose problems are dropped before judging. `["node10"]` suits a package that supports only `exports`-aware resolution. Defaults to none. */
+  /**
+   * Resolutions whose problems are dropped before judging. `["node10"]` suits a package that supports only `exports`-aware resolution. Defaults to none.
+   * @defaultValue `[]`
+   */
   readonly ignoreResolutions?: readonly AttwResolutionKind[]
+}
+
+/**
+ * @param report - a parsed attw report.
+ * @returns whether it lists any problem.
+ */
+function hasProblems(report: Record<string, unknown>): boolean {
+  const problems = report.problems
+  return (
+    typeof problems === "object" &&
+    problems !== null &&
+    Object.values(problems).some((group) => Array.isArray(group) && group.length > 0)
+  )
 }
 
 /**
@@ -112,6 +137,14 @@ export interface ArethetypeswrongOptions {
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @throws {RangeError} when `ignoreResolutions` names a resolution attw does not use.
+ * @example
+ * ```ts
+ * import { arethetypeswrong } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   "types-resolution": arethetypeswrong({ ignoreResolutions: ["node10"] }),
+ * }
+ * ```
  * @beta
  */
 export function arethetypeswrong(options: ArethetypeswrongOptions = {}): CheckDefinitionConfig {
@@ -120,21 +153,25 @@ export function arethetypeswrong(options: ArethetypeswrongOptions = {}): CheckDe
   return {
     run: ["attw", "--pack", ".", "--format", "json"],
     output: { format: "json" },
-    policy: ({ result }) => {
-      const missing = checkDependencyInstalled(result, "@arethetypeswrong/cli")
-      if (missing) return missing
+    policy: requiringExit(
+      "attw",
+      ({ result }) => exitsWith(hasProblems(reportOf(result))),
+      ({ result }) => {
+        const missing = checkDependencyInstalled(result, "@arethetypeswrong/cli")
+        if (missing) return missing
 
-      const terminated = checkTerminatedAbnormally(result, "@arethetypeswrong/cli")
-      if (terminated) return terminated
+        const terminated = checkTerminatedAbnormally(result, "@arethetypeswrong/cli")
+        if (terminated) return terminated
 
-      if (!result.output?.success) {
-        return {
-          outcome: "fail",
-          rationale: "@arethetypeswrong/cli output could not be parsed as JSON.",
+        if (!result.output?.success) {
+          return {
+            outcome: "fail",
+            rationale: "@arethetypeswrong/cli output could not be parsed as JSON.",
+          }
         }
-      }
 
-      return evaluateAttwReport(dropResolutionProblems(result.output.value, ignoreResolutions))
-    },
+        return evaluateAttwReport(dropResolutionProblems(result.output.value, ignoreResolutions))
+      },
+    ),
   }
 }

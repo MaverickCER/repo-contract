@@ -32,6 +32,40 @@ export type PersistExceptionRegistryResult<TRecord> =
  * @param findings - this run's findings.
  * @param createStub - builds a blank record for a finding.
  * @returns the reconciled registry, or the rationale to fail with.
+ * @example
+ * ```ts
+ * import { exceptionRegistryStandardSchema, loadExceptionRegistry, reconcileAndPersistExceptionRegistry } from "repo-contract/helpers"
+ *
+ * interface Waiver {
+ *   readonly id: string
+ *   readonly version: number
+ *   readonly justification: string
+ *   readonly owner: string
+ * }
+ *
+ * const schema = exceptionRegistryStandardSchema<Waiver>({
+ *   namespace: "waiver:",
+ *   metadataKeys: ["owner"],
+ *   validateRecord: (core, raw, index, errors) => {
+ *     if (typeof raw.owner !== "string") {
+ *       errors.push(`exceptions[${index}].owner must be a string.`)
+ *       return undefined
+ *     }
+ *     return { ...core, owner: raw.owner }
+ *   },
+ * })
+ *
+ * const path = "/repo/.repo-contract/exceptions/waivers.json"
+ * const loaded = await loadExceptionRegistry({ path, schema })
+ * const result = await reconcileAndPersistExceptionRegistry(
+ *   path,
+ *   ".repo-contract/exceptions/waivers.json",
+ *   loaded.ok ? loaded.records : [],
+ *   [{ id: "waiver:src/a.ts" }],
+ *   (_finding, id) => ({ id, version: 2, justification: "", owner: "" }),
+ * )
+ * if (result.ok) console.log(result.registry.newStubIds)
+ * ```
  */
 export async function reconcileAndPersistExceptionRegistry<
   TFinding extends { readonly id: string },
@@ -84,6 +118,39 @@ export async function reconcileAndPersistExceptionRegistry<
  * @param findings - this run's findings.
  * @param createStub - builds a blank record for a finding.
  * @returns the reconciled registry, or the rationale to fail with.
+ * @example
+ * ```ts
+ * import { exceptionRegistryStandardSchema, loadAndReconcileExceptionRegistry } from "repo-contract/helpers"
+ *
+ * interface Waiver {
+ *   readonly id: string
+ *   readonly version: number
+ *   readonly justification: string
+ *   readonly owner: string
+ * }
+ *
+ * const schema = exceptionRegistryStandardSchema<Waiver>({
+ *   namespace: "waiver:",
+ *   metadataKeys: ["owner"],
+ *   validateRecord: (core, raw, index, errors) => {
+ *     if (typeof raw.owner !== "string") {
+ *       errors.push(`exceptions[${index}].owner must be a string.`)
+ *       return undefined
+ *     }
+ *     return { ...core, owner: raw.owner }
+ *   },
+ * })
+ *
+ * const findings = [{ id: "waiver:src/a.ts" }]
+ * const result = await loadAndReconcileExceptionRegistry(
+ *   "/repo/.repo-contract/exceptions/waivers.json",
+ *   ".repo-contract/exceptions/waivers.json",
+ *   schema,
+ *   findings,
+ *   (_finding, id) => ({ id, version: 2, justification: "", owner: "" }),
+ * )
+ * if (!result.ok) throw new Error(result.rationale)
+ * ```
  */
 export async function loadAndReconcileExceptionRegistry<
   TFinding extends { readonly id: string },

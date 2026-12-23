@@ -45924,6 +45924,1414 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2026-12-23T15:57:16.852Z",
+      "gitCommit": "bc46f7ff5ebe1f1e72b82f63ad7cd8cf3a2abf75",
+      "nodeVersion": "v24.24.0",
+      "runner": "GitHub Actions",
+      "cpuModel": "AMD EPYC 7763 64-Core Processor",
+      "versions": {},
+      "measurements": {
+        "end-to-end:baseline": {
+          "n20": {
+            "medianMs": 0.041998999999975695,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.006570335451555239,
+            "p95Ms": 0.06057299999997667,
+            "iterations": 43,
+            "unitsPerSecond": 476201.81
+          },
+          "n40": {
+            "medianMs": 0.07022000000006301,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.004833211994960223,
+            "p95Ms": 0.08265399999993406,
+            "iterations": 42,
+            "unitsPerSecond": 569638.28
+          },
+          "n80": {
+            "medianMs": 0.12139700000000175,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.008194472767892366,
+            "p95Ms": 0.13939000000004853,
+            "iterations": 42,
+            "unitsPerSecond": 658994.87
+          },
+          "n160": {
+            "medianMs": 0.23198200000001634,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.008556168079819482,
+            "p95Ms": 0.25116800000000694,
+            "iterations": 40,
+            "unitsPerSecond": 689708.68
+          },
+          "n320": {
+            "medianMs": 0.4499080000000504,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.011589793374593605,
+            "p95Ms": 0.4718190000000959,
+            "iterations": 36,
+            "unitsPerSecond": 711256.52
+          },
+          "n640": {
+            "medianMs": 0.7567810000000463,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.012381190452544386,
+            "p95Ms": 0.7723790000000008,
+            "iterations": 30,
+            "unitsPerSecond": 845687.19
+          },
+          "n1280": {
+            "medianMs": 1.2640360000000328,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.16994390754386887,
+            "p95Ms": 1.845248999999967,
+            "iterations": 23,
+            "unitsPerSecond": 1012629.39
+          },
+          "n2560": {
+            "medianMs": 2.417856000000029,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.028458421571993766,
+            "p95Ms": 2.463550999999825,
+            "iterations": 15,
+            "unitsPerSecond": 1058789.27
+          },
+          "n5120": {
+            "medianMs": 4.804553000000396,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.022202914760832103,
+            "p95Ms": 4.851560999999947,
+            "iterations": 9,
+            "unitsPerSecond": 1065655.85
+          },
+          "n10240": {
+            "medianMs": 9.651746000000003,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.0367067801506842,
+            "p95Ms": 9.718059999999696,
+            "iterations": 5,
+            "unitsPerSecond": 1060947.94
+          }
+        },
+        "end-to-end:with-package": {
+          "n20": {
+            "medianMs": 0.2894089999999778,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.17047409244828135,
+            "p95Ms": 0.6773719999999912,
+            "iterations": 43,
+            "unitsPerSecond": 69106.35
+          },
+          "n40": {
+            "medianMs": 0.4122180000000526,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.1314868136734663,
+            "p95Ms": 0.6591280000000097,
+            "iterations": 42,
+            "unitsPerSecond": 97036.03
+          },
+          "n80": {
+            "medianMs": 0.5946480000000065,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.08088461077038361,
+            "p95Ms": 0.7874380000000656,
+            "iterations": 42,
+            "unitsPerSecond": 134533.37
+          },
+          "n160": {
+            "medianMs": 0.8602630000000318,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.09363434261853963,
+            "p95Ms": 1.0797029999998813,
+            "iterations": 40,
+            "unitsPerSecond": 185989.63
+          },
+          "n320": {
+            "medianMs": 1.4012809999999263,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.15008119800801276,
+            "p95Ms": 1.8084810000000289,
+            "iterations": 36,
+            "unitsPerSecond": 228362.48
+          },
+          "n640": {
+            "medianMs": 2.744664999999941,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.129040898512455,
+            "p95Ms": 2.816377999999986,
+            "iterations": 30,
+            "unitsPerSecond": 233179.64
+          },
+          "n1280": {
+            "medianMs": 5.113018000000011,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.15814852336989363,
+            "p95Ms": 5.276452000000063,
+            "iterations": 23,
+            "unitsPerSecond": 250341.38
+          },
+          "n2560": {
+            "medianMs": 10.444053000000167,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.365383176353008,
+            "p95Ms": 11.828341999999793,
+            "iterations": 15,
+            "unitsPerSecond": 245115.57
+          },
+          "n5120": {
+            "medianMs": 21.370424000000185,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.8356580546432805,
+            "p95Ms": 23.443416999999954,
+            "iterations": 9,
+            "unitsPerSecond": 239583.45
+          },
+          "n10240": {
+            "medianMs": 43.734849999999824,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 1.8085993451678462,
+            "p95Ms": 47.310743999999886,
+            "iterations": 5,
+            "unitsPerSecond": 234138.22
+          }
+        },
+        "fn:reconcile-exceptions": {
+          "n20": {
+            "medianMs": 0.10192316666666557,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.017846499683250288,
+            "p95Ms": 0.1770448333333358,
+            "iterations": 60,
+            "unitsPerSecond": 196226.24
+          },
+          "n40": {
+            "medianMs": 0.08285949999996471,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.006656063175964293,
+            "p95Ms": 0.0895701666666658,
+            "iterations": 60,
+            "unitsPerSecond": 482744.89
+          },
+          "n80": {
+            "medianMs": 0.08795900000010685,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.005436056660846988,
+            "p95Ms": 0.09489533333332172,
+            "iterations": 60,
+            "unitsPerSecond": 909514.66
+          },
+          "n160": {
+            "medianMs": 0.10714816666662348,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.003240333943530896,
+            "p95Ms": 0.11191199999999905,
+            "iterations": 60,
+            "unitsPerSecond": 1493259.33
+          },
+          "n320": {
+            "medianMs": 0.15035640000005515,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.0037454907231922203,
+            "p95Ms": 0.15760580000005575,
+            "iterations": 60,
+            "unitsPerSecond": 2128276.55
+          },
+          "n640": {
+            "medianMs": 0.3636630000000878,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.061737803472972724,
+            "p95Ms": 0.44887699999981123,
+            "iterations": 60,
+            "unitsPerSecond": 1759871.09
+          },
+          "n1280": {
+            "medianMs": 0.5134669999997641,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.010758902084442759,
+            "p95Ms": 0.5332189999999173,
+            "iterations": 60,
+            "unitsPerSecond": 2492857.38
+          },
+          "n2560": {
+            "medianMs": 1.034799000000021,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.034574002217165146,
+            "p95Ms": 1.0587040000000343,
+            "iterations": 60,
+            "unitsPerSecond": 2473910.39
+          },
+          "n5120": {
+            "medianMs": 2.069866999999249,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.02085637174819837,
+            "p95Ms": 2.0982709999998406,
+            "iterations": 47,
+            "unitsPerSecond": 2473588.88
+          },
+          "n10240": {
+            "medianMs": 4.146147000000383,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.05238032002132421,
+            "p95Ms": 4.226987999999437,
+            "iterations": 31,
+            "unitsPerSecond": 2469762.89
+          }
+        },
+        "fn:reconcile-exceptions#existing-records": {
+          "n20": {
+            "medianMs": 0.011087022727265734,
+            "inputs": {
+              "existing-records": 20
+            },
+            "stdDevMs": 0.0005084499440664111,
+            "p95Ms": 0.012191590909093396,
+            "iterations": 60,
+            "unitsPerSecond": 1803910.8
+          },
+          "n40": {
+            "medianMs": 0.011465477272725944,
+            "inputs": {
+              "existing-records": 40
+            },
+            "stdDevMs": 0.0007616480740653886,
+            "p95Ms": 0.01216561363635678,
+            "iterations": 60,
+            "unitsPerSecond": 3488733.97
+          },
+          "n80": {
+            "medianMs": 0.012777846153837275,
+            "inputs": {
+              "existing-records": 80
+            },
+            "stdDevMs": 0.0006666087898488566,
+            "p95Ms": 0.013386673076918388,
+            "iterations": 60,
+            "unitsPerSecond": 6260836.06
+          },
+          "n160": {
+            "medianMs": 0.019605200000023616,
+            "inputs": {
+              "existing-records": 160
+            },
+            "stdDevMs": 0.001262965380167666,
+            "p95Ms": 0.020886600000024676,
+            "iterations": 60,
+            "unitsPerSecond": 8161100.12
+          },
+          "n320": {
+            "medianMs": 0.030846047619022664,
+            "inputs": {
+              "existing-records": 320
+            },
+            "stdDevMs": 0.0019343718268792986,
+            "p95Ms": 0.03594509523810259,
+            "iterations": 60,
+            "unitsPerSecond": 10374100.56
+          },
+          "n640": {
+            "medianMs": 0.057073000000021544,
+            "inputs": {
+              "existing-records": 640
+            },
+            "stdDevMs": 0.001420836116474006,
+            "p95Ms": 0.05878533333331385,
+            "iterations": 60,
+            "unitsPerSecond": 11213708.76
+          },
+          "n1280": {
+            "medianMs": 0.11333114285714276,
+            "inputs": {
+              "existing-records": 1280
+            },
+            "stdDevMs": 0.0036394121816891055,
+            "p95Ms": 0.11803714285711717,
+            "iterations": 60,
+            "unitsPerSecond": 11294335.94
+          },
+          "n2560": {
+            "medianMs": 0.23261625000031927,
+            "inputs": {
+              "existing-records": 2560
+            },
+            "stdDevMs": 0.01145862256380282,
+            "p95Ms": 0.24033050000002731,
+            "iterations": 60,
+            "unitsPerSecond": 11005250.06
+          },
+          "n5120": {
+            "medianMs": 0.592319000000316,
+            "inputs": {
+              "existing-records": 5120
+            },
+            "stdDevMs": 0.4039087293656154,
+            "p95Ms": 0.6097014999995736,
+            "iterations": 59,
+            "unitsPerSecond": 8643990.82
+          },
+          "n10240": {
+            "medianMs": 1.3506670000006125,
+            "inputs": {
+              "existing-records": 10240
+            },
+            "stdDevMs": 0.06015589008703073,
+            "p95Ms": 1.3699329999999463,
+            "iterations": 52,
+            "unitsPerSecond": 7581439.39
+          }
+        },
+        "fn:load-exception-registry": {
+          "n20": {
+            "medianMs": 0.1058020000000397,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.02146558024742665,
+            "p95Ms": 0.12067000000024564,
+            "iterations": 60,
+            "unitsPerSecond": 189032.34
+          },
+          "n40": {
+            "medianMs": 0.13249400000001646,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.019010188180063663,
+            "p95Ms": 0.16367371428584324,
+            "iterations": 60,
+            "unitsPerSecond": 301900.46
+          },
+          "n80": {
+            "medianMs": 0.17872299999999086,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.04909318856170187,
+            "p95Ms": 0.28828750000047876,
+            "iterations": 60,
+            "unitsPerSecond": 447620.06
+          },
+          "n160": {
+            "medianMs": 0.20831825000004756,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.014749279341153242,
+            "p95Ms": 0.24731100000008155,
+            "iterations": 60,
+            "unitsPerSecond": 768055.61
+          },
+          "n320": {
+            "medianMs": 0.4194516666666459,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.022396575653725947,
+            "p95Ms": 0.43311033333338855,
+            "iterations": 60,
+            "unitsPerSecond": 762900.77
+          },
+          "n640": {
+            "medianMs": 0.6015860000006796,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.0253447973838847,
+            "p95Ms": 0.6922454999994443,
+            "iterations": 60,
+            "unitsPerSecond": 1063854.54
+          },
+          "n1280": {
+            "medianMs": 1.3681090000009135,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.18662961407799725,
+            "p95Ms": 1.4418769999992946,
+            "iterations": 60,
+            "unitsPerSecond": 935597.97
+          },
+          "n2560": {
+            "medianMs": 2.3030820000003587,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.18855839889740653,
+            "p95Ms": 2.651490999998714,
+            "iterations": 52,
+            "unitsPerSecond": 1111554
+          },
+          "n5120": {
+            "medianMs": 4.798673000001145,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.21318618997286684,
+            "p95Ms": 4.931730999998763,
+            "iterations": 35,
+            "unitsPerSecond": 1066961.64
+          },
+          "n10240": {
+            "medianMs": 7.714879999999539,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.39933137883533043,
+            "p95Ms": 8.754957000001014,
+            "iterations": 25,
+            "unitsPerSecond": 1327305.16
+          }
+        },
+        "fn:write-exception-registry": {
+          "n20": {
+            "medianMs": 0.08473514285703589,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.006748673384341705,
+            "p95Ms": 0.09826457142844447,
+            "iterations": 60,
+            "unitsPerSecond": 236029.58
+          },
+          "n40": {
+            "medianMs": 0.14576579999993555,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.006010984572172846,
+            "p95Ms": 0.15964940000012576,
+            "iterations": 60,
+            "unitsPerSecond": 274412.79
+          },
+          "n80": {
+            "medianMs": 0.27314599999954225,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.021974841738533386,
+            "p95Ms": 0.31532766666653816,
+            "iterations": 60,
+            "unitsPerSecond": 292883.66
+          },
+          "n160": {
+            "medianMs": 0.5086030000002211,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.02510989704283501,
+            "p95Ms": 0.564857999999731,
+            "iterations": 60,
+            "unitsPerSecond": 314587.21
+          },
+          "n320": {
+            "medianMs": 0.9987620000010793,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.03370081411592831,
+            "p95Ms": 1.0651249999991705,
+            "iterations": 60,
+            "unitsPerSecond": 320396.65
+          },
+          "n640": {
+            "medianMs": 1.8964040000009845,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.034307894511802293,
+            "p95Ms": 1.9792189999989205,
+            "iterations": 58,
+            "unitsPerSecond": 337480.83
+          },
+          "n1280": {
+            "medianMs": 3.541240000000471,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.9521028561724202,
+            "p95Ms": 3.6153880000001664,
+            "iterations": 43,
+            "unitsPerSecond": 361455.31
+          },
+          "n2560": {
+            "medianMs": 6.823119999999108,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.05234574257046114,
+            "p95Ms": 6.916444000000411,
+            "iterations": 30,
+            "unitsPerSecond": 375194.93
+          },
+          "n5120": {
+            "medianMs": 13.569777999999133,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.07884740295921194,
+            "p95Ms": 13.736779999999271,
+            "iterations": 18,
+            "unitsPerSecond": 377309.05
+          },
+          "n10240": {
+            "medianMs": 31.282900000000154,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.38138310467803277,
+            "p95Ms": 32.034591999999975,
+            "iterations": 9,
+            "unitsPerSecond": 327335.38
+          }
+        },
+        "fn:resolve-exception-policy@glob-match": {
+          "n20": {
+            "medianMs": 2.0433199999988574,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.20429740862723264,
+            "p95Ms": 2.315495999999257,
+            "iterations": 57,
+            "unitsPerSecond": 9787.99
+          },
+          "n40": {
+            "medianMs": 2.550063999999111,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.49839065587257564,
+            "p95Ms": 3.8528729999998177,
+            "iterations": 50,
+            "unitsPerSecond": 15685.88
+          },
+          "n80": {
+            "medianMs": 4.807973000000857,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.35268814893617045,
+            "p95Ms": 6.031705000001239,
+            "iterations": 37,
+            "unitsPerSecond": 16639.03
+          },
+          "n160": {
+            "medianMs": 9.472259000000122,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.839463560401303,
+            "p95Ms": 11.759422999999515,
+            "iterations": 23,
+            "unitsPerSecond": 16891.43
+          },
+          "n320": {
+            "medianMs": 19.207648999999947,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 1.344729264143476,
+            "p95Ms": 21.90574799999922,
+            "iterations": 14,
+            "unitsPerSecond": 16660.03
+          },
+          "n640": {
+            "medianMs": 40.30383900000015,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 1.5046429401219354,
+            "p95Ms": 40.83374600000025,
+            "iterations": 7,
+            "unitsPerSecond": 15879.38
+          },
+          "n1280": {
+            "medianMs": 72.78784799999994,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.14590504330494083,
+            "p95Ms": 72.85129600000073,
+            "iterations": 5,
+            "unitsPerSecond": 17585.35
+          },
+          "n2560": {
+            "medianMs": 146.3944730000003,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 2.4587265610891036,
+            "p95Ms": 152.1717729999982,
+            "iterations": 5,
+            "unitsPerSecond": 17487
+          },
+          "n5120": {
+            "medianMs": 299.3633510000036,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 3.7653080132048236,
+            "p95Ms": 303.39696099999856,
+            "iterations": 5,
+            "unitsPerSecond": 17102.96
+          },
+          "n10240": {
+            "medianMs": 598.9553909999995,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 4.398499294257978,
+            "p95Ms": 601.704275,
+            "iterations": 5,
+            "unitsPerSecond": 17096.43
+          }
+        },
+        "fn:resolve-exception-policy@every-category": {
+          "n20": {
+            "medianMs": 0.007725527777842621,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.000977404471830192,
+            "p95Ms": 0.008712638888937363,
+            "iterations": 60,
+            "unitsPerSecond": 2588819.89
+          },
+          "n40": {
+            "medianMs": 0.010117918918940877,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.0007210527275375654,
+            "p95Ms": 0.011248810810807423,
+            "iterations": 60,
+            "unitsPerSecond": 3953382.15
+          },
+          "n80": {
+            "medianMs": 0.02080815624992738,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.0015596092408303585,
+            "p95Ms": 0.0239518437500692,
+            "iterations": 60,
+            "unitsPerSecond": 3844646.26
+          },
+          "n160": {
+            "medianMs": 0.03993555555563136,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.00315720670434812,
+            "p95Ms": 0.048455944444463564,
+            "iterations": 60,
+            "unitsPerSecond": 4006454.84
+          },
+          "n320": {
+            "medianMs": 0.07997800000036175,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.0031575018433456876,
+            "p95Ms": 0.08846722222208175,
+            "iterations": 60,
+            "unitsPerSecond": 4001100.3
+          },
+          "n640": {
+            "medianMs": 0.14964919999983978,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.012964360890258363,
+            "p95Ms": 0.18522739999971236,
+            "iterations": 60,
+            "unitsPerSecond": 4276668.37
+          },
+          "n1280": {
+            "medianMs": 0.5251039999984641,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.03341088887349034,
+            "p95Ms": 0.5698674999985087,
+            "iterations": 60,
+            "unitsPerSecond": 2437612.36
+          },
+          "n2560": {
+            "medianMs": 1.07076799999777,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.1581228888128665,
+            "p95Ms": 1.183897999999317,
+            "iterations": 60,
+            "unitsPerSecond": 2390807.35
+          },
+          "n5120": {
+            "medianMs": 2.079948999999033,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.18801524176806356,
+            "p95Ms": 2.2923940000000584,
+            "iterations": 54,
+            "unitsPerSecond": 2461598.82
+          },
+          "n10240": {
+            "medianMs": 4.277376999998523,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.09622373276526162,
+            "p95Ms": 4.439069000000018,
+            "iterations": 36,
+            "unitsPerSecond": 2393990.52
+          }
+        },
+        "fn:evaluate-exception-record": {
+          "n20": {
+            "medianMs": 2.618771999997989,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.20895619280140373,
+            "p95Ms": 2.7813069999974687,
+            "iterations": 51,
+            "unitsPerSecond": 7637.17
+          },
+          "n40": {
+            "medianMs": 4.8025329999982205,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.10354036921677462,
+            "p95Ms": 5.012162999999418,
+            "iterations": 38,
+            "unitsPerSecond": 8328.94
+          },
+          "n80": {
+            "medianMs": 9.205571000002237,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 1.4088977587655565,
+            "p95Ms": 9.317188999997597,
+            "iterations": 25,
+            "unitsPerSecond": 8690.39
+          },
+          "n160": {
+            "medianMs": 18.058984999999666,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.11392314126592736,
+            "p95Ms": 18.311836000000767,
+            "iterations": 15,
+            "unitsPerSecond": 8859.86
+          },
+          "n320": {
+            "medianMs": 35.79405599999882,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.12452281734572498,
+            "p95Ms": 35.986385000000155,
+            "iterations": 8,
+            "unitsPerSecond": 8940.03
+          },
+          "n640": {
+            "medianMs": 71.15914300000077,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.3984648240132765,
+            "p95Ms": 72.09765299999708,
+            "iterations": 5,
+            "unitsPerSecond": 8993.93
+          },
+          "n1280": {
+            "medianMs": 141.94472999999925,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 2.695452976473148,
+            "p95Ms": 148.51604399999997,
+            "iterations": 5,
+            "unitsPerSecond": 9017.59
+          },
+          "n2560": {
+            "medianMs": 285.15740200000073,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 2.311285255342937,
+            "p95Ms": 289.7230789999994,
+            "iterations": 5,
+            "unitsPerSecond": 8977.5
+          },
+          "n5120": {
+            "medianMs": 570.5657950000023,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 1.1145389395869694,
+            "p95Ms": 572.3197970000037,
+            "iterations": 5,
+            "unitsPerSecond": 8973.55
+          },
+          "n10240": {
+            "medianMs": 1141.1498229999997,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 6.862524928162194,
+            "p95Ms": 1156.5127490000013,
+            "iterations": 5,
+            "unitsPerSecond": 8973.41
+          }
+        },
+        "fn:evaluate-exception-record#rules": {
+          "n20": {
+            "medianMs": 1.6412390000041341,
+            "inputs": {
+              "rules": 20
+            },
+            "stdDevMs": 0.10735626067037157,
+            "p95Ms": 1.6840289999963716,
+            "iterations": 57,
+            "unitsPerSecond": 12185.92
+          },
+          "n40": {
+            "medianMs": 2.796202000004996,
+            "inputs": {
+              "rules": 40
+            },
+            "stdDevMs": 0.21953508802723617,
+            "p95Ms": 2.9148629999981495,
+            "iterations": 47,
+            "unitsPerSecond": 14305.12
+          },
+          "n80": {
+            "medianMs": 5.100497999999789,
+            "inputs": {
+              "rules": 80
+            },
+            "stdDevMs": 0.055893505651009576,
+            "p95Ms": 5.194252000001143,
+            "iterations": 35,
+            "unitsPerSecond": 15684.74
+          },
+          "n160": {
+            "medianMs": 9.700310000000172,
+            "inputs": {
+              "rules": 160
+            },
+            "stdDevMs": 0.317795913723327,
+            "p95Ms": 10.556883999997808,
+            "iterations": 23,
+            "unitsPerSecond": 16494.32
+          },
+          "n320": {
+            "medianMs": 18.537913000000117,
+            "inputs": {
+              "rules": 320
+            },
+            "stdDevMs": 1.6870618796082708,
+            "p95Ms": 25.10547100000258,
+            "iterations": 14,
+            "unitsPerSecond": 17261.92
+          },
+          "n640": {
+            "medianMs": 36.55767200000264,
+            "inputs": {
+              "rules": 640
+            },
+            "stdDevMs": 0.1938370855578071,
+            "p95Ms": 37.01722900000459,
+            "iterations": 8,
+            "unitsPerSecond": 17506.59
+          },
+          "n1280": {
+            "medianMs": 72.99279700000625,
+            "inputs": {
+              "rules": 1280
+            },
+            "stdDevMs": 0.0679706564747737,
+            "p95Ms": 73.02221200000349,
+            "iterations": 5,
+            "unitsPerSecond": 17535.98
+          },
+          "n2560": {
+            "medianMs": 147.12832100000378,
+            "inputs": {
+              "rules": 2560
+            },
+            "stdDevMs": 0.27363304717506576,
+            "p95Ms": 147.52274600000237,
+            "iterations": 5,
+            "unitsPerSecond": 17399.78
+          },
+          "n5120": {
+            "medianMs": 296.5722739999983,
+            "inputs": {
+              "rules": 5120
+            },
+            "stdDevMs": 0.9577072068497867,
+            "p95Ms": 298.3662140000015,
+            "iterations": 5,
+            "unitsPerSecond": 17263.92
+          },
+          "n10240": {
+            "medianMs": 594.0087749999948,
+            "inputs": {
+              "rules": 10240
+            },
+            "stdDevMs": 2.234838613102885,
+            "p95Ms": 599.0603740000006,
+            "iterations": 5,
+            "unitsPerSecond": 17238.8
+          }
+        },
+        "fn:validate-exception-policy-config": {
+          "n20": {
+            "medianMs": 0.005758454545602118,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.002169656392767238,
+            "p95Ms": 0.014771636363465486,
+            "iterations": 60,
+            "unitsPerSecond": 3473154.1
+          },
+          "n40": {
+            "medianMs": 0.007550884058034263,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.0005706822771241085,
+            "p95Ms": 0.008455898550733842,
+            "iterations": 60,
+            "unitsPerSecond": 5297392.95
+          },
+          "n80": {
+            "medianMs": 0.012389352941182534,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.0006777871949115805,
+            "p95Ms": 0.013033490196011924,
+            "iterations": 60,
+            "unitsPerSecond": 6457157.24
+          },
+          "n160": {
+            "medianMs": 0.022892299999997097,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.001098260252834674,
+            "p95Ms": 0.02380133333329771,
+            "iterations": 60,
+            "unitsPerSecond": 6989249.66
+          },
+          "n320": {
+            "medianMs": 0.04387111764705932,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.0030236016276091963,
+            "p95Ms": 0.05087064705859281,
+            "iterations": 60,
+            "unitsPerSecond": 7294092.72
+          },
+          "n640": {
+            "medianMs": 0.08547477777756285,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.0022972078180718,
+            "p95Ms": 0.08785466666692325,
+            "iterations": 60,
+            "unitsPerSecond": 7487588.93
+          },
+          "n1280": {
+            "medianMs": 0.43366299999979674,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.02444961905965065,
+            "p95Ms": 0.4476490000015474,
+            "iterations": 60,
+            "unitsPerSecond": 2951600.67
+          },
+          "n2560": {
+            "medianMs": 0.7899915000016335,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.012076279918463302,
+            "p95Ms": 0.804012500000681,
+            "iterations": 60,
+            "unitsPerSecond": 3240541.2
+          },
+          "n5120": {
+            "medianMs": 1.7172480000008363,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.10537971889440324,
+            "p95Ms": 1.7500989999971353,
+            "iterations": 57,
+            "unitsPerSecond": 2981514.61
+          },
+          "n10240": {
+            "medianMs": 3.51784200000111,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.14228053653234043,
+            "p95Ms": 3.6407899999976507,
+            "iterations": 40,
+            "unitsPerSecond": 2910875.47
+          }
+        },
+        "fn:validate-exception-policy-config#valid-requirements": {
+          "n20": {
+            "medianMs": 0.004341582524238688,
+            "inputs": {
+              "valid-requirements": 20
+            },
+            "stdDevMs": 0.00011970079541694285,
+            "p95Ms": 0.0045471067961505435,
+            "iterations": 60,
+            "unitsPerSecond": 4606615.19
+          },
+          "n40": {
+            "medianMs": 0.004682287128684273,
+            "inputs": {
+              "valid-requirements": 40
+            },
+            "stdDevMs": 0.00014301795265313675,
+            "p95Ms": 0.004900613861356742,
+            "iterations": 60,
+            "unitsPerSecond": 8542833.64
+          },
+          "n80": {
+            "medianMs": 0.005311304347861037,
+            "inputs": {
+              "valid-requirements": 80
+            },
+            "stdDevMs": 0.00017475922097331695,
+            "p95Ms": 0.005702260869562135,
+            "iterations": 60,
+            "unitsPerSecond": 15062213.49
+          },
+          "n160": {
+            "medianMs": 0.00633867469886935,
+            "inputs": {
+              "valid-requirements": 160
+            },
+            "stdDevMs": 0.0002934457521237146,
+            "p95Ms": 0.007189650602424124,
+            "iterations": 60,
+            "unitsPerSecond": 25241869.57
+          },
+          "n320": {
+            "medianMs": 0.008584073529431514,
+            "inputs": {
+              "valid-requirements": 320
+            },
+            "stdDevMs": 0.00027301960781452874,
+            "p95Ms": 0.009013102941132863,
+            "iterations": 60,
+            "unitsPerSecond": 37278338.65
+          },
+          "n640": {
+            "medianMs": 0.01303961224484552,
+            "inputs": {
+              "valid-requirements": 640
+            },
+            "stdDevMs": 0.0011025209290832763,
+            "p95Ms": 0.013520877551001126,
+            "iterations": 60,
+            "unitsPerSecond": 49081214.07
+          },
+          "n1280": {
+            "medianMs": 0.025634749999881024,
+            "inputs": {
+              "valid-requirements": 1280
+            },
+            "stdDevMs": 0.0018492000533026028,
+            "p95Ms": 0.027505700000256185,
+            "iterations": 60,
+            "unitsPerSecond": 49932220.91
+          },
+          "n2560": {
+            "medianMs": 0.03892247368448328,
+            "inputs": {
+              "valid-requirements": 2560
+            },
+            "stdDevMs": 0.0007748644947067703,
+            "p95Ms": 0.03995336842107415,
+            "iterations": 60,
+            "unitsPerSecond": 65771770.33
+          },
+          "n5120": {
+            "medianMs": 0.0756638999999268,
+            "inputs": {
+              "valid-requirements": 5120
+            },
+            "stdDevMs": 0.0015892641754198771,
+            "p95Ms": 0.07830580000008922,
+            "iterations": 60,
+            "unitsPerSecond": 67667672.43
+          },
+          "n10240": {
+            "medianMs": 0.14927419999876293,
+            "inputs": {
+              "valid-requirements": 10240
+            },
+            "stdDevMs": 0.003974534219464971,
+            "p95Ms": 0.1549406000005547,
+            "iterations": 60,
+            "unitsPerSecond": 68598592.39
+          }
+        },
+        "fn:hash-requirement-fields": {
+          "n20": {
+            "medianMs": 0.012430062500243366,
+            "inputs": {
+              "entry": 20
+            },
+            "stdDevMs": 0.0016430340873398355,
+            "p95Ms": 0.014700562500365777,
+            "iterations": 60,
+            "unitsPerSecond": 1609002.37
+          },
+          "n40": {
+            "medianMs": 0.017934555555661466,
+            "inputs": {
+              "entry": 40
+            },
+            "stdDevMs": 0.0012461200792775445,
+            "p95Ms": 0.019884277777843334,
+            "iterations": 60,
+            "unitsPerSecond": 2230331.27
+          },
+          "n80": {
+            "medianMs": 0.031003066666986948,
+            "inputs": {
+              "entry": 80
+            },
+            "stdDevMs": 0.0013835251056223046,
+            "p95Ms": 0.032408399999743175,
+            "iterations": 60,
+            "unitsPerSecond": 2580389.9
+          },
+          "n160": {
+            "medianMs": 0.05164718181781196,
+            "inputs": {
+              "entry": 160
+            },
+            "stdDevMs": 0.003452616375945491,
+            "p95Ms": 0.05760281818154247,
+            "iterations": 60,
+            "unitsPerSecond": 3097942.51
+          },
+          "n320": {
+            "medianMs": 0.08719250000012835,
+            "inputs": {
+              "entry": 320
+            },
+            "stdDevMs": 0.005802728135012641,
+            "p95Ms": 0.10020050000002811,
+            "iterations": 60,
+            "unitsPerSecond": 3670040.43
+          },
+          "n640": {
+            "medianMs": 0.1610101999991457,
+            "inputs": {
+              "entry": 640
+            },
+            "stdDevMs": 0.007015507795822247,
+            "p95Ms": 0.18082699999940816,
+            "iterations": 60,
+            "unitsPerSecond": 3974903.45
+          },
+          "n1280": {
+            "medianMs": 0.299838666668317,
+            "inputs": {
+              "entry": 1280
+            },
+            "stdDevMs": 0.017389374255116725,
+            "p95Ms": 0.31878399999792845,
+            "iterations": 60,
+            "unitsPerSecond": 4268962.42
+          },
+          "n2560": {
+            "medianMs": 0.5620125000023108,
+            "inputs": {
+              "entry": 2560
+            },
+            "stdDevMs": 0.014186591417592894,
+            "p95Ms": 0.5814590000009048,
+            "iterations": 60,
+            "unitsPerSecond": 4555058.83
+          },
+          "n5120": {
+            "medianMs": 1.2871589999995194,
+            "inputs": {
+              "entry": 5120
+            },
+            "stdDevMs": 0.039503653646208156,
+            "p95Ms": 1.3695619999998598,
+            "iterations": 60,
+            "unitsPerSecond": 3977752.55
+          },
+          "n10240": {
+            "medianMs": 2.260152000002563,
+            "inputs": {
+              "entry": 10240
+            },
+            "stdDevMs": 0.03975229921025487,
+            "p95Ms": 2.31423299999733,
+            "iterations": 54,
+            "unitsPerSecond": 4530668.73
+          }
+        },
+        "end-to-end:overhead": {
+          "n20": {
+            "medianMs": 0.24703999999996995,
+            "inputs": {
+              "entry": 20
+            },
+            "unitsPerSecond": 80958.55
+          },
+          "n40": {
+            "medianMs": 0.34169600000006994,
+            "inputs": {
+              "entry": 40
+            },
+            "unitsPerSecond": 117063.12
+          },
+          "n80": {
+            "medianMs": 0.47336200000006556,
+            "inputs": {
+              "entry": 80
+            },
+            "unitsPerSecond": 169003.85
+          },
+          "n160": {
+            "medianMs": 0.6138140000000476,
+            "inputs": {
+              "entry": 160
+            },
+            "unitsPerSecond": 260665.28
+          },
+          "n320": {
+            "medianMs": 0.9470450000001165,
+            "inputs": {
+              "entry": 320
+            },
+            "unitsPerSecond": 337893.13
+          },
+          "n640": {
+            "medianMs": 1.9845389999998133,
+            "inputs": {
+              "entry": 640
+            },
+            "unitsPerSecond": 322493.03
+          },
+          "n1280": {
+            "medianMs": 3.8132660000001124,
+            "inputs": {
+              "entry": 1280
+            },
+            "unitsPerSecond": 335670.26
+          },
+          "n2560": {
+            "medianMs": 8.02351200000021,
+            "inputs": {
+              "entry": 2560
+            },
+            "unitsPerSecond": 319062.28
+          },
+          "n5120": {
+            "medianMs": 16.60267900000008,
+            "inputs": {
+              "entry": 5120
+            },
+            "unitsPerSecond": 308383.97
+          },
+          "n10240": {
+            "medianMs": 34.08310399999982,
+            "inputs": {
+              "entry": 10240
+            },
+            "unitsPerSecond": 300442.12
+          }
+        }
+      }
     }
   ]
 }

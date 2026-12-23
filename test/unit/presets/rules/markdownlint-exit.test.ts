@@ -5,7 +5,11 @@ import { enoentEvidence, fakeCheckEvidence, fakeContext } from "../fixtures.js"
 
 // The JSON verdict reads a fixed report path. markdownlint.test.ts explains why the read is mocked.
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../../helpers/open-over-read-file.js")
+  return { readFile, open: openOver(readFile) }
+})
 
 beforeEach(() => {
   readFile.mockReset()
@@ -104,7 +108,7 @@ describe("R2 markdownlint exit-code verdict", () => {
     expect(markdownlint({ verdict: "json" }).run).toEqual(markdownlint().run)
     readFile.mockResolvedValue("[]")
     const result = await markdownlint({ verdict: "json" }).policy(
-      fakeContext(fakeCheckEvidence({ exitCode: 1, stdout: findings })),
+      fakeContext(fakeCheckEvidence({ exitCode: 0, stdout: findings })),
     )
     expect(readFile).toHaveBeenCalledWith("reports/markdownlint.json", "utf8")
     expect(result).toEqual({ outcome: "pass", rationale: "markdownlint-cli2 reported 0 issues." })

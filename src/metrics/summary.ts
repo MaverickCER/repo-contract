@@ -88,9 +88,19 @@ function tally(names: readonly string[]): Record<string, number> {
 }
 
 /**
+ * Counts runs, passes, failures, failures per check and per pillar, and the reasons affected runs widened, over the run log.
  * @param records - Run records, in any order.
  * @param filter - Which runs to count.
  * @returns The summary.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { parseRunLog, summarizeRuns } from "repo-contract/metrics"
+ *
+ * const { records } = parseRunLog(readFileSync(".repo-contract/runs.jsonl", "utf8"))
+ * const summary = summarizeRuns(records, { since: "2026-12-01", actor: "agent" })
+ * console.log(`${summary.failed} of ${summary.runs} agent runs failed`)
+ * ```
  */
 export function summarizeRuns(
   records: readonly RunRecord[],
@@ -164,8 +174,19 @@ export function summarizeRuns(
 }
 
 /**
+ * Counts how many checks protect each pillar and names the pillars nothing protects.
  * @param checks - The configured checks and the pillar each declares, if any.
  * @returns Per pillar, how many checks cover it; which pillars nothing covers; which checks declare none.
+ * @example
+ * ```ts
+ * import { pillarCoverage } from "repo-contract/metrics"
+ *
+ * const coverage = pillarCoverage([
+ *   { id: "lint", pillar: "maintainability" },
+ *   { id: "security-deps", pillar: "security" },
+ *   { id: "format" },
+ * ])
+ * ```
  */
 export function pillarCoverage(
   checks: readonly { readonly id: string; readonly pillar?: Pillar }[],

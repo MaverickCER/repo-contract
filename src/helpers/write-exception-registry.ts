@@ -1,10 +1,6 @@
-import {
-  lstat as lstatFromFs,
-  readFile as readFileFromFs,
-  rename as renameFromFs,
-  writeFile as writeFileFromFs,
-} from "node:fs/promises"
+import { lstat as lstatFromFs, rename as renameFromFs } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
+import { createExclusiveFile, isLinkRefused, readRegularFile } from "./no-follow.js"
 import { serializeExceptionRegistry } from "./reconcile-exceptions.js"
 
 /**
@@ -34,7 +30,11 @@ function isEnoent(error: unknown): boolean {
  * - **A record that is not an object with a string `id`** -> `{ ok: false }` naming its index.
  *   Nothing is read or written.
  * - **Symlinked target** -> `{ ok: false }`: a governance registry is never a symlink, and writing
- *   through one would escape `.repo-contract/exceptions/`.
+ *   through one would escape `.repo-contract/exceptions/`. The default `readFile` opens the target
+ *   without following a link and reads through that handle, so a link swapped in after the
+ *   `isSymlink` check still fails. The temp file is created with `O_EXCL` and no-follow, so
+ *   nothing already at its path is written through, and `rename` replaces a link rather than
+ *   following it.
  * - **No file yet** -> written.
  * - **On-disk bytes already equal the canonical form** -> `{ ok: true, written: false }`, no
  *   write. A reconcile that changed nothing never dirties the working tree.
@@ -51,11 +51,21 @@ function isEnoent(error: unknown): boolean {
  * @param input - The target path, the records to persist, and (optional) filesystem-capability overrides.
  * @param input.path - Where to write. Passed verbatim to every capability.
  * @param input.records - The reconciled records; serialized via `serializeExceptionRegistry`.
- * @param input.readFile - Reads the current file. Default: `node:fs/promises` `readFile(path, "utf8")`.
- * @param input.writeFile - Writes the temp file. Default: `node:fs/promises` `writeFile(path, data, "utf8")`.
+ * @param input.readFile - Reads the current file. Default: opens it without following a link, checks the handle is a regular file, and reads through it.
+ * @param input.writeFile - Writes the temp file. Default: creates it with `O_EXCL` and no-follow, then writes through that handle.
  * @param input.rename - Replaces the target with the temp file. Default: `node:fs/promises` `rename`.
  * @param input.isSymlink - Whether `path` is a symlink. Default: `lstat(path).isSymbolicLink()`, treating a missing path as not a symlink.
  * @returns `{ ok: true, written }` on success, or `{ ok: false, error }` for a symlink, an unreadable target, or a failed write/rename.
+ * @example
+ * ```ts
+ * import { writeExceptionRegistry } from "repo-contract/helpers"
+ *
+ * const result = await writeExceptionRegistry({
+ *   path: ".repo-contract/exceptions/waivers.json",
+ *   records: [{ id: "waiver:a", version: 2, justification: "" }],
+ * })
+ * if (!result.ok) throw new Error(result.error)
+ * ```
  * @public
  */
 export async function writeExceptionRegistry(input: {
@@ -71,11 +81,8 @@ export async function writeExceptionRegistry(input: {
   const {
     path,
     records,
-    // No explicit encoding on either call. `readFile` returns a Buffer that `.toString()` decodes
-    // as utf8 by default, and `writeFile` writes a string as utf8 by default. There is no encoding
-    // literal for a mutant to flip.
-    readFile = (target: string) => readFileFromFs(target).then((buffer) => buffer.toString()),
-    writeFile = (target: string, data: string) => writeFileFromFs(target, data),
+    readFile = readRegularFile,
+    writeFile = createExclusiveFile,
     rename = (from: string, to: string) => renameFromFs(from, to),
     isSymlink = defaultIsSymlink,
   } = input
@@ -91,12 +98,7 @@ export async function writeExceptionRegistry(input: {
     }
   }
 
-  if (await isSymlink(path)) {
-    return {
-      ok: false,
-      error: `${path} is a symlink; an exception registry must be a regular file inside .repo-contract/exceptions/.`,
-    }
-  }
+  if (await isSymlink(path)) return symlinkRefusal(path)
 
   const serialized = serializeExceptionRegistry(records)
 
@@ -104,6 +106,7 @@ export async function writeExceptionRegistry(input: {
   try {
     current = await readFile(path)
   } catch (error) {
+    if (isLinkRefused(error)) return symlinkRefusal(path)
     if (!isEnoent(error)) {
       return { ok: false, error: `Could not read ${path}: ${String(error)}` }
     }
@@ -127,6 +130,17 @@ export async function writeExceptionRegistry(input: {
   }
 
   return { ok: true, written: true }
+}
+
+/**
+ * @param target - the registry's path.
+ * @returns the failure for a registry that is a link.
+ */
+function symlinkRefusal(target: string): { readonly ok: false; readonly error: string } {
+  return {
+    ok: false,
+    error: `${target} is a symlink; an exception registry must be a regular file inside .repo-contract/exceptions/.`,
+  }
 }
 
 /**

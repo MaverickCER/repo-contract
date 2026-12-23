@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { lstat, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -88,6 +88,34 @@ describe("writeExceptionRegistry: real filesystem", () => {
     if (!result.ok) expect(result.error).toContain("symlink")
     expect(await readFile(real, "utf8")).toBe("untouched")
   })
+
+  // The check passes on a regular file, then the path becomes a link before the write. A
+  // separate check-then-read would follow it; the no-follow open refuses it.
+  it.skipIf(process.platform === "win32")(
+    "refuses a link swapped in after the symlink check, and writes nothing through it",
+    async () => {
+      const outside = path.join(dir, "outside.json")
+      await writeFile(outside, "untouched", "utf8")
+      const target = path.join(dir, "reg.json")
+      await writeFile(target, "before", "utf8")
+
+      const result = await writeExceptionRegistry({
+        path: target,
+        records,
+        isSymlink: async (probed) => {
+          const linked = (await lstat(probed)).isSymbolicLink()
+          await rm(probed)
+          await symlink(outside, probed)
+          return linked
+        },
+      })
+
+      expect(result.ok).toBe(false)
+      if (!result.ok) expect(result.error).toContain("is a symlink")
+      expect(await readFile(outside, "utf8")).toBe("untouched")
+      expect((await lstat(target)).isSymbolicLink()).toBe(true)
+    },
+  )
 
   // A regular file where a directory component is expected: POSIX `lstat` reports ENOTDIR, which
   // `defaultIsSymlink` must rethrow rather than swallow. Windows `lstat` reports ENOENT for the

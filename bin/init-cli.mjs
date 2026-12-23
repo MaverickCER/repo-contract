@@ -4,7 +4,18 @@
 // injected, so unit tests call it in-process; bin/repo-contract.mjs wires the production ones.
 // Exit status: 0 when it ran, 1 when it could not, 2 for a usage error.
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import path from "node:path"
 import {
   AGENT_COMMAND,
@@ -42,6 +53,66 @@ Options:
 
 const CONTRACT_SCRIPT_VALUE = "tsx scripts/contract.mjs"
 
+// Windows has no O_NOFOLLOW; there refuseLink's lstat still runs first.
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0
+
+/**
+ * Opens a file without following a link at its last component, so a link swapped in after
+ * refuseLink still fails, and runs `use` on that handle.
+ * @template T
+ * @param {string} target - The file.
+ * @param {number} flags - Open flags; no-follow is added.
+ * @param {(fd: number) => T} use - Reads or writes through the handle.
+ * @returns {T} What `use` returns.
+ * @throws {Error} When the path is a link or not a regular file.
+ */
+function withRegularFile(target, flags, use) {
+  let fd
+  try {
+    fd = openSync(target, flags | NO_FOLLOW)
+  } catch (error) {
+    if (error.code === "ELOOP") {
+      throw new Error(`${target} is a link; init does not read or write through links.`)
+    }
+    throw error
+  }
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error(`${target} is not a regular file.`)
+    return use(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * @param {string} target - A file to read.
+ * @returns {string} Its UTF-8 text, read through a handle that did not follow a link.
+ */
+function readNoFollow(target) {
+  return withRegularFile(target, constants.O_RDONLY, (fd) => readFileSync(fd, "utf8"))
+}
+
+/**
+ * @param {string} target - An existing file to replace the content of.
+ * @param {string} text - The new content.
+ */
+function overwriteNoFollow(target, text) {
+  withRegularFile(target, constants.O_WRONLY | constants.O_TRUNC, (fd) => {
+    writeFileSync(fd, text)
+  })
+}
+
+/**
+ * @param {string} target - A path `init` is about to read or write.
+ * @throws {Error} When the path is a link: a cloned repository can point it anywhere.
+ */
+function refuseLink(target) {
+  // A dangling link counts too; a path that is not there at all does not.
+  if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(`${target} is a link; init does not read or write through links.`)
+  }
+}
+
 /**
  * Reads and validates the consumer's package.json at `cwd`. It throws when the file is missing,
  * unparsable, or not an object, with a message meant for printing without a stack trace. Each
@@ -55,7 +126,8 @@ function readPackageJson(cwd) {
   if (!existsSync(packageJsonPath)) {
     throw new Error(`no package.json found at ${packageJsonPath}. Run \`npm init\` first.`)
   }
-  const text = readFileSync(packageJsonPath, "utf8")
+  refuseLink(packageJsonPath)
+  const text = readNoFollow(packageJsonPath)
   let parsed
   try {
     parsed = JSON.parse(text)
@@ -81,6 +153,8 @@ function preflight(cwd) {
   const scriptsDir = path.join(cwd, "scripts")
   const runnerPath = path.join(scriptsDir, "contract.mjs")
 
+  refuseLink(scriptsDir)
+
   if (existsSync(configPath) && statSync(configPath).isDirectory()) {
     throw new Error(`${configPath} already exists and is a directory.`)
   }
@@ -105,7 +179,10 @@ function preflight(cwd) {
  */
 function writeIfAbsent(filePath, content) {
   try {
-    writeFileSync(filePath, content, { flag: "wx" })
+    // O_EXCL refuses anything at the path, a link included.
+    writeFileSync(filePath, content, {
+      flag: constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW,
+    })
     return true
   } catch (error) {
     if (error.code === "EEXIST") return false
@@ -303,7 +380,7 @@ function scaffold(cwd, tier, argv) {
   const runnerCreated = writeIfAbsent(runnerPath, CONTRACT_RUNNER_TEMPLATE)
 
   if (writeNewScript) {
-    writeFileSync(packageJsonPath, patch.text)
+    overwriteNoFollow(packageJsonPath, patch.text)
   }
 
   const scriptStatus = patch.status === "created" && !tsxInstalled ? "tsx-missing" : patch.status
@@ -311,7 +388,7 @@ function scaffold(cwd, tier, argv) {
   const headline =
     tier === undefined
       ? { lines: ["repo-contract initialized"], tier: undefined }
-      : tierInitHeadline(tier.name, configCreated ? undefined : readFileSync(configPath, "utf8"))
+      : tierInitHeadline(tier.name, configCreated ? undefined : readNoFollow(configPath))
   const checks = headline.tier === undefined ? undefined : tier.checksOf(headline.tier)
   return {
     configCreated,

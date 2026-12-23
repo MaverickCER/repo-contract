@@ -7,11 +7,17 @@ const DEFAULT_FILE = "tsconfig.json"
 /** No project has a longer chain of `extends`. Reading stops here, so a cycle cannot loop. */
 const MAX_CONFIGS = 64
 
+/**
+ * What {@link loadCompilerOptions} reads a tsconfig with: the TypeScript API, a file reader and the config's path.
+ */
 export interface LoadCompilerOptionsInput {
   readonly ts: TypeScriptApi
   /** Reads a repo-relative file; resolves to `undefined` if it cannot be read. */
   readonly readFile: (path: string) => Promise<string | undefined>
-  /** The config to read. Defaults to `tsconfig.json`, which may be absent; a named one may not. */
+  /**
+   * The config to read. Defaults to `tsconfig.json`, which may be absent; a named one may not.
+   * @defaultValue `"tsconfig.json"`
+   */
   readonly file?: string
 }
 
@@ -49,6 +55,18 @@ const extendsOf = (config: Record<string, unknown>): string[] => {
  * be skipped.
  * @param input - The TypeScript API, a file reader and optionally the config to use.
  * @returns The options (absent when there is no default `tsconfig.json`), or the reason to go full.
+ * @example
+ * ```ts
+ * import { readFile } from "node:fs/promises"
+ * import ts from "typescript"
+ * import { loadCompilerOptions } from "repo-contract/affected"
+ *
+ * const loaded = await loadCompilerOptions({
+ *   ts,
+ *   readFile: (path) => readFile(path, "utf8").catch(() => undefined),
+ * })
+ * if ("because" in loaded) console.log(`Running everything: ${loaded.because.reason}`)
+ * ```
  */
 export async function loadCompilerOptions(
   input: LoadCompilerOptionsInput,

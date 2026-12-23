@@ -316,6 +316,18 @@ function buildTier<Id extends TierCheckId>(
  * @returns the checks and the tier's metadata, to spread into `defineRepoContract`.
  * @throws {TypeError} on overrides that are not an object, an override for a check the tier
  * lacks, or one that is neither `false` nor an options object the check accepts.
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract } from "repo-contract"
+ * import { basic } from "repo-contract/tiers"
+ *
+ * export default defineRepoContract({
+ *   spawn,
+ *   env: process.env,
+ *   ...basic({ Lint: false }),
+ * })
+ * ```
  * @beta
  */
 export function basic(overrides: TierOverrides<BasicCheckId> = {}): TierConfig<BasicCheckId> {
@@ -330,6 +342,18 @@ export function basic(overrides: TierOverrides<BasicCheckId> = {}): TierConfig<B
  * @returns the checks and the tier's metadata, to spread into `defineRepoContract`.
  * @throws {TypeError} on overrides that are not an object, an override for a check the tier
  * lacks, or one that is neither `false` nor an options object the check accepts.
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract } from "repo-contract"
+ * import { app } from "repo-contract/tiers"
+ *
+ * export default defineRepoContract({
+ *   spawn,
+ *   env: process.env,
+ *   ...app({ Coverage: { thresholds: { branches: 70 } } }),
+ * })
+ * ```
  * @beta
  */
 export function app(overrides: TierOverrides<AppCheckId> = {}): TierConfig<AppCheckId> {
@@ -344,6 +368,18 @@ export function app(overrides: TierOverrides<AppCheckId> = {}): TierConfig<AppCh
  * @returns the checks and the tier's metadata, to spread into `defineRepoContract`.
  * @throws {TypeError} on overrides that are not an object, an override for a check the tier
  * lacks, or one that is neither `false` nor an options object the check accepts.
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract } from "repo-contract"
+ * import { library } from "repo-contract/tiers"
+ *
+ * export default defineRepoContract({
+ *   spawn,
+ *   env: process.env,
+ *   ...library({ Duplication: { path: "src" } }),
+ * })
+ * ```
  * @beta
  */
 export function library(overrides: TierOverrides<LibraryCheckId> = {}): TierConfig<LibraryCheckId> {
@@ -358,6 +394,18 @@ export function library(overrides: TierOverrides<LibraryCheckId> = {}): TierConf
  * @returns the checks and the tier's metadata, to spread into `defineRepoContract`.
  * @throws {TypeError} on overrides that are not an object, or an override that is neither
  * `false` nor an options object the check accepts.
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract } from "repo-contract"
+ * import { strict } from "repo-contract/tiers"
+ *
+ * export default defineRepoContract({
+ *   spawn,
+ *   env: process.env,
+ *   ...strict({ Mutation: { minScore: 90 } }),
+ * })
+ * ```
  * @beta
  */
 export function strict(overrides: TierOverrides = {}): TierConfig<StrictCheckId> {
@@ -371,6 +419,13 @@ export function strict(overrides: TierOverrides = {}): TierConfig<StrictCheckId>
  * @returns the checks and the tier's metadata.
  * @throws {TypeError} on an unknown tier, overrides that are not an object, an override for a
  * check the tier lacks, or one that is neither `false` nor an options object the check accepts.
+ * @example
+ * ```ts
+ * import { tier } from "repo-contract/tiers"
+ *
+ * const name = process.env.CONTRACT_TIER === "strict" ? "strict" : "library"
+ * export const contract = tier(name, { Commits: false })
+ * ```
  * @beta
  */
 export function tier(name: TierName, overrides: TierOverrides = {}): TierConfig<TierCheckId> {

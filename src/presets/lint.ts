@@ -1,5 +1,7 @@
 import type { CheckDefinitionConfig } from "../types.js"
+import { exitsWith, hasMessages, requiringExit } from "./shared/tool-run.js"
 import { combinedOutput } from "./shared/exit-code-fail-rationale.js"
+import { fixCommand } from "./shared/fix-command.js"
 import { errorWarningPassPolicy } from "./shared/error-warning-pass-policy.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
@@ -23,6 +25,10 @@ interface EslintResult {
   readonly messages: readonly EslintMessage[]
   readonly errorCount: number
   readonly warningCount: number
+  /** How many errors `--fix` would fix. ESLint's JSON formatter reports it; an older one may not. */
+  readonly fixableErrorCount?: number
+  /** How many warnings `--fix` would fix. */
+  readonly fixableWarningCount?: number
 }
 
 /** Options accepted by {@link lint}. */
@@ -56,9 +62,19 @@ function renderMessages(results: readonly EslintResult[], severity: 1 | 2): stri
  * Severity `2` (error) blocks. Severity `1` (warning) is reported but
  * never blocks. ESLint's severities already encode that distinction, and
  * this preset keeps it instead of treating every finding as blocking.
+ * When ESLint reports a problem `--fix` can fix, the result's `fix` is
+ * `npx eslint <path> --fix`.
  * @param options - configuration for this check; see {@link LintOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
+ * @example
+ * ```ts
+ * import { lint } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   lint: lint(),
+ * }
+ * ```
  * @beta
  */
 export function lint(options: LintOptions = {}): CheckDefinitionConfig {
@@ -68,52 +84,61 @@ export function lint(options: LintOptions = {}): CheckDefinitionConfig {
   return {
     run: ["eslint", path, "--format", "json"],
     output: { format: "json" },
-    policy: ({ result }) => {
-      const missing = checkDependencyInstalled(result, "eslint")
-      if (missing) return missing
+    policy: requiringExit(
+      "ESLint",
+      ({ result }) => exitsWith(hasMessages(result, "messages")),
+      ({ result }) => {
+        const missing = checkDependencyInstalled(result, "eslint")
+        if (missing) return missing
 
-      const terminated = checkTerminatedAbnormally(result, "ESLint")
-      if (terminated) return terminated
+        const terminated = checkTerminatedAbnormally(result, "ESLint")
+        if (terminated) return terminated
 
-      if (!result.output?.success) {
-        // ESLint exits non-zero with no JSON on stdout both for a flat-config
-        // load error and for a glob that matched no lintable files. Surface
-        // whatever it printed so the consumer sees the cause instead of only
-        // "could not be parsed as JSON".
-        const printed = combinedOutput(result)
+        if (!result.output?.success) {
+          // ESLint exits non-zero with no JSON on stdout both for a flat-config
+          // load error and for a glob that matched no lintable files. Surface
+          // whatever it printed so the consumer sees the cause instead of only
+          // "could not be parsed as JSON".
+          const printed = combinedOutput(result)
 
-        return {
-          outcome: "fail",
-          rationale:
-            printed.length > 0
-              ? `ESLint output could not be parsed as JSON. ESLint printed:\n${printed}`
-              : "ESLint output could not be parsed as JSON.",
+          return {
+            outcome: "fail",
+            rationale:
+              printed.length > 0
+                ? `ESLint output could not be parsed as JSON. ESLint printed:\n${printed}`
+                : "ESLint output could not be parsed as JSON.",
+          }
         }
-      }
 
-      // Valid JSON of an unexpected shape (an ESLint formatter change, a
-      // primitive, an entry without a `messages` array) must fail cleanly. It
-      // must not throw a TypeError out of `renderMessages`. The other JSON
-      // presets guard the same way.
-      const value: unknown = result.output.value
-      if (
-        !Array.isArray(value) ||
-        !value.every(
-          (file): file is EslintResult =>
-            typeof file === "object" &&
-            file !== null &&
-            Array.isArray((file as { messages?: unknown }).messages),
+        // Valid JSON of an unexpected shape (an ESLint formatter change, a
+        // primitive, an entry without a `messages` array) must fail cleanly. It
+        // must not throw a TypeError out of `renderMessages`. The other JSON
+        // presets guard the same way.
+        const value: unknown = result.output.value
+        if (
+          !Array.isArray(value) ||
+          !value.every(
+            (file): file is EslintResult =>
+              typeof file === "object" &&
+              file !== null &&
+              Array.isArray((file as { messages?: unknown }).messages),
+          )
+        ) {
+          return { outcome: "fail", rationale: "ESLint output could not be parsed as JSON." }
+        }
+
+        const results: readonly EslintResult[] = value
+
+        const errorDetails = renderMessages(results, 2)
+        const warningDetails = renderMessages(results, 1)
+
+        const verdict = errorWarningPassPolicy("ESLint", errorDetails, warningDetails)
+        const fixable = results.some(
+          (file) => (file.fixableErrorCount ?? 0) + (file.fixableWarningCount ?? 0) > 0,
         )
-      ) {
-        return { outcome: "fail", rationale: "ESLint output could not be parsed as JSON." }
-      }
-
-      const results: readonly EslintResult[] = value
-
-      const errorDetails = renderMessages(results, 2)
-      const warningDetails = renderMessages(results, 1)
-
-      return errorWarningPassPolicy("ESLint", errorDetails, warningDetails)
-    },
+        const fix = fixable ? fixCommand(["npx", "eslint", path, "--fix"]) : undefined
+        return verdict.outcome === "pass" || fix === undefined ? verdict : { ...verdict, fix }
+      },
+    ),
   }
 }

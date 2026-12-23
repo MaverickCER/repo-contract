@@ -16,6 +16,13 @@ const isStringList = (value: unknown): value is string[] =>
  * coupling undeclared, which is the one thing this block exists to prevent.
  * @param value - The parsed block, or `undefined` if the repository has none.
  * @returns The options, or a one-line description of what is wrong.
+ * @example
+ * ```ts
+ * import { parseAffectedConfig } from "repo-contract/affected"
+ *
+ * const parsed = parseAffectedConfig({ links: [{ when: "fixtures/**", run: ["test/fixtures.test.ts"] }] })
+ * if ("error" in parsed) throw new Error(parsed.error)
+ * ```
  */
 export function parseAffectedConfig(
   value: unknown,

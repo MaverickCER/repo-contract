@@ -74,7 +74,11 @@ describe("R7b npmScript preset", () => {
   })
 
   it("skips a missing script by default and fails it with whenMissing fail", async () => {
-    const missing = reportEvidence(report({ state: "missing", exitCode: null }))
+    // The command exits 1 for a missing script, as the real CLI does.
+    const missing = {
+      ...reportEvidence(report({ state: "missing", exitCode: null })),
+      exitCode: 1,
+    }
     expect((await npmScript({ script: "build" }).policy(fakeContext(missing))).outcome).toBe("pass")
     expect(
       (await npmScript({ script: "build", whenMissing: "fail" }).policy(fakeContext(missing)))
@@ -223,5 +227,18 @@ describe("R7b npmScript preset", () => {
     expect(() => npmScript(options as unknown as NpmScriptOptions)).toThrow(
       new TypeError(`npmScript: options must be an object, got ${shown}.`),
     )
+  })
+})
+
+describe("npmScript preset exit code", () => {
+  it("names the tool when it exits non-zero though its report reads clean", async () => {
+    const result = await npmScript({ script: "build" }).policy(
+      fakeContext({ ...reportEvidence(report()), exitCode: 5 }),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "repo-contract npm-script exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
   })
 })

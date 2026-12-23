@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
+import { bundleOf } from "./size-bundle.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..")
@@ -95,10 +96,15 @@ function parseArgs(argv) {
   return { budgets, jsonOutPath }
 }
 
+// An entry is measured with every chunk it imports, gzipped together, as an app's bundler ships it.
 function measure(file) {
-  const filePath = path.join(root, file)
-  if (!existsSync(filePath)) return null
-  return gzipSync(readFileSync(filePath)).length
+  const read = (relative) => {
+    const filePath = path.join(root, relative)
+    return existsSync(filePath) ? readFileSync(filePath, "utf8") : undefined
+  }
+  const files = bundleOf(file, read)
+  if (files.length === 0) return null
+  return gzipSync(files.map(read).join("\n")).length
 }
 
 const { budgets, jsonOutPath } = parseArgs(process.argv.slice(2))

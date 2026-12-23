@@ -10,12 +10,16 @@ import { fakeCheckEvidence, fakeContext } from "../presets/fixtures.js"
 // PRESET_SETTINGS claims to equal what each preset judges with no options. These tests run the
 // real presets on fixtures either side of each claimed value, so a changed default goes red here.
 
-// The registry loader probes for a symbolic link first; here no path exists to be one.
+// The registry loader probes for a symbolic link first; here no path exists to be one. Files
+// are read through a no-follow `open`, whose handle serves the `readFile` mock's bytes.
 const { readFile, lstat } = vi.hoisted(() => ({
   readFile: vi.fn(),
   lstat: () => Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
 }))
-vi.mock("node:fs/promises", () => ({ readFile, lstat }))
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, lstat, open: openOver(readFile) }
+})
 
 beforeEach(() => {
   readFile.mockReset()

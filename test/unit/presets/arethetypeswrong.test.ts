@@ -133,8 +133,8 @@ describe("evaluateAttwReport", () => {
     })
   })
 
-  it("treats an object with no `problems` key as 0 problems", () => {
-    expect(evaluateAttwReport({})).toEqual({
+  it("treats an analysed report with no `problems` key as 0 problems", () => {
+    expect(evaluateAttwReport({ analysis: {} })).toEqual({
       outcome: "pass",
       rationale: "@arethetypeswrong/cli found 0 packaged type-resolution problem(s).",
     })

@@ -671,10 +671,10 @@ export default tseslint.config(
     },
   },
   {
-    // Same narrow carve-out as the scripts/ block above, for the same reason, scoped to six files
+    // Same narrow carve-out as the scripts/ block above, for the same reason, scoped to seven files
     // in src/helpers/: load-exception-registry.ts, write-exception-registry.ts,
-    // persist-exception-registry.ts, exception-inventory.ts, file-cache-store.ts and
-    // contract-logs.ts. The registry helpers
+    // persist-exception-registry.ts, exception-inventory.ts, file-cache-store.ts,
+    // contract-logs.ts and no-follow.ts, which opens the paths the others are given. The registry helpers
     // (specs/decisions/0013-reusable-exception-policy-helper.md) take a caller-supplied `path`: the
     // calling application's registry-file location, e.g. from its check config. contract-logs.ts
     // writes under the caller's `directory` option, inside the caller's `cwd`. They access these
@@ -700,14 +700,13 @@ export default tseslint.config(
       // The cache directory is the caller's (`.repo-contract/cache` by default). Every path inside
       // it is validated segment by segment: no `..`, absolute, drive or backslash form.
       "src/helpers/file-cache-store.ts",
-      // The `crap` preset's `report` option: crap4ts writes there, and the policy reads it back.
-      "src/presets/crap.ts",
-      // The `mutation` preset reads the Stryker report its own `repo-contract mutation run` names.
-      "src/presets/mutation.ts",
-      // `brokenLinks` asks whether a local link linkinator reported broken exists on disk. The
-      // path comes from the repository's own docs and is checked for no `..`, absolute or drive
-      // form first (localLinkPath in src/presets/rules/link-results.ts).
-      "src/presets/broken-links.ts",
+      // The no-follow open the six helpers above read and write through: the path is theirs.
+      "src/helpers/no-follow.ts",
+      // The one place a preset's policy reads a file its check's command wrote: a report at a
+      // path the preset or its options name (`crap`'s `report`, the Stryker report `mutation run`
+      // prints), or a local link `brokenLinks` checks, which has no `..`, absolute or drive form
+      // (localLinkPath in src/presets/rules/link-results.ts). Each is joined to the check's `cwd`.
+      "src/presets/shared/check-files.ts",
     ],
     plugins: { "secure-coding": secureCoding, security },
     rules: {
@@ -896,8 +895,9 @@ export default tseslint.config(
       // `@alpha`/`@beta`/`@public`/`@internal`, per api-extractor.com's doc-model convention.)
       // TypeScript has no equivalent concept. `typed: false` keeps every other structural check
       // this rule performs (unknown tag names, etc.). Only the TS-redundancy opinion is off, since
-      // it doesn't apply to this tag usage.
-      "jsdoc/check-tag-names": ["error", { typed: false }],
+      // it doesn't apply to this tag usage. `@defaultValue` is TSDoc's tag for an option's
+      // default, which IPC's DocComments check requires on every optional `*Options` field.
+      "jsdoc/check-tag-names": ["error", { typed: false, definedTags: ["defaultValue"] }],
     },
   },
   {
@@ -1059,10 +1059,14 @@ export default tseslint.config(
     // dynamic code execution anywhere in the package. `src/` has these rules above. The published
     // `bin/` must carry the same ban, or the promise stops at the library.
     files: ["bin/**/*.mjs"],
+    plugins: { security },
     rules: {
       "no-eval": "error",
       "no-implied-eval": "error",
       "no-new-func": "error",
+      // test/unit/docs/regex-backtracking.test.ts reads only literal patterns, so bin/ builds none
+      // at run time, as src/ does not.
+      "security/detect-non-literal-regexp": "error",
     },
   },
   // Last on purpose: turns off every core/stylistic rule that would

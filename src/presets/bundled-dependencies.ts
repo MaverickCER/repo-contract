@@ -1,4 +1,5 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import { requiringExit } from "./shared/tool-run.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
 
 /** npm reads both spellings of the bundling field. */
@@ -136,7 +137,7 @@ function evaluate(
 export const bundledDependencies: CheckDefinitionConfig = {
   run: ["node", "-e", READER_SOURCE],
   output: { format: "json" },
-  policy: ({ result }) => {
+  policy: requiringExit("The package.json reader", [0], ({ result }) => {
     const terminated = checkTerminatedAbnormally(result, "The package.json reader")
     if (terminated) return terminated
 
@@ -154,5 +155,5 @@ export const bundledDependencies: CheckDefinitionConfig = {
       return { outcome: "fail", rationale: `package.json could not be read: ${value.error}` }
     }
     return evaluate(value.fields, value.dependencies)
-  },
+  }),
 }

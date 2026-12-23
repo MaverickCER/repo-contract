@@ -217,7 +217,24 @@ describe("sbom preset: policy", () => {
     expect(result.rationale).toBe(
       "SBOM(s) out of date with package-lock.json:\n- a.json: stale (2 components)\nRegenerate them: npm run sbom",
     )
+    expect(result.fix).toEqual({ command: "npm run sbom" })
   })
+
+  it("gives no fix on failure when none is configured", async () => {
+    const result = await sbom().policy(
+      fakeContext(reportEvidence({ ok: true, documents: [doc("a.json", "stale", 2)] })),
+    )
+    expect(result.fix).toBeUndefined()
+  })
+
+  it.each([[""], ["  "], ["npm ci\nnpm run sbom"], ["npm run sbom\r"]])(
+    "refuses a fix command %j that is blank or longer than one line",
+    (fix) => {
+      expect(() => sbom({ fix })).toThrow(
+        new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".'),
+      )
+    },
+  )
 
   it("passes in write mode, listing what it wrote", async () => {
     const result = await sbom({ write: true }).policy(
@@ -1112,5 +1129,27 @@ describe("sbom preset: documents validate against the official CycloneDX 1.6 sch
 
   it("rejects a document the schema forbids, so the validator is live", () => {
     expect(validate({ bomFormat: "CycloneDX", specVersion: "1.6", serialNumber: "x" })).toBe(false)
+  })
+})
+
+describe("sbom preset exit code and fix validation", () => {
+  it("names the generator when it exits non-zero though its report reads clean", async () => {
+    const result = await sbom().policy(
+      fakeContext({
+        ...reportEvidence({ ok: true, documents: [doc("a.json", "current", 4)] }),
+        exitCode: 5,
+      }),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "The SBOM generator exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
+  })
+
+  it("refuses a fix command that is not a string", () => {
+    expect(() => sbom({ fix: 42 as unknown as string })).toThrow(
+      new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".'),
+    )
   })
 })

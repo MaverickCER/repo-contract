@@ -49,15 +49,27 @@ export interface TierExplanation {
 
 /** The part of a config `explainTier` reads. A config built by a tier carries `tier`. */
 export interface ExplainableConfig {
+  /** The config's checks, keyed by id. */
   readonly checks: Readonly<Record<string, unknown>>
+  /**
+   * The tier metadata a tier function attached, read as `unknown` so any config can be passed.
+   * Absent by default, as in a hand-built config, whose checks `explainTier` compares only with the baseline it is given.
+   * @defaultValue `undefined`
+   */
   readonly tier?: unknown
 }
 
 /** Options for {@link renderExplain}. */
 export interface RenderExplainOptions {
-  /** `"text"` for a terminal (the default), `"markdown"` for a report or step summary. */
+  /**
+   * `"text"` for a terminal (the default), `"markdown"` for a report or step summary.
+   * @defaultValue `"text"`
+   */
   readonly format?: "text" | "markdown"
-  /** The heading over the loosened settings. Defaults to `"Loosened"`. */
+  /**
+   * The heading over the loosened settings. Defaults to `"Loosened"`.
+   * @defaultValue `"Loosened"`
+   */
   readonly heading?: string
 }
 
@@ -152,8 +164,16 @@ function looserSettings(
 }
 
 /**
+ * Builds the baseline `explainTier` compares a config against: the named tier's checks and settings as shipped.
  * @param name - a tier.
  * @returns that tier's defaults as a baseline.
+ * @example
+ * ```ts
+ * import { explainTier, library, tierBaseline } from "repo-contract/tiers"
+ *
+ * // What a library-tier config lacks before it can move up to strict.
+ * const explanation = explainTier(library(), tierBaseline("strict"))
+ * ```
  * @beta
  */
 export function tierBaseline(name: TierName): ExplainBaseline {
@@ -173,6 +193,13 @@ export function tierBaseline(name: TierName): ExplainBaseline {
  * @param config - a config, usually one spread from a tier.
  * @param baseline - what to compare against; defaults to the config's own tier.
  * @returns the explanation.
+ * @example
+ * ```ts
+ * import { explainTier, library, renderExplain } from "repo-contract/tiers"
+ *
+ * // Prints the checks library() runs, with the lowered line floor listed as loosened.
+ * console.log(renderExplain(explainTier(library({ Coverage: { thresholds: { lines: 60 } } }))))
+ * ```
  * @beta
  */
 export function explainTier(
@@ -268,6 +295,12 @@ function describeComparison(explanation: TierExplanation, code: (text: string) =
  * @param explanation - what {@link explainTier} returned.
  * @param options - the format and heading.
  * @returns the text, ending in a newline.
+ * @example
+ * ```ts
+ * import { app, explainTier, renderExplain } from "repo-contract/tiers"
+ *
+ * const text = renderExplain(explainTier(app({ Coverage: false })), { format: "markdown" })
+ * ```
  * @beta
  */
 export function renderExplain(

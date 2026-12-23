@@ -117,6 +117,12 @@ const DEFINITIONS: Readonly<Record<TierName, TierDefinition>> = {
  * @param name - the tier.
  * @returns its definition.
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
+ * @example
+ * ```ts
+ * import { tierDefinition } from "repo-contract/tiers"
+ *
+ * const { extends: below } = tierDefinition("app") // "basic"
+ * ```
  */
 export function tierDefinition(name: TierName): TierDefinition {
   // `Object.hasOwn` keeps an inherited key such as "toString" from passing for a tier.
@@ -127,9 +133,16 @@ export function tierDefinition(name: TierName): TierDefinition {
 }
 
 /**
+ * Lists the check ids a tier runs, the tiers below it first, in schedule order.
  * @param name - the tier.
  * @returns every check the tier turns on, the checks of the tiers below it first, in schedule order.
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
+ * @example
+ * ```ts
+ * import { tierChecks } from "repo-contract/tiers"
+ *
+ * tierChecks("basic") // ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
+ * ```
  */
 export function tierChecks(name: TierName): readonly TierCheckId[] {
   const definition = tierDefinition(name)
@@ -143,15 +156,29 @@ export function tierChecks(name: TierName): readonly TierCheckId[] {
  * @param name - the tier.
  * @returns the tier's default settings.
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
+ * @example
+ * ```ts
+ * import { tierSettings } from "repo-contract/tiers"
+ *
+ * const settings = tierSettings("library")
+ * console.log(settings)
+ * ```
  */
 export function tierSettings(name: TierName): TierSettings {
   return tierDefinition(name).settings
 }
 
 /**
+ * Lists the checks a tier keeps on paper, its own and every tier's below it, none of which runs yet.
  * @param name - the tier.
  * @returns the planned checks at this tier and below.
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
+ * @example
+ * ```ts
+ * import { plannedChecks } from "repo-contract/tiers"
+ *
+ * for (const check of plannedChecks("strict")) console.log(check.id)
+ * ```
  */
 export function plannedChecks(name: TierName): readonly PlannedCheck[] {
   const definition = tierDefinition(name)

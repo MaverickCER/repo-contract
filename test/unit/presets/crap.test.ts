@@ -6,12 +6,18 @@ import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
 
 // Mocked, as in duplication.test.ts: process.chdir() throws in Stryker's worker threads, and
 // this repository's own contract writes reports/ while this suite runs.
-const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+const { readFile, stat } = vi.hoisted(() => ({ readFile: vi.fn(), stat: vi.fn() }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, stat, open: openOver(readFile) }
+})
 
 beforeEach(() => {
   readFile.mockReset()
   readFile.mockRejectedValue(new Error("ENOENT"))
+  stat.mockReset()
+  stat.mockRejectedValue(new Error("ENOENT"))
 })
 
 function writeReport(value: unknown, file = "reports/crap.json"): void {
@@ -212,6 +218,19 @@ describe("R7b crap preset", () => {
       outcome: "warn",
       rationale:
         "Crap: not evaluated, because Coverage did not pass, and that already fails the run.",
+    })
+  })
+})
+
+describe("crap preset stale report", () => {
+  it("names crap4ts when the report is from an earlier run", async () => {
+    writeReport({ functions: [fn("a", 30, 20)] })
+    stat.mockResolvedValue({ mtimeMs: 0 })
+    const result = await crap().policy(fakeContext(fakeCheckEvidence()))
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "crap4ts wrote no report in this run: reports/crap.json is from an earlier run. Check crap4ts's output above this line. (exit code 0)",
     })
   })
 })

@@ -178,6 +178,8 @@
     "api-contract": "npm run contract -- api-contract",
     "api-docs-report": "npm run contract -- api-docs-report",
     "arethetypeswrong": "npm run contract -- arethetypeswrong",
+    "asvs:check": "node scripts/asvs-render.mjs --check",
+    "asvs:render": "node scripts/asvs-render.mjs",
     "benchmark": "tsx benchmarks/run-benchmarks.mjs",
     "benchmark:api-contract": "tsx node_modules/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-api-contract/suite.mjs",
     "benchmark:check": "tsx benchmarks/run-benchmarks.mjs --check",
@@ -246,7 +248,9 @@
     "pa11y": {
       "puppeteer": "npm:puppeteer-core@^25.9.0"
     },
-    "qs": "^6.15.2"
+    "qs": "^6.15.2",
+    "tar": "^8.1.12",
+    "vite": "^8.4.5"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
@@ -260,7 +264,7 @@
     "@microsoft/api-extractor-model": "^7.33.13",
     "@rnx-kit/eslint-plugin": "^0.9.9",
     "@secretlint/secretlint-rule-preset-recommend": "^13.0.5",
-    "@socketsecurity/cli": "^1.1.169",
+    "@socketsecurity/cli": "^1.26.0",
     "@stryker-mutator/api": "^10.0.0",
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
@@ -282,6 +286,7 @@
     "eslint-plugin-n": "^18.3.0",
     "eslint-plugin-node-dependencies": "^2.2.0",
     "eslint-plugin-package-json": "^1.7.1",
+    "eslint-plugin-regexp": "^3.3.3",
     "eslint-plugin-secure-coding": "^5.1.0",
     "eslint-plugin-security": "^4.0.1",
     "eslint-plugin-toplevel": "^1.2.0",

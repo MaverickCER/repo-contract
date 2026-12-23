@@ -896,6 +896,12 @@ readonly cwd?: string;
 
 The repository root the folder is resolved against. Defaults to the current working directory.
 
+###### Default Value
+
+```ts
+the current working directory
+```
+
 ##### directory?
 
 ```ts
@@ -906,6 +912,10 @@ readonly directory?: string;
 
 The folder, relative to `cwd`. Defaults to `reports/contract/logs`.
 
+###### Default Value
+
+`"reports/contract/logs"`
+
 ##### fs?
 
 ```ts
@@ -915,6 +925,11 @@ readonly fs?: Partial<RepoContractLogsFileSystem>;
 **`Beta`**
 
 Overrides how files are read and written. A store with its own file operations is not shared with other hooks: wire its `saveEvidence` and `prependVerdict` yourself.
+Defaults to Node's `node:fs/promises` for every operation, in a store shared by every hook that writes to the same folder.
+
+###### Default Value
+
+`node:fs/promises`, in a store shared by every hook on the same folder
 
 ##### mode?
 
@@ -925,6 +940,10 @@ readonly mode?: RepoContractLogMode;
 **`Beta`**
 
 Which logs to keep. Defaults to `"failing"`: a log for a check that passed is removed once its verdict is known.
+
+###### Default Value
+
+`"failing"`
 
 ##### onProblem?
 
@@ -945,6 +964,10 @@ Told once, with the reason, the first time a log cannot be written. Defaults to 
 ###### Returns
 
 `void`
+
+###### Default Value
+
+`undefined` (problems are ignored)
 
 ***
 
@@ -1019,6 +1042,8 @@ readonly version: 1 | 2;
 type ExceptionMethod = typeof EXCEPTION_METHODS[number];
 ```
 
+One of the [EXCEPTION\_METHODS](#exception_methods): how an exception's claim was substantiated.
+
 ***
 
 ### ExceptionPolicy
@@ -1066,6 +1091,8 @@ each consumer. The core sees them only as `{ group, category }` (see `ExceptionC
 ```ts
 type ExceptionType = typeof EXCEPTION_TYPES[number];
 ```
+
+One of the [EXCEPTION\_TYPES](#exception_types): the kind of reason a security-family record gives for its exception.
 
 ***
 
@@ -1226,6 +1253,19 @@ readonly (`Record`\<`string`, `unknown`\> & \{
 
 the same array, typed as flat records.
 
+#### Example
+
+```ts
+import { asFlatExceptionRecords, writeExceptionRegistry } from "repo-contract/helpers"
+
+interface Waiver {
+  readonly id: string
+  readonly justification: string
+}
+const records: readonly Waiver[] = [{ id: "waiver:a", justification: "Reviewed." }]
+await writeExceptionRegistry({ path: "waivers.json", records: asFlatExceptionRecords(records) })
+```
+
 ***
 
 ### createFileCacheStore()
@@ -1250,6 +1290,16 @@ entry. A directory that does not exist yet is created by the first write.
 
 The store.
 
+#### Example
+
+```ts
+import { createCache } from "repo-contract/affected"
+import { createFileCacheStore } from "repo-contract/helpers"
+
+const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"), mode: "read-write" })
+console.log(await cache.stats())
+```
+
 ***
 
 ### emptyV2Fields()
@@ -1258,11 +1308,21 @@ The store.
 function emptyV2Fields(): ExceptionV2Fields;
 ```
 
+Returns the six v2 text fields and `expires`, all blank, for a new stub.
+
 #### Returns
 
 [`ExceptionV2Fields`](#exceptionv2fields)
 
 every v2 field blank: what a new stub starts with.
+
+#### Example
+
+```ts
+import { emptyV2Fields } from "repo-contract/helpers"
+
+const stub = { id: "waiver:a", version: 2, justification: "", ...emptyV2Fields() }
+```
 
 ***
 
@@ -1300,6 +1360,28 @@ trims the result.
 
 The record's verdict, and which required fields (if any) are still missing.
 
+#### Example
+
+```ts
+import { evaluateExceptionRecord, recordFieldValue } from "repo-contract/helpers"
+
+const config = {
+  eslint: {
+    default: { mode: "exception", requirements: ["justification"] },
+    rules: { "no-console": { mode: "allowed" } },
+  },
+} as const
+
+const { verdict, missing } = evaluateExceptionRecord({
+  record: { id: "suppression:eslint:no-eval:src/a.ts", justification: "" },
+  classifications: [{ group: "eslint", category: "no-eval" }],
+  config,
+  globalDefault: { mode: "forbidden" },
+  fieldValue: recordFieldValue,
+})
+// verdict "insufficient", missing ["justification"]
+```
+
 ***
 
 ### evaluateExceptionRecords()
@@ -1331,6 +1413,24 @@ function takes already-paired inputs and does no matching.
 readonly [`ExceptionDeterminant`](#exceptiondeterminant)\<`TRecord`\>[]
 
 Each input's determinant, in the same order as `inputs`.
+
+#### Example
+
+```ts
+import { evaluateExceptionRecords, recordFieldValue } from "repo-contract/helpers"
+
+const records = [{ id: "socket:left-pad", justification: "Vendored, reviewed." }]
+const results = evaluateExceptionRecords(
+  records.map((record) => ({
+    record,
+    classifications: [{ group: "socket", category: "high" }] as const,
+    config: {},
+    globalDefault: { mode: "exception", requirements: ["justification"] } as const,
+    fieldValue: recordFieldValue,
+  })),
+)
+const blocked = results.filter((result) => result.verdict !== "permitted")
+```
 
 ***
 
@@ -1382,6 +1482,20 @@ readonly missing: readonly string[];
 readonly verdict: "forbidden" | "insufficient" | "permitted" | "unmatched";
 ```
 
+#### Example
+
+```ts
+import { evaluateFindingVerdict } from "repo-contract/helpers"
+
+const { verdict, missing } = evaluateFindingVerdict(
+  { id: "socket:left-pad", version: 2, justification: "" },
+  [{ group: "socket", category: "high" }],
+  {},
+  { mode: "exception", requirements: ["justification", "ruleBroken"] },
+)
+// verdict "insufficient", missing ["justification", "ruleBroken"]
+```
+
 ***
 
 ### exceptionRegistryStandardSchema()
@@ -1409,6 +1523,34 @@ Wraps [validateExceptionRegistry](#validateexceptionregistry) as the Standard Sc
 [`StandardSchemaV1`](index/README.md#standardschemav1)\<`unknown`, readonly `TRecord`[]\>
 
 a Standard Schema whose output is the validated records.
+
+#### Example
+
+```ts
+import { exceptionRegistryStandardSchema } from "repo-contract/helpers"
+
+interface Waiver {
+  readonly id: string
+  readonly version: number
+  readonly justification: string
+  readonly owner: string
+}
+
+const schema = exceptionRegistryStandardSchema<Waiver>({
+  namespace: "waiver:",
+  metadataKeys: ["owner"],
+  validateRecord: (core, raw, index, errors) => {
+    if (typeof raw.owner !== "string") {
+      errors.push(`exceptions[${index}].owner must be a string.`)
+      return undefined
+    }
+    return { ...core, owner: raw.owner }
+  },
+})
+
+const result = await schema["~standard"].validate({ exceptions: [] })
+if (result.issues !== undefined) console.log(result.issues)
+```
 
 ***
 
@@ -1453,6 +1595,16 @@ sets whose values concatenate to the same plain text cannot collide.
 
 A hex-encoded SHA-256 digest of `fields`' current values.
 
+#### Example
+
+```ts
+import { hashRequirementFields, recordFieldValue } from "repo-contract/helpers"
+
+const record = { id: "waiver:1", justification: "Reviewed by security on the 2026-12 audit." }
+// Store the digest beside the record; a changed justification no longer matches it.
+const digest = hashRequirementFields(record, ["justification"], recordFieldValue)
+```
+
 ***
 
 ### isExpired()
@@ -1460,6 +1612,8 @@ A hex-encoded SHA-256 digest of `fields`' current values.
 ```ts
 function isExpired(expires, now?): boolean;
 ```
+
+Tells whether a record's `expires` date has passed. A blank or malformed value never expires.
 
 #### Parameters
 
@@ -1474,6 +1628,15 @@ function isExpired(expires, now?): boolean;
 
 `true` only for a valid date strictly before `now`'s date.
 
+#### Example
+
+```ts
+import { isExpired } from "repo-contract/helpers"
+
+isExpired("2026-01-31", new Date("2026-02-01T00:00:00Z")) // true
+isExpired("") // false: no expiry
+```
+
 ***
 
 ### isLegacyRecord()
@@ -1481,6 +1644,8 @@ function isExpired(expires, now?): boolean;
 ```ts
 function isLegacyRecord(record): boolean;
 ```
+
+Tells a legacy `version: 1` record from a `version: 2` one.
 
 #### Parameters
 
@@ -1495,6 +1660,15 @@ function isLegacyRecord(record): boolean;
 
 whether it is a legacy `version: 1` record.
 
+#### Example
+
+```ts
+import { isLegacyRecord } from "repo-contract/helpers"
+
+const records = [{ id: "waiver:a", version: 1 as const }, { id: "waiver:b", version: 2 as const }]
+const toUpgrade = records.filter(isLegacyRecord)
+```
+
 ***
 
 ### isValidNonEmptyStringField()
@@ -1506,6 +1680,8 @@ function isValidNonEmptyStringField(
    errors
 ): value is string;
 ```
+
+Checks that a field is a non-empty string and records a message when it is not, for a registry's `validateRecord`.
 
 #### Parameters
 
@@ -1520,6 +1696,17 @@ function isValidNonEmptyStringField(
 `value is string`
 
 whether `value` is a non-empty string.
+
+#### Example
+
+```ts
+import { isValidNonEmptyStringField } from "repo-contract/helpers"
+
+const errors: string[] = []
+const raw: Readonly<Record<string, unknown>> = { owner: "" }
+if (isValidNonEmptyStringField(raw.owner, "exceptions[0].owner", errors)) console.log(raw.owner)
+// errors: ["exceptions[0].owner must be a non-empty string."]
+```
 
 ***
 
@@ -1559,6 +1746,41 @@ Loads a registry, reconciles findings against it and writes it back.
 `Promise`\<[`PersistExceptionRegistryResult`](#persistexceptionregistryresult)\<`TRecord`\>\>
 
 the reconciled registry, or the rationale to fail with.
+
+#### Example
+
+```ts
+import { exceptionRegistryStandardSchema, loadAndReconcileExceptionRegistry } from "repo-contract/helpers"
+
+interface Waiver {
+  readonly id: string
+  readonly version: number
+  readonly justification: string
+  readonly owner: string
+}
+
+const schema = exceptionRegistryStandardSchema<Waiver>({
+  namespace: "waiver:",
+  metadataKeys: ["owner"],
+  validateRecord: (core, raw, index, errors) => {
+    if (typeof raw.owner !== "string") {
+      errors.push(`exceptions[${index}].owner must be a string.`)
+      return undefined
+    }
+    return { ...core, owner: raw.owner }
+  },
+})
+
+const findings = [{ id: "waiver:src/a.ts" }]
+const result = await loadAndReconcileExceptionRegistry(
+  "/repo/.repo-contract/exceptions/waivers.json",
+  ".repo-contract/exceptions/waivers.json",
+  schema,
+  findings,
+  (_finding, id) => ({ id, version: 2, justification: "", owner: "" }),
+)
+if (!result.ok) throw new Error(result.rationale)
+```
 
 ***
 
@@ -1611,7 +1833,7 @@ It propagates as a rejected `Promise`, as a throwing `output.schema` does in
 | `input` | \{ `isSymlink?`: (`path`) => `Promise`\<`boolean`\>; `path`: `string`; `readFile?`: (`path`) => `Promise`\<`string`\>; `schema`: [`StandardSchemaV1`](index/README.md#standardschemav1)\<`unknown`, readonly `T`[]\>; \} | Where to read the registry from, the schema that validates its `exceptions` array, and (for tests, or a non-`node:fs` environment) an override for how to read `path`. |
 | `input.isSymlink?` | (`path`) => `Promise`\<`boolean`\> | Whether `input.path` is a symbolic link. Defaults to `lstat`, with a missing path not a link. A link is refused, never followed: it could lead out of the registry directory. |
 | `input.path` | `string` | The registry file's path, passed to `input.readFile` verbatim. |
-| `input.readFile?` | (`path`) => `Promise`\<`string`\> | Reads `input.path`'s content. Defaults to `node:fs/promises`' `readFile(path, "utf8")`. |
+| `input.readFile?` | (`path`) => `Promise`\<`string`\> | Reads `input.path`'s content. Defaults to opening it without following a link, checking the handle is a regular file, and reading through it, so a link swapped in after the `isSymlink` check is still refused. |
 | `input.schema` | [`StandardSchemaV1`](index/README.md#standardschemav1)\<`unknown`, readonly `T`[]\> | Validates (and may transform) the envelope's `exceptions` array once the envelope checks pass. |
 
 #### Returns
@@ -1627,6 +1849,35 @@ It propagates as a rejected `Promise`, as a throwing `output.schema` does in
 \}\>
 
 Every valid record (`ok: true`), or every problem found reading/parsing/validating the file (`ok: false`).
+
+#### Example
+
+```ts
+import { exceptionRegistryStandardSchema, loadExceptionRegistry } from "repo-contract/helpers"
+
+interface Waiver {
+  readonly id: string
+  readonly version: number
+  readonly justification: string
+  readonly owner: string
+}
+
+const schema = exceptionRegistryStandardSchema<Waiver>({
+  namespace: "waiver:",
+  metadataKeys: ["owner"],
+  validateRecord: (core, raw, index, errors) => {
+    if (typeof raw.owner !== "string") {
+      errors.push(`exceptions[${index}].owner must be a string.`)
+      return undefined
+    }
+    return { ...core, owner: raw.owner }
+  },
+})
+
+const loaded = await loadExceptionRegistry({ path: ".repo-contract/exceptions/waivers.json", schema })
+if (!loaded.ok) throw new Error(loaded.errors.join("\n"))
+console.log(`${loaded.records.length} waivers`)
+```
 
 ***
 
@@ -1653,6 +1904,21 @@ the hook to pass as `onEvidence`.
 
 (`checkId`, `evidence`) => `void`
 
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract, runRepoContract } from "repo-contract"
+import { onEvidenceSaveToRepoContractLogs, onVerdictPrependRepoContractLogs } from "repo-contract/helpers"
+import { typecheck } from "repo-contract/presets"
+
+const contract = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+await runRepoContract(contract, {
+  onEvidence: onEvidenceSaveToRepoContractLogs(),
+  onVerdict: onVerdictPrependRepoContractLogs(),
+})
+```
+
 ***
 
 ### onVerdictPrependRepoContractLogs()
@@ -1677,6 +1943,22 @@ log of a check that passed is removed.
 the hook to pass as `onVerdict`.
 
 (`checkId`, `result`) => `void`
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract, runRepoContract } from "repo-contract"
+import { onEvidenceSaveToRepoContractLogs, onVerdictPrependRepoContractLogs } from "repo-contract/helpers"
+import { typecheck } from "repo-contract/presets"
+
+const contract = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+const options = { directory: "reports/logs" }
+await runRepoContract(contract, {
+  onEvidence: onEvidenceSaveToRepoContractLogs(options),
+  onVerdict: onVerdictPrependRepoContractLogs(options),
+})
+```
 
 ***
 
@@ -1707,6 +1989,15 @@ skipped and never followed, since it could lead out of the directory.
 \}\>
 
 the registries in file-name order, and the files that could not be read.
+
+#### Example
+
+```ts
+import { readExceptionRegistries, renderExceptionInventory, summarizeExceptionRegistries } from "repo-contract/helpers"
+
+const { registries, errors } = await readExceptionRegistries(".repo-contract/exceptions")
+console.log(renderExceptionInventory(summarizeExceptionRegistries(registries, new Date(), errors)))
+```
 
 ***
 
@@ -1747,6 +2038,42 @@ each new finding, a stale record kept for the policy to fail on.
 `Promise`\<[`PersistExceptionRegistryResult`](#persistexceptionregistryresult)\<`TRecord`\>\>
 
 the reconciled registry, or the rationale to fail with.
+
+#### Example
+
+```ts
+import { exceptionRegistryStandardSchema, loadExceptionRegistry, reconcileAndPersistExceptionRegistry } from "repo-contract/helpers"
+
+interface Waiver {
+  readonly id: string
+  readonly version: number
+  readonly justification: string
+  readonly owner: string
+}
+
+const schema = exceptionRegistryStandardSchema<Waiver>({
+  namespace: "waiver:",
+  metadataKeys: ["owner"],
+  validateRecord: (core, raw, index, errors) => {
+    if (typeof raw.owner !== "string") {
+      errors.push(`exceptions[${index}].owner must be a string.`)
+      return undefined
+    }
+    return { ...core, owner: raw.owner }
+  },
+})
+
+const path = "/repo/.repo-contract/exceptions/waivers.json"
+const loaded = await loadExceptionRegistry({ path, schema })
+const result = await reconcileAndPersistExceptionRegistry(
+  path,
+  ".repo-contract/exceptions/waivers.json",
+  loaded.ok ? loaded.records : [],
+  [{ id: "waiver:src/a.ts" }],
+  (_finding, id) => ({ id, version: 2, justification: "", owner: "" }),
+)
+if (result.ok) console.log(result.registry.newStubIds)
+```
 
 ***
 
@@ -1811,6 +2138,21 @@ namespace). This function does not re-validate it.
 
 The reconciliation, or the first integrity problem found.
 
+#### Example
+
+```ts
+import { reconcileExceptions } from "repo-contract/helpers"
+
+const existing = [{ id: "waiver:a", version: 2, justification: "Reviewed." }]
+const reconciled = reconcileExceptions({
+  existing,
+  findings: [{ file: "a" }, { file: "b" }],
+  deriveId: (finding) => `waiver:${finding.file}`,
+  createStub: (_finding, id) => ({ id, version: 2, justification: "" }),
+})
+if (reconciled.ok) console.log(reconciled.reconciliation.newStubIds) // ["waiver:b"]
+```
+
 ***
 
 ### recordFieldValue()
@@ -1835,6 +2177,15 @@ The `fieldValue` accessor `evaluateExceptionRecord` takes. A legacy record answe
 
 the field's text, or `""`.
 
+#### Example
+
+```ts
+import { recordFieldValue } from "repo-contract/helpers"
+
+recordFieldValue({ id: "waiver:a", justification: "Reviewed." }, "justification") // "Reviewed."
+recordFieldValue({ id: "waiver:a", version: 1 }, "ruleBroken") // the legacy placeholder
+```
+
 ***
 
 ### renderExceptionInventory()
@@ -1842,6 +2193,8 @@ the field's text, or `""`.
 ```ts
 function renderExceptionInventory(inventory): string;
 ```
+
+Renders an exception inventory as text, starting with a total line. Each registry gets a line with its counts by type and its legacy, expired and incomplete records. Each registry that could not be read comes last.
 
 #### Parameters
 
@@ -1854,6 +2207,15 @@ function renderExceptionInventory(inventory): string;
 `string`
 
 one line per registry under a total line, ending in a newline.
+
+#### Example
+
+```ts
+import { renderExceptionInventory, summarizeExceptionRegistries } from "repo-contract/helpers"
+
+const inventory = summarizeExceptionRegistries([{ name: "waivers.json", records: [] }], new Date())
+console.log(renderExceptionInventory(inventory))
+```
 
 ***
 
@@ -1879,6 +2241,15 @@ elsewhere agree on which files exist.
 [`RepoContractLogs`](#repocontractlogs)
 
 the log store.
+
+#### Example
+
+```ts
+import { repoContractLogs } from "repo-contract/helpers"
+
+const logs = repoContractLogs({ mode: "all", onProblem: (message) => console.warn(message) })
+logs.begin()
+```
 
 ***
 
@@ -1932,6 +2303,22 @@ Assumes `config` has already passed `validateExceptionPolicyConfig`.
 
 The resolved policy for `classification`.
 
+#### Example
+
+```ts
+import { resolveExceptionPolicy } from "repo-contract/helpers"
+
+const config = {
+  eslint: {
+    default: { mode: "exception", requirements: ["justification"] },
+    rules: { "no-console": { mode: "allowed" } },
+  },
+} as const
+
+const policy = resolveExceptionPolicy({ group: "eslint", category: "no-eval" }, config, { mode: "forbidden" })
+// { mode: "exception", requirements: ["justification"] }
+```
+
 ***
 
 ### serializeExceptionRegistry()
@@ -1959,6 +2346,16 @@ Assumes `records` have unique ids (the caller reconciled them and validated its 
 `string`
 
 The exact file contents to persist.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { serializeExceptionRegistry } from "repo-contract/helpers"
+
+const records = [{ id: "waiver:b", justification: "" }, { id: "waiver:a", justification: "Reviewed." }]
+writeFileSync("waivers.json", serializeExceptionRegistry(records)) // sorted by id
+```
 
 ***
 
@@ -1988,6 +2385,16 @@ Counts every registry's records by type, legacy, expired and incomplete.
 
 the inventory.
 
+#### Example
+
+```ts
+import { readExceptionRegistries, summarizeExceptionRegistries } from "repo-contract/helpers"
+
+const { registries, errors } = await readExceptionRegistries(".repo-contract/exceptions")
+const inventory = summarizeExceptionRegistries(registries, new Date(), errors)
+console.log(`${inventory.expired} expired, ${inventory.incomplete} incomplete`)
+```
+
 ***
 
 ### validateExceptionPolicyConfig()
@@ -2015,6 +2422,22 @@ Validates an `ExceptionPolicyConfig`'s shape. Every group's `default` and every 
 readonly `string`[]
 
 Every configuration problem found; empty if `config` is valid.
+
+#### Example
+
+```ts
+import { validateExceptionPolicyConfig } from "repo-contract/helpers"
+
+const config = {
+  eslint: {
+    default: { mode: "exception", requirements: ["justification"] },
+    rules: { "no-console": { mode: "allowed" } },
+  },
+} as const
+
+const errors = validateExceptionPolicyConfig(config, ["justification", "owner"])
+if (errors.length > 0) throw new TypeError(errors.join("\n"))
+```
 
 ***
 
@@ -2062,6 +2485,20 @@ problem. A blank field is valid data; completeness is the check's policy.
 
 every rebuilt record, or every problem found.
 
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { validateExceptionRegistry } from "repo-contract/helpers"
+
+const result = validateExceptionRegistry(JSON.parse(readFileSync("waivers.json", "utf8")), {
+  namespace: "waiver:",
+  metadataKeys: [],
+  validateRecord: (core) => core,
+})
+if (!result.ok) throw new Error(result.errors.join("\n"))
+```
+
 ***
 
 ### validateSecurityExceptionFields()
@@ -2093,6 +2530,22 @@ Validates the four security fields. Each must be a string; `method` and `excepti
 
 the four fields, or `undefined` when one is invalid.
 
+#### Example
+
+```ts
+import { validateSecurityExceptionFields, validateExceptionRegistry } from "repo-contract/helpers"
+
+const schema = {
+  namespace: "socket:",
+  metadataKeys: ["alternatives", "remediation", "method", "exceptionType"],
+  validateRecord: (core: { id: string; version: number; justification: string }, raw: Readonly<Record<string, unknown>>, index: number, errors: string[]) => {
+    const fields = validateSecurityExceptionFields(raw, index, ["accepted-risk", "dev-only-not-shipped"], errors)
+    return fields === undefined ? undefined : { ...core, ...fields }
+  },
+}
+const result = validateExceptionRegistry({ exceptions: [] }, schema)
+```
+
 ***
 
 ### writeExceptionRegistry()
@@ -2115,7 +2568,11 @@ atomically and idempotently: the sole filesystem-writing primitive in `repo-cont
 - **A record that is not an object with a string `id`** -> `{ ok: false }` naming its index.
   Nothing is read or written.
 - **Symlinked target** -> `{ ok: false }`: a governance registry is never a symlink, and writing
-  through one would escape `.repo-contract/exceptions/`.
+  through one would escape `.repo-contract/exceptions/`. The default `readFile` opens the target
+  without following a link and reads through that handle, so a link swapped in after the
+  `isSymlink` check still fails. The temp file is created with `O_EXCL` and no-follow, so
+  nothing already at its path is written through, and `rename` replaces a link rather than
+  following it.
 - **No file yet** -> written.
 - **On-disk bytes already equal the canonical form** -> `{ ok: true, written: false }`, no
   write. A reconcile that changed nothing never dirties the working tree.
@@ -2137,10 +2594,10 @@ Path containment is the caller's responsibility: repo-contract's checks always p
 | `input` | \{ `isSymlink?`: (`path`) => `Promise`\<`boolean`\>; `path`: `string`; `readFile?`: (`path`) => `Promise`\<`string`\>; `records`: readonly (`Record`\<`string`, `unknown`\> & \{ `id`: `string`; \})[]; `rename?`: (`from`, `to`) => `Promise`\<`void`\>; `writeFile?`: (`path`, `data`) => `Promise`\<`void`\>; \} | The target path, the records to persist, and (optional) filesystem-capability overrides. |
 | `input.isSymlink?` | (`path`) => `Promise`\<`boolean`\> | Whether `path` is a symlink. Default: `lstat(path).isSymbolicLink()`, treating a missing path as not a symlink. |
 | `input.path` | `string` | Where to write. Passed verbatim to every capability. |
-| `input.readFile?` | (`path`) => `Promise`\<`string`\> | Reads the current file. Default: `node:fs/promises` `readFile(path, "utf8")`. |
+| `input.readFile?` | (`path`) => `Promise`\<`string`\> | Reads the current file. Default: opens it without following a link, checks the handle is a regular file, and reads through it. |
 | `input.records` | readonly (`Record`\<`string`, `unknown`\> & \{ `id`: `string`; \})[] | The reconciled records; serialized via `serializeExceptionRegistry`. |
 | `input.rename?` | (`from`, `to`) => `Promise`\<`void`\> | Replaces the target with the temp file. Default: `node:fs/promises` `rename`. |
-| `input.writeFile?` | (`path`, `data`) => `Promise`\<`void`\> | Writes the temp file. Default: `node:fs/promises` `writeFile(path, data, "utf8")`. |
+| `input.writeFile?` | (`path`, `data`) => `Promise`\<`void`\> | Writes the temp file. Default: creates it with `O_EXCL` and no-follow, then writes through that handle. |
 
 #### Returns
 
@@ -2155,6 +2612,18 @@ Path containment is the caller's responsibility: repo-contract's checks always p
 \}\>
 
 `{ ok: true, written }` on success, or `{ ok: false, error }` for a symlink, an unreadable target, or a failed write/rename.
+
+#### Example
+
+```ts
+import { writeExceptionRegistry } from "repo-contract/helpers"
+
+const result = await writeExceptionRegistry({
+  path: ".repo-contract/exceptions/waivers.json",
+  records: [{ id: "waiver:a", version: 2, justification: "" }],
+})
+if (!result.ok) throw new Error(result.error)
+```
 
 ## References
 

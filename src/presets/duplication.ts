@@ -1,5 +1,7 @@
-import { readFile } from "node:fs/promises"
+import { readCheckFile, statCheckFile } from "./shared/check-files.js"
+import { staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
+import { exitCodeFailRationale } from "./shared/exit-code-fail-rationale.js"
 import { checkMaxPercentage, evaluateDuplicationBudget } from "./rules/duplication-budget.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { readJsonReport } from "./shared/read-json-report.js"
@@ -37,18 +39,21 @@ interface JscpdReport {
 
 /** Options accepted by {@link duplication}. */
 export interface DuplicationOptions {
-  /** Directory to scan for duplicated code, passed straight through to jscpd as its positional target. Defaults to `"."`: narrow it (e.g. `"src"`) to scope the scan to your source tree. */
+  /**
+   * Directory to scan for duplicated code, passed straight through to jscpd as its positional target. Defaults to `"."`: narrow it (e.g. `"src"`) to scope the scan to your source tree.
+   * @defaultValue `"."`
+   */
   readonly path?: string
-  /** The largest share of scanned lines that may be duplicated, in percent. A pass still lists every block. Defaults to `0`: any duplicated block fails. */
+  /**
+   * The largest share of scanned lines that may be duplicated, in percent. A pass still lists every block. Defaults to `0`: any duplicated block fails.
+   * @defaultValue `0`
+   */
   readonly maxPercentage?: number
 }
 
-// Kept in lockstep with the `--output reports/jscpd` argument below. Both are
-// relative and resolve against the *host* process's cwd, not the check's
-// `cwd` option. jscpd writes here and this policy's `readFile` reads from here.
-// A check configured with a different `cwd` would look in the wrong place.
-// This preset does not expose an output-path option: a consumer needing one
-// runs jscpd via a custom `run`/`policy` instead.
+// Kept in lockstep with the `--output reports/jscpd` argument below. Both are relative to where
+// jscpd runs: the check's `cwd` when it sets one. This preset does not expose an output-path
+// option: a consumer needing one runs jscpd via a custom `run`/`policy` instead.
 const REPORT_PATH = "reports/jscpd/jscpd-report.json"
 
 // jscpd's JSON reporter writes its report to disk. It never prints JSON to
@@ -63,6 +68,14 @@ const REPORT_PATH = "reports/jscpd/jscpd-report.json"
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @throws {RangeError} when `maxPercentage` is not a number from 0 to 100.
+ * @example
+ * ```ts
+ * import { duplication } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   duplication: duplication({ path: "src", maxPercentage: 1 }),
+ * }
+ * ```
  * @beta
  */
 export function duplication(options: DuplicationOptions = {}): CheckDefinitionConfig {
@@ -79,6 +92,14 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
       const terminated = checkTerminatedAbnormally(result, "jscpd")
       if (terminated) return terminated
 
+      const stale = await staleReportFailure(
+        () => statCheckFile(result, REPORT_PATH),
+        result,
+        "jscpd",
+        REPORT_PATH,
+      )
+      if (stale) return stale
+
       const parsed = await readJsonReport<JscpdReport>(
         // Provably equivalent, not a coverage gap. `JSON.parse` coerces
         // whatever `readFile` returns via that value's `toString()`.
@@ -87,7 +108,7 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
         // `toString()` encoding is itself utf8, so parsing succeeds
         // identically either way. No test can observe a difference through
         // this policy's output.
-        () => readFile(REPORT_PATH, "utf8"),
+        () => readCheckFile(result, REPORT_PATH),
         "jscpd did not produce its expected JSON report.",
         "jscpd produced invalid JSON evidence.",
       )
@@ -120,6 +141,18 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
       // long-standing TypeScript limitation). So `report.duplicates` would
       // otherwise silently lose its `JscpdDuplicate` element type.
       const duplicates: readonly JscpdDuplicate[] = report.duplicates
+
+      // jscpd can be told to exit non-zero when it finds clones (`threshold`, `exitCode`). With none
+      // listed, a non-zero exit is a run that died.
+      if (duplicates.length === 0 && result.exitCode !== 0) {
+        return {
+          outcome: "fail",
+          rationale: exitCodeFailRationale(
+            result,
+            `jscpd exited ${String(result.exitCode)} though its report lists no duplication, so the report is not trusted`,
+          ),
+        }
+      }
 
       return evaluateDuplicationBudget(
         {

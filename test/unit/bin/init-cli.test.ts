@@ -541,6 +541,12 @@ describe("runInit: refusals before any write", () => {
     )
   })
 
+  it("refuses a package.json that is a directory, naming it as not a regular file", async () => {
+    const dir = project()
+    mkdirSync(path.join(dir, "package.json"))
+    await refused(dir, `${path.join(dir, "package.json")} is not a regular file.`)
+  })
+
   it("refuses a package.json that is not JSON, quoting the parser", async () => {
     const dir = project("{")
     let parserMessage = ""

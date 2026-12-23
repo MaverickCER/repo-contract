@@ -1,4 +1,5 @@
 import { globMatch } from "../helpers/glob-match.js"
+import { requiringExit } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
 import { checkOptionsObject } from "./rules/option-checks.js"
@@ -13,9 +14,15 @@ export interface DistNoUrlsAllowEntry {
 
 /** Options accepted by {@link distNoUrls}. */
 export interface DistNoUrlsOptions {
-  /** Build-output directory to scan, relative to the working directory. Defaults to `"dist"`. */
+  /**
+   * Build-output directory to scan, relative to the working directory. Defaults to `"dist"`.
+   * @defaultValue `"dist"`
+   */
   readonly dir?: string
-  /** URLs permitted in the output, each with a reason. Empty by default: the strictest policy is the default. */
+  /**
+   * URLs permitted in the output, each with a reason. Empty by default: the strictest policy is the default.
+   * @defaultValue `[]`
+   */
   readonly allow?: readonly DistNoUrlsAllowEntry[]
 }
 
@@ -112,6 +119,14 @@ function isReport(value: unknown): value is UrlScanReport {
  * @param options - configuration for this check; see {@link DistNoUrlsOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
+ * @example
+ * ```ts
+ * import { distNoUrls } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   "dist-no-urls": distNoUrls({ dir: "dist" }),
+ * }
+ * ```
  * @beta
  */
 export function distNoUrls(options: DistNoUrlsOptions = {}): CheckDefinitionConfig {
@@ -121,7 +136,7 @@ export function distNoUrls(options: DistNoUrlsOptions = {}): CheckDefinitionConf
   return {
     run: ["node", "-e", SCANNER_SOURCE, dir],
     output: { format: "json" },
-    policy: ({ result }) => {
+    policy: requiringExit("The dist URL scan", [0], ({ result }) => {
       const terminated = checkTerminatedAbnormally(result, "The dist URL scan")
       if (terminated) return terminated
 
@@ -178,6 +193,6 @@ export function distNoUrls(options: DistNoUrlsOptions = {}): CheckDefinitionConf
           ...more,
         ].join("\n"),
       }
-    },
+    }),
   }
 }

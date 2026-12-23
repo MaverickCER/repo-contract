@@ -156,7 +156,9 @@ async function invoke(
       calls.push({ args, quiet: options.quiet })
       return Promise.resolve({ exitCode: behaviour(args, options.cwd) })
     },
-    git: () => Promise.resolve(listing(dir)),
+    // `--cached` asks what git tracks: nothing, unless a test says otherwise.
+    git: (args: readonly string[]) =>
+      Promise.resolve(args.includes("--cached") ? "" : listing(dir)),
     now: () => new Date("2026-11-16T12:00:00Z"),
     ...extra,
   })
@@ -392,7 +394,7 @@ describe("repo-contract mutation plan", () => {
 
 describe("repo-contract mutation run", () => {
   it("run --json runs Stryker cold with --force and prints a ran report", async () => {
-    const dir = project({ ...SOURCES, [INCREMENTAL]: "{}", [REPORT]: "stale" })
+    const dir = project({ ...SOURCES, [INCREMENTAL]: "{}", [REPORT]: '{"files":{}}' })
     let seen: { incremental: boolean; report: boolean } | undefined
     const result = await invoke(dir, ["run", "--json"], (args, cwd) => {
       seen = {
@@ -717,6 +719,89 @@ describe("repo-contract mutation run: a path it deletes outside the project", ()
       `stryker.config.json sets ${setting} to ${JSON.stringify(chosen)}. It must be a relative path inside the project, because the run deletes it. Nothing was run or deleted.`,
     )
     for (const canary of canaries) expect(readFileSync(canary, "utf8")).toBe("alive")
+  })
+
+  // A setting can point the run's recursive delete at work the run did not make: source, tests
+  // or git's own folder. Each is refused before anything runs.
+  it.each([
+    ["tempDirName", ".git", "it is inside .git"],
+    ["tempDirName", "nested/.GIT/objects", "it is inside .git"],
+    ["incrementalFile", ".git/config", "it is inside .git"],
+    ["tempDirName", "src", "git tracks it"],
+    ["tempDirName", "test", "it holds files the run did not create"],
+    ["tempDirName", "tracked", "git tracks it"],
+    ["incrementalFile", "tracked/a.json", "git tracks it"],
+    ["jsonReporter", "src/a.ts", "git tracks it"],
+  ])("refuses %s %s because %s", async (setting, value, reason) => {
+    const dir = project({
+      ...SOURCES,
+      ".git/config": "[core]",
+      "nested/.GIT/objects/o": "o",
+      "test/t.test.ts": "t",
+      "tracked/a.json": "{}",
+    })
+    const config =
+      setting === "jsonReporter" ? { jsonReporter: { fileName: value } } : { [setting]: value }
+    writeFileSync(path.join(dir, "stryker.config.json"), JSON.stringify({ ...CONFIG, ...config }))
+    const tracked = ["src/a.ts", "tracked/a.json"]
+    const git = (args: readonly string[]) => {
+      if (args[0] !== "ls-files") return Promise.resolve(undefined)
+      return Promise.resolve(args.includes("--cached") ? tracked.join("\0") : listing(dir))
+    }
+
+    const result = await invoke(dir, ["run", "--json"], () => 1, { git })
+
+    expect(result.calls).toEqual([])
+    expect(result.json()).toMatchObject({ state: "error" })
+    expect(result.json().message).toContain(reason)
+    for (const file of ["src/a.ts", "test/t.test.ts", ".git/config", "tracked/a.json"]) {
+      expect(existsSync(path.join(dir, file))).toBe(true)
+    }
+  })
+
+  // The disk may ignore case, git may hold another repository below the project, and an
+  // ignored file is nobody's to delete. None of these is deleted.
+  it.each([
+    ["incrementalFile", "PACKAGE.JSON", "git tracks it"],
+    ["incrementalFile", "src/NOTES.txt", "git tracks it"],
+    ["jsonReporter", "Src/a.ts", "git tracks it"],
+    ["incrementalFile", "vendor/lib/keep.txt", "it is inside another git repository"],
+    ["incrementalFile", "gitlink/keep.txt", "git tracks it"],
+    ["incrementalFile", ".env", "it is not a Stryker report"],
+    ["jsonReporter", "package.json", "git tracks it"],
+    ["incrementalFile", "untracked.json", "it is not a Stryker report"],
+  ])("refuses %s %s: %s", async (setting, value, reason) => {
+    const dir = project({
+      ...SOURCES,
+      "package.json": "{}",
+      "src/notes.txt": "precious",
+      "vendor/lib/.git/config": "[core]",
+      "vendor/lib/keep.txt": "keep",
+      "gitlink/keep.txt": "keep",
+      ".env": "SECRET=1",
+      "untracked.json": '{"mine": true}',
+    })
+    const config =
+      setting === "jsonReporter" ? { jsonReporter: { fileName: value } } : { [setting]: value }
+    writeFileSync(path.join(dir, "stryker.config.json"), JSON.stringify({ ...CONFIG, ...config }))
+    const tracked = ["package.json", "src/a.ts", "src/notes.txt", "gitlink"]
+    const git = (args: readonly string[]) =>
+      Promise.resolve(
+        args[0] !== "ls-files"
+          ? undefined
+          : args.includes("--cached")
+            ? tracked.join("\0")
+            : listing(dir),
+      )
+    // The fake disk ignores case only where the real one does; where it does not, the variant
+    // names no file and there is nothing to delete.
+    if (!existsSync(path.join(dir, value))) return
+
+    const result = await invoke(dir, ["run", "--json"], () => 1, { git })
+
+    expect(result.calls).toEqual([])
+    expect(String(result.json().message)).toContain(reason)
+    expect(existsSync(path.join(dir, value))).toBe(true)
   })
 
   it("accepts paths through a symlink that stays inside the project", async () => {
@@ -1535,7 +1620,11 @@ describe("repo-contract mutation run: the cache key", () => {
         },
       },
     )
-    expect(asked).toEqual([[["ls-files", "-co", "--exclude-standard", "-z"], dir]])
+    // Git says first which of the paths the run deletes it tracks, then lists for the cache key.
+    expect(asked).toEqual([
+      [["ls-files", "--cached", "-z"], dir],
+      [["ls-files", "-co", "--exclude-standard", "-z"], dir],
+    ])
   })
 
   it("runs without the cache when git fails", async () => {
@@ -1760,5 +1849,176 @@ describe("repo-contract mutation run: a failure ends in a report", () => {
     expect(result.stderr).toBe(
       `[mutation] cannot read ${path.join(dir, "node_modules", "vitest", "package.json")}, so @stryker-mutator/vitest-runner was left as installed. If every mutant survives having run 0 tests, reinstall it and see stryker-js#6210.\n`,
     )
+  })
+})
+
+describe("repo-contract mutation run: what it refuses to delete", () => {
+  /**
+   * @param files - the project's files, besides the sources.
+   * @param config - settings to add to the Stryker config.
+   * @returns the project.
+   */
+  function projectWith(files: Record<string, string>, config: object) {
+    return project({ ...SOURCES, ...files }, { ...CONFIG, ...config })
+  }
+
+  /**
+   * @param dir - the project.
+   * @param config - the settings that must be refused.
+   * @returns the message of a run that must not call Stryker.
+   */
+  async function refusal(dir: string, config?: object) {
+    if (config !== undefined) {
+      writeFileSync(path.join(dir, "stryker.config.json"), JSON.stringify({ ...CONFIG, ...config }))
+    }
+    const result = await invoke(dir, ["run", "--json"], () => 1)
+    expect(result.calls).toEqual([])
+    expect(result.json()).toMatchObject({ state: "error" })
+    return String(result.json().message)
+  }
+
+  it("refuses an incremental file that is a folder", async () => {
+    const dir = projectWith({ "inc/keep.txt": "keep" }, { incrementalFile: "inc" })
+
+    const message = await refusal(dir)
+
+    expect(message).toContain(
+      "The run deletes it, and it is a folder. Point it at a path only the run uses.",
+    )
+    expect(existsSync(path.join(dir, "inc/keep.txt"))).toBe(true)
+  })
+
+  it.each([[""], ["\n"], ["{}\n"]])(
+    "deletes an incremental file that holds only %j",
+    async (text) => {
+      const dir = projectWith({ "inc.json": text }, { incrementalFile: "inc.json" })
+
+      const result = await invoke(
+        dir,
+        ["run", "--json"],
+        writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
+      )
+
+      expect(result.json()).toMatchObject({ state: "ran", exitCode: 0 })
+      expect(existsSync(path.join(dir, "inc.json"))).toBe(false)
+    },
+  )
+
+  it("refuses a file in a repository nested two folders above it", async () => {
+    const dir = projectWith(
+      { "vendor/lib/.git/config": "[core]", "vendor/lib/sub/keep.json": '{"mine": true}' },
+      { incrementalFile: "vendor/lib/sub/keep.json" },
+    )
+
+    expect(await refusal(dir)).toContain("it is inside another git repository")
+    expect(existsSync(path.join(dir, "vendor/lib/sub/keep.json"))).toBe(true)
+  })
+
+  it("treats a folder that holds its own .git as foreign, not as a nested repository", async () => {
+    const dir = projectWith({ "repo/.git/config": "[core]" }, { tempDirName: "repo" })
+
+    expect(await refusal(dir)).toContain("it holds files the run did not create")
+    expect(existsSync(path.join(dir, "repo/.git/config"))).toBe(true)
+  })
+
+  it("refuses a temporary folder that mixes Stryker's entries with others", async () => {
+    const dir = projectWith(
+      { "tmp/sandbox-1/x.txt": "x", "tmp/keep.txt": "keep" },
+      { tempDirName: "tmp" },
+    )
+
+    expect(await refusal(dir)).toContain("it holds files the run did not create")
+    expect(existsSync(path.join(dir, "tmp/keep.txt"))).toBe(true)
+  })
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a name with a backslash before .git as inside .git",
+    async () => {
+      const dir = projectWith({}, { incrementalFile: ".git\\config.json" })
+
+      expect(await refusal(dir)).toContain("it is inside .git")
+    },
+  )
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a link inside the project that leads into .git",
+    async () => {
+      const dir = projectWith({ ".git/config": "[core]" }, { tempDirName: "gitlink" })
+      symlinkSync(".git", path.join(dir, "gitlink"), "dir")
+
+      expect(await refusal(dir)).toContain("it is inside .git")
+      expect(existsSync(path.join(dir, ".git/config"))).toBe(true)
+    },
+  )
+
+  it("does not take a differently spelled name for a tracked file", async () => {
+    const dir = projectWith({}, { incrementalFile: "ss.json" })
+    const git = (args: readonly string[]) =>
+      Promise.resolve(args.includes("--cached") ? "\u00DF.json\0" : listing(dir))
+
+    const result = await invoke(
+      dir,
+      ["run", "--json"],
+      writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
+      { git },
+    )
+
+    expect(result.json()).toMatchObject({ state: "ran", exitCode: 0 })
+  })
+
+  describe("when the disk changes after the settings were checked", () => {
+    /**
+     * @param change - what happens on git's second question, which comes after the first check.
+     * @returns a git that lists nothing.
+     */
+    function changingGit(change: () => void) {
+      let asked = 0
+      return () => {
+        asked += 1
+        if (asked === 2) change()
+        return Promise.resolve("")
+      }
+    }
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to delete through a link planted at the last moment",
+      async () => {
+        const dir = projectWith(
+          { "inc/stryker.json": "{}" },
+          { incrementalFile: "inc/stryker.json" },
+        )
+        const outside = mkdtempSync(path.join(root, "outside-"))
+        writeFileSync(path.join(outside, "stryker.json"), "precious")
+        const git = changingGit(() => {
+          rmSync(path.join(dir, "inc"), { recursive: true })
+          symlinkSync(outside, path.join(dir, "inc"), "dir")
+        })
+
+        const result = await invoke(dir, ["run", "--json", "--cache", "read-write"], () => 1, {
+          git,
+        })
+
+        expect(result.calls).toEqual([])
+        expect(result.json().message).toBe(
+          'The mutation run stopped: Refusing to delete "inc/stryker.json": it resolves outside the project.. No report was judged.',
+        )
+        expect(readFileSync(path.join(outside, "stryker.json"), "utf8")).toBe("precious")
+      },
+    )
+
+    it("refuses to delete a file that stopped being a Stryker report", async () => {
+      const dir = projectWith({ "inc.json": "{}" }, { incrementalFile: "inc.json" })
+      const git = changingGit(() => {
+        writeFileSync(path.join(dir, "inc.json"), "precious")
+      })
+
+      const result = await invoke(dir, ["run", "--json", "--cache", "read-write"], () => 1, { git })
+
+      expect(result.calls).toEqual([])
+      expect(result.json().message).toBe(
+        'The mutation run stopped: Refusing to delete "inc.json": it is not a Stryker report. Point the setting at a path only the run uses.. No report was judged.',
+      )
+      expect(readFileSync(path.join(dir, "inc.json"), "utf8")).toBe("precious")
+    })
   })
 })
