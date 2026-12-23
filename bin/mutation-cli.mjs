@@ -423,12 +423,12 @@ async function unsafeSetting(input, { cwd, configFile, tempDir, incremental, rep
   // is read and compared without case, because the disk may treat two spellings as one file.
   const fold = (file) => file.normalize("NFC").toLowerCase()
   const listed = await input.git(["ls-files", "--cached", "-z"], cwd).catch(() => undefined)
-  const tracked = typeof listed === "string" ? listed.split("\0").map(fold) : []
+  const tracked = typeof listed === "string" ? listed.split("\0").map(fold) : undefined
   for (const [index, [setting, value, folder]] of settings.entries()) {
     const target = targets[index]
     const wanted = fold(target)
     // Tracked itself, holding a tracked file, or below a tracked entry such as a submodule.
-    const problem = tracked.some(
+    const problem = tracked?.some(
       // The empty entry after the last NUL matches nothing: every target is a relative path.
       (file) => file === wanted || file.startsWith(`${wanted}/`) || wanted.startsWith(`${file}/`),
     )
