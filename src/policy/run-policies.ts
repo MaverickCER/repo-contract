@@ -1,4 +1,5 @@
 import type { ParsedCheckEntry } from "../evidence/build-evidence.js"
+import { redactResult, redactThrown } from "../execution/redact.js"
 import { notify } from "../notify.js"
 import {
   PolicyReadFailedParseValueError,
@@ -77,9 +78,16 @@ const OUTPUT_PROPERTIES: ReadonlySet<string | undefined> = new Set([
  * @returns the read property name, or `undefined` if `error` doesn't match this exact shape
  */
 function readPropertyOfUndefined(error: unknown): string | undefined {
-  if (!(error instanceof TypeError)) return undefined
-  const match = /^Cannot read properties of undefined \(reading '([^']+)'\)$/.exec(error.message)
-  return match?.[1]
+  try {
+    if (!(error instanceof TypeError)) return undefined
+    // Read as a data field, so a thrown Proxy or a getter cannot run code or throw here.
+    const message: unknown = Object.getOwnPropertyDescriptor(error, "message")?.value
+    if (typeof message !== "string") return undefined
+    const match = /^Cannot read properties of undefined \(reading '([^']+)'\)$/.exec(message)
+    return match?.[1]
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -181,7 +189,41 @@ function invalidPolicyResultReason(value: unknown): string | undefined {
       `State the specific finding directly in "rationale" instead.`
     )
   }
+  return invalidFixReason((value as { fix?: unknown }).fix)
+}
+
+/**
+ * Describes why a `PolicyResult.fix` is malformed. Renderers print `command` and `docs` as single
+ * lines, so a line break in either is refused here rather than mangled there.
+ * @param fix - the result's `fix`, untrusted.
+ * @returns why it is invalid, or `undefined` when it is absent or valid.
+ */
+function invalidFixReason(fix: unknown): string | undefined {
+  if (fix === undefined) return undefined
+  const shape = '"fix" must be an object with "command", "docs" or both'
+  if (typeof fix !== "object" || fix === null || Array.isArray(fix)) {
+    const kind = fix === null ? "null" : Array.isArray(fix) ? "array" : typeof fix
+    return `${shape}, got ${kind}`
+  }
+  const { command, docs } = fix as { command?: unknown; docs?: unknown }
+  if (command === undefined && docs === undefined) return `${shape}, got neither`
+  for (const [name, field] of [
+    ["command", command],
+    ["docs", docs],
+  ] as const) {
+    if (field !== undefined && !isOneLine(field)) {
+      return `"fix.${name}" must be a non-empty string on one line`
+    }
+  }
   return undefined
+}
+
+/**
+ * @param value - a candidate `fix` field.
+ * @returns whether it is a string with text and no line break.
+ */
+function isOneLine(value: unknown): boolean {
+  return typeof value === "string" && value.trim() !== "" && !/[\r\n]/.test(value)
 }
 
 /**
@@ -221,12 +263,14 @@ function invalidPolicyResultReason(value: unknown): string | undefined {
  * @param entries - each check's id, definition, and final (possibly parsed-output) evidence to invoke its policy against
  * @param evidence - the complete, already-assembled evidence for the whole run, passed to every policy call
  * @param onVerdict - told of each check's `PolicyResult` as soon as it is valid; a hook that throws is ignored
+ * @param secrets - the run's secrets, hidden from each rationale and fix before anything sees them
  * @returns the aggregated `Verdict` (throws instead if one or more policies failed to produce a valid `PolicyResult`)
  */
 export async function runPolicies(
   entries: readonly ParsedCheckEntry[],
   evidence: Evidence,
   onVerdict?: (checkId: string, result: PolicyResult) => void | Promise<void>,
+  secrets: readonly string[] = [],
 ): Promise<Verdict> {
   const thrown: (
     PolicyThrewError | PolicyReadUnrequestedOutputError | PolicyReadFailedParseValueError
@@ -261,9 +305,11 @@ export async function runPolicies(
             `Policy for check "${checkId}" returned an invalid PolicyResult: ${invalidReason}.`,
           )
         }
-        outcome = rawResult as PolicyResult
+        // A policy may quote a report file it read, which redaction never saw.
+        outcome = redactResult(rawResult as PolicyResult, secrets)
       } catch (error) {
-        thrown.push(wrapPolicyFailure(checkId, checkEvidence.output, error))
+        // The thrown value can quote anything the policy read; it is hidden in place, keeping its identity.
+        thrown.push(wrapPolicyFailure(checkId, checkEvidence.output, redactThrown(error, secrets)))
         return
       }
       checkResults[entryIndex] = [checkId, outcome]

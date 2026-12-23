@@ -85,10 +85,10 @@ the most security-sensitive part of the package.
   `process.env` by default (`inheritEnv: true`). Most real commands (npm scripts, locally
   installed CLIs) need `PATH` and similar to resolve at all. Set `inheritEnv: false` to run a check
   with a minimal environment: only what you explicitly pass via `env`, plus
-  whatever the OS itself always provides. The package never filters or redacts specific
-  environment variables on your behalf. If a check's environment could contain a secret it
-  shouldn't have access to, control that via `inheritEnv`/`env`. Do not assume repo-contract
-  will do it for you.
+  whatever the OS itself always provides. The package never filters which variables a check
+  receives. If a check's environment could contain a secret it shouldn't have access to, control
+  that via `inheritEnv`/`env`. What the package does by default is hide secret values from the
+  evidence afterwards; see [You own secret hygiene in check output](#application-responsibilities).
 - **Process-tree cleanup is a resource-exhaustion mitigation, not a sandbox.**
   - A timeout, an aborted run, or an external signal all terminate the _entire_ process tree a
     check spawned, not only the immediate child. This prevents orphaned processes from
@@ -101,14 +101,18 @@ the most security-sensitive part of the package.
   - Termination itself escalates. SIGTERM is sent first. If the tree hasn't exited within a short
     grace period, SIGKILL follows, so a check that traps or ignores SIGTERM cannot hang a run
     indefinitely.
-- **stdout/stderr are captured verbatim, up to a bound.**
-  - repo-contract does not scan, redact, or otherwise reinterpret a check's output. Whatever the
-    command printed becomes `result.stdout`/`stderr`, and (if requested) `result.output`.
+- **stdout/stderr are captured as printed, up to a bound, and then secrets are hidden.**
+  - Whatever the command printed becomes `result.stdout`/`stderr`, and (if requested)
+    `result.output`. Before anything reads it, each secret of the run becomes `[redacted]`
+    there, unless the config sets `redact: false`
+    ([Secrets in evidence](GUIDE.md#secrets-in-evidence)). Nothing else in the output is changed.
+  - Redaction hides exact values of eight characters or more. A secret printed encoded, one no
+    check was given, or one inside a report file a check writes to disk still shows.
   - Capture per stream is capped (currently 10 MiB). The cap bounds memory and evidence size
     against a misbehaving or malicious command. Content beyond the cap is replaced with a
     truncation marker, not retained.
-  - **A secret (an API key, a token) that a command prints to stdout or stderr becomes part of
-    the evidence object**, exactly as captured.
+  - **A secret (an API key, a token) that redaction does not know becomes part of the evidence
+    object**, exactly as captured.
   - repo-contract does not persist evidence anywhere itself (see
     [No package-owned persistence](#application-responsibilities) below). If _you_ log, store, or
     transmit evidence, you are responsible for whatever your checks printed.
@@ -176,13 +180,27 @@ particular:
     untouched, and the run prints a note naming it. It does so only on Vitest 5 or later, and only when it
     recognises both files. `mutation({ patchVitestRunner: false })` or `--no-patch-vitest-runner`
     leaves them as installed.
+  - Links: each exception registry, cache entry and `init` file is opened without following a
+    link at its last path component, then checked and used through that one handle, so a link
+    swapped in after an earlier check still fails. A temporary file is created exclusively, and
+    `rename` replaces a link at the target rather than following it. A directory along the path
+    swapped for a link between the containment check and the open is not caught: Node.js has no
+    call that opens a path relative to a held directory. Anyone who can swap a directory inside
+    the project can already edit the config the run executes. Windows has no no-follow flag, so
+    there the earlier link check is the guard.
 
   If you persist evidence (for baseline comparison, audit trails, etc.), you are responsible for
   where it goes and who can read it. That includes whatever secrets a check's captured output
   might contain.
 
-- **You own secret hygiene in check output.** Mind what a configured command might print before
-  you persist or transmit the resulting evidence.
+- **You own secret hygiene in check output.** By default a run hides the value of each
+  secret-named variable any check was given, and any value you list in `redact.values`. It hides
+  them in the evidence, in each policy's rationale and fix, and in an error or string a policy throws
+  ([Secrets in evidence](GUIDE.md#secrets-in-evidence)). It hides exact values only, so a secret
+  printed encoded, one the run was never given, one in a report file on disk, one in a thrown
+  object that is not an error, or one written into a `run` string (which a config error quotes)
+  still shows.
+  Mind what a configured command might print or write before you persist or transmit it.
 - **You own environment scoping.** `inheritEnv`/`env` are the tools. Deciding what a given check
   actually needs is a per-repository judgment call repo-contract does not make for you.
 
@@ -211,6 +229,44 @@ component carries and what the documents leave out. The two answer different que
 
 Both cover npm only. Both are deterministic given an unchanged lockfile. They therefore stay normal,
 diff-gated committed files rather than a special-cased exclusion.
+
+## Risky components
+
+A component is risky here when it runs code beyond being imported: at install time, or inside the
+caller's process with the caller's files. The package itself has no runtime dependencies, so none of
+these reaches an app that installs `repo-contract`, apart from the optional peer.
+
+| Package      | Kind                          | Why it is risky                                                                                                                     | What limits it                                                                                                                            |
+| ------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `typescript` | optional peer                 | `repo-contract/affected` loads the project's own compiler in process, and it reads the project's files.                             | Nothing else loads it, and it is the version the project already runs. [ADOPTION.md](ADOPTION.md#security--threat-model) lists the range. |
+| `esbuild`    | dev, install script           | Its install script checks that the native binary for the platform is present and fetches it if not.                                 | The lockfile pins the version and its integrity hash. It builds this package and is never shipped.                                        |
+| `fsevents`   | dev, optional, install script | A prebuilt native binary that runs inside any process that watches files on macOS. The lockfile flags it as having an install step. | It installs on macOS only, at the version and hash in the lockfile, and is never shipped.                                                 |
+
+A test (`test/unit/docs/asvs-risky-components.test.ts`) fails when `package-lock.json` gains or loses a
+package with an install script and this table has not been updated to match.
+
+## Dependency remediation time frames
+
+A third-party component with a published vulnerability advisory is updated, replaced or removed within these times,
+counted from the day the advisory is published. An advisory whose severity is not given is held to the high time frame.
+
+| Severity | Time to remediate                |
+| -------- | -------------------------------- |
+| Critical | Before the next merge; no waiver |
+| High     | 14 days                          |
+| Moderate | 30 days                          |
+| Low      | 90 days                          |
+| Info     | 90 days                          |
+
+A finding with no exception record fails the `security-deps` check at once. A record names the advisory's
+`published` day, and the check stops accepting it the day after its time frame ends, so the contract fails until the
+component is updated, replaced or removed. An `info` advisory never fails the check: it is listed as a warning and
+reviewed within its time frame.
+
+Libraries with no advisory are reviewed at least every 90 days. Patch and minor updates go into the next release; a
+major update is taken, or declined with a reason in writing, within 180 days of its release.
+
+These are this project's own targets, not a promise to anyone.
 
 ## Supported versions
 

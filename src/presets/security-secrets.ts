@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
+import { requiringExit, staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { readJsonReport } from "./shared/read-json-report.js"
@@ -27,12 +28,20 @@ interface SecretlintResult {
  */
 export const securitySecrets: CheckDefinitionConfig = {
   run: ["secretlint", "--format", "json", "--output", "reports/secretlint.json", "**/*"],
-  policy: async ({ result }) => {
+  policy: requiringExit("Secretlint", [0], async ({ result }) => {
     const missing = checkDependencyInstalled(result, "secretlint")
     if (missing) return missing
 
     const terminated = checkTerminatedAbnormally(result, "Secretlint")
     if (terminated) return terminated
+
+    const stale = await staleReportFailure(
+      () => stat("reports/secretlint.json"),
+      result,
+      "Secretlint",
+      "reports/secretlint.json",
+    )
+    if (stale) return stale
 
     const parsed = await readJsonReport<readonly SecretlintResult[]>(
       // Provably equivalent, not a coverage gap: see the identical
@@ -91,5 +100,5 @@ export const securitySecrets: CheckDefinitionConfig = {
         "Potential secret values are intentionally omitted. Remove the secret, replace it with an appropriate secret-management mechanism, and rotate any credential that may already have been exposed.",
       ].join("\n"),
     }
-  },
+  }),
 }

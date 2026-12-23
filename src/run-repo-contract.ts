@@ -1,6 +1,8 @@
 import * as os from "node:os"
 import { validateRepoContractConfig } from "./config/validate-config.js"
 import { buildEvidence } from "./evidence/build-evidence.js"
+import { mergeSecrets, secretsFor } from "./execution/redact.js"
+import { buildEnv } from "./execution/spawn-check.js"
 import type { ExecutionCapability } from "./execution/spawn-check.js"
 import { runChecks } from "./execution/run-checks.js"
 import { runPolicies } from "./policy/run-policies.js"
@@ -42,6 +44,17 @@ import type {
  * @param config - the repo-contract configuration to run: its checks, concurrency, and their policies
  * @param options - run options; `options.checks` restricts execution to specific check ids, `options.signal` allows cancelling the run
  * @returns the assembled `evidence` for every check together with the aggregated `verdict`
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract, runRepoContract } from "repo-contract"
+ * import { typecheck } from "repo-contract/presets"
+ *
+ * const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+ * const { verdict } = await runRepoContract(config, { failFast: true })
+ * console.log(verdict.checks.typecheck.outcome, verdict.checks.typecheck.rationale)
+ * process.exitCode = verdict.passed ? 0 : 1
+ * ```
  * @public
  */
 export function runRepoContract<const TChecks extends CheckSchema>(
@@ -76,13 +89,28 @@ async function runRepoContractAfterValidation<const TChecks extends CheckSchema>
     killProcessTree: config.killProcessTree,
     env: config.env,
     shell: config.shell ?? false,
+    secrets: runSecrets(config),
   }
 
   const results = await runChecks(config.checks, concurrency, execution, options)
   const completedAt = new Date()
 
   const { evidence, entries } = await buildEvidence(results, startedAt, completedAt)
-  const verdict = await runPolicies(entries, evidence, options?.onVerdict)
+  const verdict = await runPolicies(entries, evidence, options?.onVerdict, execution.secrets)
 
   return { evidence, verdict } as { evidence: Evidence<TChecks>; verdict: Verdict<TChecks> }
+}
+
+/**
+ * Every value the run hides: each secret any configured check is given, and `redact.values`. One list for the
+ * whole run, so a secret one check holds is hidden where another check, or a policy, prints it too.
+ * @param config - the validated config.
+ * @returns the values, longest first; none with `redact: false`.
+ */
+function runSecrets(config: RepoContractConfig): readonly string[] {
+  if (config.redact === false) return []
+  const settings = config.redact ?? {}
+  return mergeSecrets(
+    Object.values(config.checks).map((check) => secretsFor(buildEnv(check, config.env), settings)),
+  )
 }

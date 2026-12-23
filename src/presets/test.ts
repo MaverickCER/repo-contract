@@ -1,6 +1,8 @@
-import { readFile } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
 import type { CheckDefinitionConfig, ParsedOutput } from "../types.js"
+import { exitCodeFailRationale } from "./shared/exit-code-fail-rationale.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
+import { staleReportFailure } from "./shared/tool-run.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
 import { evaluateVitestJsonPolicy } from "./shared/vitest-json-policy.js"
 
@@ -28,6 +30,11 @@ export const test: CheckDefinitionConfig = {
     const terminated = checkTerminatedAbnormally(result, "Vitest")
     if (terminated) return terminated
 
+    // A Vitest that dies before writing its report leaves the previous run's file in place. Judging
+    // that file would pass a run that tested nothing.
+    const stale = await staleReportFailure(() => stat(REPORT_PATH), result, "Vitest", REPORT_PATH)
+    if (stale) return stale
+
     let output: ParsedOutput<unknown>
     try {
       const raw = await readFile(REPORT_PATH, "utf8")
@@ -44,6 +51,17 @@ export const test: CheckDefinitionConfig = {
       }
     }
 
-    return evaluateVitestJsonPolicy(output)
+    const verdict = evaluateVitestJsonPolicy(output)
+    // Vitest also exits non-zero for an unhandled error or a coverage threshold, with every test passed.
+    if (verdict.outcome === "pass" && result.exitCode !== 0) {
+      return {
+        outcome: "fail",
+        rationale: exitCodeFailRationale(
+          result,
+          `Vitest exited ${String(result.exitCode)}, though its report lists no failed test. The cause is in its output`,
+        ),
+      }
+    }
+    return verdict
   },
 }

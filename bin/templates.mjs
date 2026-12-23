@@ -27,6 +27,10 @@ if (process.argv.includes("--json")) {
 } else {
   for (const [id, result] of Object.entries(run.verdict.checks)) {
     console.log(\`[\${result.outcome.toUpperCase()}] \${id}: \${result.rationale}\`)
+    // The next step a policy gave, printed last so it is the line to copy.
+    const fix = result.outcome === "pass" ? undefined : result.fix
+    if (fix?.command) console.log(\`  Fix: \${fix.command}\`)
+    if (fix?.docs) console.log(\`  Docs: \${fix.docs}\`)
   }
 }
 process.exitCode = run.verdict.passed ? 0 : 1
@@ -109,8 +113,11 @@ export default defineRepoContract({
 `
 }
 
-/** A spread of a tier factory, as `init --preset` writes it: `...strict(`. */
-const TIER_SPREAD = new RegExp(String.raw`\.\.\.\s*(${TIER_PRESET_NAMES.join("|")})\s*\(`)
+/**
+ * A spread of a call, as `init --preset` writes a tier: `...strict(`. The name is checked against the tier
+ * names after the match, so the pattern stays a literal the backtracking scan can read.
+ */
+const CALL_SPREAD = /\.\.\.\s*([\w$]+)\s*\(/g
 
 /**
  * A string literal, or a comment. At each position a string is tried before a comment, so a `//`
@@ -131,7 +138,10 @@ export function spreadTierOf(text) {
   // Neither a comment nor a string holds a spread. Each becomes a space, not nothing, so the
   // tokens on either side stay apart, as in JavaScript.
   const code = text.replace(STRING_OR_COMMENT, " ")
-  return TIER_SPREAD.exec(code)?.[1]
+  for (const [, name] of code.matchAll(CALL_SPREAD)) {
+    if (TIER_PRESET_NAMES.includes(name)) return name
+  }
+  return undefined
 }
 
 /**

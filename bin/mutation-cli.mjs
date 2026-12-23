@@ -15,7 +15,16 @@
 // This file parses the arguments and runs the steps. mutation-plan.mjs reads the config and plans
 // shards, mutation-adopt.mjs judges a report made elsewhere, and mutation-cache.mjs keys the cache.
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import path from "node:path"
 import { checkDirectory, commandDirectory } from "./cli-options.mjs"
 import { CACHE_CHECK, CACHE_DIRECTORY, cacheInputs, isClean } from "./mutation-cache.mjs"
@@ -310,6 +319,132 @@ function isDeletableInside(cwd, name) {
 }
 
 /**
+ * @param {string} cwd - The project.
+ * @param {string} name - A path strictly inside the project.
+ * @returns {string} Where it leads, relative to the project, with links resolved and `/` between parts.
+ */
+function resolvedInside(cwd, name) {
+  const real = realpathOfExisting(path.resolve(cwd, name))
+  return path.relative(realpathSync(cwd), real).split(path.sep).join("/")
+}
+
+/** What Stryker makes inside its temporary folder, and what macOS adds to any folder. */
+const STRYKER_ENTRY = /^(?:sandbox-|backup-|\.DS_Store$)/
+
+/**
+ * @param {string} cwd - The project.
+ * @param {string} relative - Where a setting leads, relative to the project.
+ * @returns {boolean} Whether a folder between the project and it holds its own `.git`.
+ */
+function inNestedRepository(cwd, relative) {
+  const parts = relative.split("/").slice(0, -1)
+  return parts.some((_, index) => existsSync(path.join(cwd, ...parts.slice(0, index + 1), ".git")))
+}
+
+/** How a Stryker report or incremental file starts, whole or cut short: an object with `files`. */
+const STRYKER_OUTPUT = /^\{[\s\S]{0,4096}?"(?:files"\s*:\s*\{|schemaVersion"\s*:)/
+
+/**
+ * @param {string} file - An existing file the run would delete.
+ * @returns {boolean} Whether it is empty or holds a Stryker report: what an earlier run left.
+ */
+function isStrykerOutput(file) {
+  const text = readFileSync(file, "utf8").trim()
+  return text === "" || text === "{}" || STRYKER_OUTPUT.test(text)
+}
+
+/**
+ * @param {string} cwd - The project.
+ * @param {string} name - A setting the run would delete.
+ * @param {boolean} folder - Whether it is a folder the run removes with everything in it.
+ * @returns {string | undefined} Why deleting it could destroy something the run did not make.
+ */
+function deletionProblem(cwd, name, folder) {
+  const parts = [...String(name).split(/[\\/]/), ...resolvedInside(cwd, name).split("/")]
+  if (parts.some((part) => part.toLowerCase() === ".git")) return "it is inside .git"
+  if (inNestedRepository(cwd, resolvedInside(cwd, name))) {
+    return "it is inside another git repository"
+  }
+  const target = path.resolve(cwd, name)
+  if (!existsSync(target)) return undefined
+  if (!folder) {
+    if (statSync(target).isDirectory()) return "it is a folder"
+    return isStrykerOutput(target) ? undefined : "it is not a Stryker report"
+  }
+  const foreign =
+    !statSync(target).isDirectory() ||
+    readdirSync(target).some((entry) => !STRYKER_ENTRY.test(entry))
+  return foreign ? "it holds files the run did not create" : undefined
+}
+
+/**
+ * Deletes a path the run is about to recreate. The settings were checked once at the start of the run;
+ * a link planted since then could point a folder of the path out of the project, so the path is checked
+ * again here, as close to the delete as the platform allows, and nothing is deleted when it resolves
+ * outside the project.
+ * @param {string} cwd - The project.
+ * @param {string} name - A relative path inside the project.
+ * @param {{ recursive?: boolean }} [options] - `recursive` removes a folder and what it holds.
+ * @throws {Error} When the path resolves outside the project, is inside `.git`, or holds
+ *   something the run did not make.
+ */
+function removeInside(cwd, name, options = {}) {
+  if (!isDeletableInside(cwd, name)) {
+    throw new Error(`Refusing to delete ${JSON.stringify(name)}: it resolves outside the project.`)
+  }
+  const problem = deletionProblem(cwd, name, options.recursive === true)
+  if (problem !== undefined) {
+    throw new Error(
+      `Refusing to delete ${JSON.stringify(name)}: ${problem}. Point the setting at a path only the run uses.`,
+    )
+  }
+  rmSync(path.resolve(cwd, name), { recursive: options.recursive === true, force: true })
+}
+
+/**
+ * @param {Record<string, any>} input - The command's input.
+ * @param {Record<string, any>} layout - What `layoutOf` returned.
+ * @returns {Promise<string | undefined>} Why the run must not delete one of the configured paths.
+ */
+async function unsafeSetting(input, { cwd, configFile, tempDir, incremental, reportPath }) {
+  const settings = [
+    ["tempDirName", tempDir, true],
+    ["incrementalFile", incremental, false],
+    ["jsonReporter.fileName", reportPath, false],
+  ]
+  const named = (setting, value) => `${configFile} sets ${setting} to ${JSON.stringify(value)}.`
+  const outside = settings.find(([, value]) => !isDeletableInside(cwd, value))
+  if (outside !== undefined) {
+    return `${named(outside[0], outside[1])} It must be a relative path inside the project, because the run deletes it. Nothing was run or deleted.`
+  }
+  const targets = settings.map(([, value]) => resolvedInside(cwd, value))
+  // Git lists nothing outside a repository, where nothing is tracked. The whole list is read and
+  // compared without case, because the disk may treat two spellings as one file.
+  const fold = (file) => file.normalize("NFC").toLowerCase()
+  const tracked = String(
+    (await input.git(["ls-files", "--cached", "-z"], cwd).catch(() => "")) ?? "",
+  )
+    .split("\0")
+    .map(fold)
+  for (const [index, [setting, value, folder]] of settings.entries()) {
+    const target = targets[index]
+    const wanted = fold(target)
+    // Tracked itself, holding a tracked file, or below a tracked entry such as a submodule.
+    const problem = tracked.some(
+      (file) =>
+        file !== "" &&
+        (file === wanted || file.startsWith(`${wanted}/`) || wanted.startsWith(`${file}/`)),
+    )
+      ? "git tracks it"
+      : deletionProblem(cwd, value, folder)
+    if (problem !== undefined) {
+      return `${named(setting, value)} The run deletes it, and ${problem}. Point it at a path only the run uses. Nothing was run or deleted.`
+    }
+  }
+  return undefined
+}
+
+/**
  * Runs `mutation run`. Anything thrown on the way ends as an `error` report, so a missing file or
  * a failed write prints its cause instead of a stack trace.
  * @param {Record<string, any>} input - The command's input.
@@ -405,16 +540,8 @@ async function runSteps(input, options, cwd, finish) {
   const reportPath = config.jsonReporter?.fileName ?? "reports/mutation/mutation.json"
   const incremental = config.incrementalFile ?? "reports/stryker-incremental.json"
   const tempDir = config.tempDirName ?? ".stryker-tmp"
-  const unsafe = [
-    ["tempDirName", tempDir],
-    ["incrementalFile", incremental],
-    ["jsonReporter.fileName", reportPath],
-  ].find(([, value]) => !isDeletableInside(cwd, value))
-  if (unsafe !== undefined) {
-    return error(
-      `${configFile} sets ${unsafe[0]} to ${JSON.stringify(unsafe[1])}. It must be a relative path inside the project, because the run deletes it. Nothing was run or deleted.`,
-    )
-  }
+  const unsafe = await unsafeSetting(input, { cwd, configFile, tempDir, incremental, reportPath })
+  if (unsafe !== undefined) return error(unsafe)
   const reportFile = path.resolve(cwd, reportPath)
   const restriction = restricted === undefined ? "" : restricted.join(",")
 
@@ -460,8 +587,8 @@ async function runSteps(input, options, cwd, finish) {
     }
   }
 
-  rmSync(path.resolve(cwd, incremental), { force: true })
-  rmSync(reportFile, { force: true })
+  removeInside(cwd, incremental)
+  removeInside(cwd, reportPath)
   reportRunnerPatch(input, options.patchVitestRunner ? ensureStrykerVitest5Compat(cwd) : undefined)
 
   const started = Date.now()
@@ -475,13 +602,13 @@ async function runSteps(input, options, cwd, finish) {
   ]
   const result = await input.stryker(args, { cwd, quiet: false })
   if (result.error !== undefined) {
-    rmSync(path.join(cwd, tempDir), { recursive: true, force: true })
+    removeInside(cwd, tempDir, { recursive: true })
     return error(
       `Stryker could not start (${result.error}). Install @stryker-mutator/core as a development dependency.`,
     )
   }
   if (!existsSync(reportFile)) {
-    rmSync(path.join(cwd, tempDir), { recursive: true, force: true })
+    removeInside(cwd, tempDir, { recursive: true })
     return finish({
       state: "error",
       exitCode: result.exitCode,
@@ -495,7 +622,7 @@ async function runSteps(input, options, cwd, finish) {
     limit: options.confirmTimeouts,
     stryker: input.stryker,
   })
-  rmSync(path.join(cwd, tempDir), { recursive: true, force: true })
+  removeInside(cwd, tempDir, { recursive: true })
 
   const report = readReport(reportFile)
   if (cache !== undefined && result.exitCode === 0 && isClean(report)) {

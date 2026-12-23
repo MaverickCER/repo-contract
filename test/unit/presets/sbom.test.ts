@@ -217,7 +217,24 @@ describe("sbom preset: policy", () => {
     expect(result.rationale).toBe(
       "SBOM(s) out of date with package-lock.json:\n- a.json: stale (2 components)\nRegenerate them: npm run sbom",
     )
+    expect(result.fix).toEqual({ command: "npm run sbom" })
   })
+
+  it("gives no fix on failure when none is configured", async () => {
+    const result = await sbom().policy(
+      fakeContext(reportEvidence({ ok: true, documents: [doc("a.json", "stale", 2)] })),
+    )
+    expect(result.fix).toBeUndefined()
+  })
+
+  it.each([[""], ["  "], ["npm ci\nnpm run sbom"], ["npm run sbom\r"]])(
+    "refuses a fix command %j that is blank or longer than one line",
+    (fix) => {
+      expect(() => sbom({ fix })).toThrow(
+        new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".'),
+      )
+    },
+  )
 
   it("passes in write mode, listing what it wrote", async () => {
     const result = await sbom({ write: true }).policy(

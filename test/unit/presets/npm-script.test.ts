@@ -74,7 +74,11 @@ describe("R7b npmScript preset", () => {
   })
 
   it("skips a missing script by default and fails it with whenMissing fail", async () => {
-    const missing = reportEvidence(report({ state: "missing", exitCode: null }))
+    // The command exits 1 for a missing script, as the real CLI does.
+    const missing = {
+      ...reportEvidence(report({ state: "missing", exitCode: null })),
+      exitCode: 1,
+    }
     expect((await npmScript({ script: "build" }).policy(fakeContext(missing))).outcome).toBe("pass")
     expect(
       (await npmScript({ script: "build", whenMissing: "fail" }).policy(fakeContext(missing)))

@@ -115,19 +115,17 @@ A phase grouping ("every writer, then a build step, then every reader") falls ou
 declaration order plus one `isolated: true` on the phase-boundary check itself, with zero
 per-reader-check wiring: readers simply need to be declared after the barrier.
 
-**A typo'd or self-referencing `dependsOn` id fails to compile, not just at runtime**, for a
-config authored through `defineRepoContract` — a later reversal of this repository's own
-original stance that this class of typo checking wasn't worth attempting for v1.
-`defineRepoContract` narrows each check's `dependsOn` from a bare `readonly string[]` to only
-the _other_ keys of that same schema, so an unknown or self-referencing id is a compile error at
-the point a config is authored. This is additive safety only: `runRepoContract`'s own runtime
-validation is unchanged and still catches the same defect for any config that reaches it without
-going through `defineRepoContract` first (e.g. one assembled dynamically from untyped data) —
-the compile-time check is strictly earlier feedback for the common case, not a replacement for
-the runtime guarantee. It does not, and cannot, catch a forward reference (which check is
-declared where isn't visible to `dependsOn`'s own key-based type constraint) — that's
-`DependencyDeclaredLaterError`'s job, at runtime, for every config regardless of how it was
-authored.
+**A mistyped `dependsOn` id fails to compile**, for a config authored through
+`defineRepoContract`. Its `checks` constraint (`ValidatedCheckSchema`) types each `dependsOn` entry
+as a check id of the same config, and the compiler suggests the id that was meant. A self-reference
+and a forward reference are refused at runtime: `runRepoContract` validates every config before it
+spawns anything, whether or not it came through `defineRepoContract`.
+
+The self-reference stays a runtime check because a compile-time one costs inference. Telling a
+check's own id apart from its siblings' needs a type mapped over the check ids. With a policy
+written `({ result }) => ...`, which TypeScript types after it has inferred the checks, that mapped
+type made TypeScript settle the checks as the general `CheckSchema`, and every `dependsOn` id then
+failed to compile.
 
 **Orchestration races are fixed with the ordering primitive, not with retries.** When two
 checks share mutable state, the fix is a `dependsOn` edge from the reader to the writer — e.g.

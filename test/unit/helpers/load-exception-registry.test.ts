@@ -1,4 +1,4 @@
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { lstat, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -312,6 +312,39 @@ describe("loadExceptionRegistry: symbolic links and error text", () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a link swapped in after the symlink check, and reads nothing through it",
+    async () => {
+      const dir = await mkdtemp(path.join(tmpdir(), "repo-contract-load-race-"))
+      try {
+        const outside = path.join(dir, "outside.json")
+        await writeFile(outside, JSON.stringify({ exceptions: [{ id: "from-outside" }] }))
+        const registry = path.join(dir, "registry.json")
+        await writeFile(registry, JSON.stringify({ exceptions: [] }))
+
+        const result = await loadExceptionRegistry({
+          path: registry,
+          schema: fixtureExceptionsSchema,
+          isSymlink: async (probed) => {
+            const linked = (await lstat(probed)).isSymbolicLink()
+            await rm(probed)
+            await symlink(outside, probed)
+            return linked
+          },
+        })
+
+        expect(result).toEqual({
+          ok: false,
+          errors: [
+            `${registry} is a symbolic link. An exception registry must be a regular file, and a link is never followed.`,
+          ],
+        })
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    },
+  )
 
   it("treats a dangling link as a link, a missing file as empty, and a broken path as unreadable (default isSymlink)", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "repo-contract-load-probe-"))

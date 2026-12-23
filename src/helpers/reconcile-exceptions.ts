@@ -63,6 +63,19 @@ export interface ExceptionReconciliation<TFinding, TRecord> {
  * @param input.deriveId - The finding's check-namespaced semantic id. Must be injective over `findings`.
  * @param input.createStub - Builds a fresh record for an unmatched finding; receives the canonical id and must return a record carrying it.
  * @returns The reconciliation, or the first integrity problem found.
+ * @example
+ * ```ts
+ * import { reconcileExceptions } from "repo-contract/helpers"
+ *
+ * const existing = [{ id: "waiver:a", version: 2, justification: "Reviewed." }]
+ * const reconciled = reconcileExceptions({
+ *   existing,
+ *   findings: [{ file: "a" }, { file: "b" }],
+ *   deriveId: (finding) => `waiver:${finding.file}`,
+ *   createStub: (_finding, id) => ({ id, version: 2, justification: "" }),
+ * })
+ * if (reconciled.ok) console.log(reconciled.reconciliation.newStubIds) // ["waiver:b"]
+ * ```
  * @public
  */
 export function reconcileExceptions<TFinding, TRecord extends { readonly id: string }>(input: {
@@ -158,6 +171,14 @@ function canonicalRecord(
  * Assumes `records` have unique ids (the caller reconciled them and validated its registry).
  * @param records - The reconciled records (`activeRecords` plus any `staleRecords`, in any order).
  * @returns The exact file contents to persist.
+ * @example
+ * ```ts
+ * import { writeFileSync } from "node:fs"
+ * import { serializeExceptionRegistry } from "repo-contract/helpers"
+ *
+ * const records = [{ id: "waiver:b", justification: "" }, { id: "waiver:a", justification: "Reviewed." }]
+ * writeFileSync("waivers.json", serializeExceptionRegistry(records)) // sorted by id
+ * ```
  * @public
  */
 export function serializeExceptionRegistry(

@@ -22,6 +22,9 @@ export interface DoctorFix {
   readonly append: string
 }
 
+/**
+ * How much a doctor finding matters: `warn` for a setup that makes runs wrong or slow, `info` for one worth knowing about.
+ */
 export type FindingSeverity = "warn" | "info"
 
 /** One thing worth changing, and how. */
@@ -34,6 +37,9 @@ export interface DoctorFinding {
   readonly fix?: DoctorFix
 }
 
+/**
+ * What {@link diagnose} found: each finding with its hint and, when safe, its fix.
+ */
 export interface DoctorReport {
   /** True when there is nothing to report. */
   readonly clean: boolean
@@ -159,6 +165,20 @@ const starExports = (snapshot: DoctorSnapshot): DoctorFinding[] =>
  * by severity (warnings first), then id, so the most useful change is first.
  * @param snapshot - Facts about the repository.
  * @returns The findings.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { diagnose } from "repo-contract/affected"
+ *
+ * const report = diagnose({
+ *   gitignore: readFileSync(".gitignore", "utf8"),
+ *   vitestConfigs: [{ path: "vitest.config.ts", text: readFileSync("vitest.config.ts", "utf8") }],
+ *   workflows: [],
+ *   hooksInstalled: true,
+ *   starExportFiles: [],
+ * })
+ * for (const finding of report.findings) console.log(`${finding.severity} ${finding.id}: ${finding.hint}`)
+ * ```
  */
 export function diagnose(snapshot: DoctorSnapshot): DoctorReport {
   // Rules run in id order, so within a severity the findings are in id order already.
@@ -184,6 +204,15 @@ export function diagnose(snapshot: DoctorSnapshot): DoctorReport {
  * @param findings - Findings from {@link diagnose}.
  * @param files - The current content of every file a fix may touch (absent means it does not exist).
  * @returns One change per file that would differ.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { diagnose, planFixes } from "repo-contract/affected"
+ *
+ * const gitignore = readFileSync(".gitignore", "utf8")
+ * const report = diagnose({ gitignore, vitestConfigs: [], workflows: [], hooksInstalled: true, starExportFiles: [] })
+ * for (const change of planFixes(report.findings, { ".gitignore": gitignore })) console.log(change.file)
+ * ```
  */
 export function planFixes(
   findings: readonly DoctorFinding[],

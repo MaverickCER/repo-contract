@@ -85,8 +85,11 @@ function runReport(overrides: Partial<MutationRunReport> = {}): MutationRunRepor
 const evidenceOf = (value: unknown, overrides: Partial<CheckEvidence> = {}): CheckEvidence =>
   fakeCheckEvidence({ output: { format: "json", success: true, value }, ...overrides })
 
-const verdict = async (options: MutationOptions, value: unknown) =>
-  mutation(options).policy(fakeContext(evidenceOf(value)))
+const verdict = async (
+  options: MutationOptions,
+  value: unknown,
+  evidence: Partial<CheckEvidence> = {},
+) => mutation(options).policy(fakeContext({ ...evidenceOf(value), ...evidence }))
 
 const RECORD = {
   id: mutationExceptionId(SURVIVOR),
@@ -422,6 +425,7 @@ describe("mutation preset", () => {
         timeouts: { rerun: 2, caught: 2 },
         message: "Stryker ran shard 3/8.",
       }),
+      { exitCode: 1 },
     )
     expect(result.outcome).toBe("pass")
     expect(result.rationale.split("\n")).toEqual([

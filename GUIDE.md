@@ -108,6 +108,30 @@ export default defineRepoContract({
 
 Passing `cross-spawn` fixes Windows command resolution; it does not by itself enable shell metacharacter interpretation. `check.shell` (or the config-level `shell` default) is the separate, explicit opt-in for that. See [SECURITY.md](SECURITY.md) before enabling it. `repo-contract` doesn't ship a ready-made spawner of its own, on purpose (see ADR 0011's Alternatives).
 
+### Secrets in evidence
+
+A check can print a secret it was given, and evidence goes to policies, logs and saved runs. So by default a run hides it. The run collects the value of each secret-named variable that any check is given. Before a check's evidence is kept, each of those values becomes `[redacted]` in its command, arguments, stdout, stderr and spawn error. Each policy's rationale and fix are hidden the same way, before `onVerdict` sees them. So is an error a policy throws: its message, stack and other text fields are rewritten in place, so it keeps its class and identity, and so are the errors its `cause` and `errors` hold. A thrown string comes back hidden. `isSecretEnvName` decides which names count: a name containing `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `PRIVATE`, `CREDENTIAL`, `API_KEY`, `APIKEY`, `ACCESS_KEY`, `AUTHORIZATION`, `BEARER` or `COOKIE`, in any case. A value shorter than eight characters stays, since hiding `true` or `1` would hide ordinary words.
+
+```ts
+import { spawn } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { defineRepoContract, isSecretEnvName } from "repo-contract"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  redact: {
+    // Extends the default; a function here replaces it.
+    names: (name) => isSecretEnvName(name) || name.startsWith("VAULT_"),
+    // A secret no variable holds, such as one a check reads from a file.
+    values: [readFileSync(".deploy-token", "utf8").trim()],
+  },
+  checks: {/* ... */},
+})
+```
+
+`redact: false` keeps output and rationales exactly as written. JSON output still parses, because `[redacted]` holds no quote. `serializeRun` and `repoContractLogs` write the hidden form. The result cache stores what its caller hands it; `mutation run` stores the Stryker report, which holds no check evidence. Redaction hides exact values only, so a secret a tool prints encoded, such as in base64, still shows. A secret no check's environment or `redact.values` holds is unknown to the run. A report file a check writes to disk stays as the tool wrote it: a policy that reads one gets the raw text, and only its rationale, fix and thrown errors are hidden. Any other object stays untouched, thrown or held in an error's field, because it may be your own, such as a config or request headers. A frozen error, a getter and a read-only field are left as they are too. An invalid config's error quotes the config itself, such as a `run` string, so keep secrets out of `run` and pass them through `env`. Keep secrets out of the commands' output where you can, and give each check only the variables it needs. Storing, rotating and destroying the secrets themselves, in a vault or your CI's secret store, stays your app's job; the `securitySecrets` preset finds any that were committed to source.
+
 ## The runner and CI integration
 
 ### Why your runner owns the run
@@ -137,6 +161,10 @@ if (process.argv.includes("--json")) {
 } else {
   for (const [id, result] of Object.entries(run.verdict.checks)) {
     console.log(`[${result.outcome.toUpperCase()}] ${id}: ${result.rationale}`)
+    // The next step a policy gave, printed last so it is the line to copy.
+    const fix = result.outcome === "pass" ? undefined : result.fix
+    if (fix?.command) console.log(`  Fix: ${fix.command}`)
+    if (fix?.docs) console.log(`  Docs: ${fix.docs}`)
   }
 }
 process.exitCode = run.verdict.passed ? 0 : 1
@@ -164,7 +192,7 @@ For an agent or a bot, `npm run --silent contract -- --json` prints one JSON obj
 
 ## Reporting while a run is going
 
-`runRepoContract(config, options)` takes two optional hooks so a caller can show progress and keep each check's raw output without waiting for the whole run:
+`runRepoContract(config, options)` takes two optional hooks so a caller can show progress and keep each check's output, secrets hidden, without waiting for the whole run:
 
 - `onEvidence(checkId, evidence)` is called once for each check as soon as its process has ended. That call comes before any policy runs, and possibly before the run's other checks have finished.
 - `onVerdict(checkId, result)` is called once for each check as soon as its policy has returned a valid result. Policies run after every check's evidence is assembled (a policy can read any other check's evidence). These calls therefore come once the checks have all finished, in the order the policies settle.
@@ -183,7 +211,7 @@ import {
 
 const logs = { cwd: process.cwd() } // directory defaults to reports/contract/logs, mode to "failing"
 const run = await runRepoContract(config, {
-  onEvidence: onEvidenceSaveToRepoContractLogs(logs), // the raw output, the moment a check's evidence exists
+  onEvidence: onEvidenceSaveToRepoContractLogs(logs), // the output, secrets hidden, the moment a check's evidence exists
   onVerdict: onVerdictPrependRepoContractLogs(logs), // the verdict, at the top of the same file
 })
 await repoContractLogs(logs).flush() // writes happen in the background, in order
@@ -199,9 +227,11 @@ To keep a record that a dashboard, a reviewer, or the next run can read, store t
 
 `renderMarkdownSummary` takes the raw `verdict` and `evidence` from the run, not the serialized JSON. It renders a summary for `$GITHUB_STEP_SUMMARY` or a pull-request comment with:
 
-- failures, with their whole rationale;
-- warnings and passes, with a line each;
+- failures, with their whole rationale in a code fence;
+- warnings and passes, with the first line of each in a code span;
 - the slowest checks.
+
+Text a check printed shows as written. Its HTML, links and `@` mentions do not take effect, so a file name or commit message from a pull request cannot add markup to the summary.
 
 Neither function touches the filesystem; you decide where the output goes:
 
@@ -330,6 +360,7 @@ If `schema["~standard"].validate()` itself throws or rejects (rather than return
 interface PolicyResult {
   outcome: "pass" | "fail" | "warn"
   rationale: string
+  fix?: { command?: string; docs?: string } // the next step, when one command or page helps
 }
 
 policy: (ctx) => PolicyResult | Promise<PolicyResult>
@@ -352,6 +383,23 @@ policy: ({ result, evidence }) => {
 `ctx.dependencies` contains this check's declared `dependsOn` evidence, keyed by ID. It is `{}` for a check without dependencies and is never `undefined`. Dependency policy results are not included; they remain available at the top-level `Verdict`.
 
 A policy is always invoked for every check, however its process ended: completed, timed out, killed by a signal, or failed to spawn. What those outcomes mean is for your policy to decide, not repo-contract.
+
+#### Give the next step
+
+A failing or warning result can carry `fix`: a `command` to run, a `docs` link, or both. The summary and the runner print it after the rationale, so it is the last line a reader sees and can copy:
+
+```ts
+return {
+  outcome: "fail",
+  rationale: "docs/api.md is out of date with src/index.ts.",
+  fix: {
+    command: "npm run docs",
+    docs: "https://github.com/acme/app/blob/main/CONTRIBUTING.md#docs",
+  },
+}
+```
+
+Each field is one line; `runRepoContract()` refuses a blank one, a line break or any other shape with `PolicyThrewError`. The Markdown summary turns only an `https:` link into a link and shows anything else as written. Leave `fix` out when no single command helps: a wrong next step costs more than none. Three presets fill it in. `lint()` gives `npx eslint <path> --fix` when ESLint reports a problem it can fix. `sbom({ fix })` gives the command you configured. `securityDeps` gives `npx repo-contract except <id>` for the first record a person can fill in, and nothing when every problem needs an upgrade or a deleted record. A command is written for a POSIX shell.
 
 A policy that _throws_ is different: a thrown or rejected policy represents a bug in policy code, not a failed engineering check. `runRepoContract()` rejects with `PolicyThrewError`, or an `AggregateError` when multiple policies throw.
 
@@ -601,7 +649,7 @@ The demo's [AI review check](examples/demo/README.md#the-ai-review-check), `exam
 | `off-shape`: wrong field types                   | `warn`  |
 | `prose`: not JSON                                | `warn`  |
 
-The tests prove the parsing and the policy. They do not prove a model's judgement: a confident finding can still be wrong. Keep the deterministic checks as the gates that must hold, and pick the threshold from how often your reviewer's confident `error` findings turn out real. This repository's own contract runs CodeRabbit the same way, as a check whose policy reads the reviewer's structured output (`checks/coderabbitai.ts`).
+The tests check the parsing and the policy. They do not check a model's judgement: a confident finding can still be wrong. Keep the deterministic checks as the gates that must hold, and pick the threshold from how often your reviewer's confident `error` findings turn out real. This repository's own contract runs CodeRabbit the same way, as a check whose policy reads the reviewer's structured output (`checks/coderabbitai.ts`).
 
 ## Presets
 
@@ -709,7 +757,7 @@ The documents describe what the lockfile pins, not what is installed in `node_mo
 
 ### Run the README's quick start
 
-`quickStart` proves that the first commands a new user copies from the README work. It packs the package, installs the tarball into an empty project, and runs each command of a marked block in a shell. The empty project is a directory holding only a `package.json`. A command that installs the package with npm, pnpm, yarn or bun installs the tarball instead. The check fails when a command exits non-zero, when the time budget runs out, or when the README has no marked block.
+`quickStart` checks that the first commands a new user copies from the README work. It packs the package, installs the tarball into an empty project, and runs each command of a marked block in a shell. The empty project is a directory holding only a `package.json`. A command that installs the package with npm, pnpm, yarn or bun installs the tarball instead. The check fails when a command exits non-zero, when the time budget runs out, or when the README has no marked block.
 
 Mark the block with one HTML comment on each side:
 
@@ -741,15 +789,16 @@ Every preset the table above writes with `(options?)` or `(options)` takes optio
 - `npmScript`: a blank `script`, or one that starts with `-`. A `mustNotChange` that is not a list of non-empty paths, or holds one that starts with `-`. A `timeoutMs` that is not a whole number above 0.
 - `sbom`: a `lockfile`, `output` or `productionOutput` that is not a non-empty string. An `output` or `productionOutput` spelled as the lockfile's path, after normalizing; write mode refuses the other ways of reaching the lockfile when it runs. A `write` that is not `true` or `false`. `productionOutput: null` is allowed and skips that document.
 
-| Preset             | Option              | Default  | What it does                                                                                                                           |
-| ------------------ | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `duplication`      | `maxPercentage`     | `0`      | The largest share of scanned lines that may be duplicated, in percent. At `0` any block fails. A pass within budget lists every block. |
-| `markdownlint`     | `globs`             | none     | Globs in place of `glob`, such as `["*.md", "docs/**/*.md"]`. Explicit globs keep markdownlint out of `node_modules`.                  |
-| `markdownlint`     | `config`            | none     | A markdownlint config file, passed as `--config`.                                                                                      |
-| `markdownlint`     | `verdict`           | `"json"` | `"json"` reads the JSON formatter's report file. `"exit-code"` reads the exit code and the printed findings, so it needs no formatter. |
-| `brokenLinks`      | `start`             | `"."`    | A string is one HTML start point. A list of `{ path, mode }` runs one crawl over every start point.                                    |
-| `arethetypeswrong` | `ignoreResolutions` | none     | Resolutions whose problems are dropped before judging, such as `["node10"]` for a package that supports only `exports`.                |
-| `securityDeps`     | `registry`          | `false`  | An exception registry for advisories. See below.                                                                                       |
+| Preset             | Option              | Default   | What it does                                                                                                                           |
+| ------------------ | ------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `duplication`      | `maxPercentage`     | `0`       | The largest share of scanned lines that may be duplicated, in percent. At `0` any block fails. A pass within budget lists every block. |
+| `markdownlint`     | `globs`             | none      | Globs in place of `glob`, such as `["*.md", "docs/**/*.md"]`. Explicit globs keep markdownlint out of `node_modules`.                  |
+| `markdownlint`     | `config`            | none      | A markdownlint config file, passed as `--config`.                                                                                      |
+| `markdownlint`     | `verdict`           | `"json"`  | `"json"` reads the JSON formatter's report file. `"exit-code"` reads the exit code and the printed findings, so it needs no formatter. |
+| `brokenLinks`      | `start`             | `"."`     | A string is one HTML start point. A list of `{ path, mode }` runs one crawl over every start point.                                    |
+| `arethetypeswrong` | `ignoreResolutions` | none      | Resolutions whose problems are dropped before judging, such as `["node10"]` for a package that supports only `exports`.                |
+| `securityDeps`     | `registry`          | `false`   | An exception registry for advisories. See below.                                                                                       |
+| `securityDeps`     | `remediationDays`   | see below | Days a record may accept an advisory after its publication, by severity. Needs `registry`.                                             |
 
 A `brokenLinks` start list is crawled in one linkinator run, served from the working directory. A root-relative `/x` link in `docs/` therefore resolves from the repository root. linkinator's Markdown mode is all or nothing, so one `"markdown"` start turns it on for the whole crawl. Two kinds of link pass that linkinator reports broken, and the rationale lists both:
 
@@ -759,8 +808,9 @@ A `brokenLinks` start list is crawled in one linkinator run, served from the wor
 **SecurityDeps with a registry.** `securityDeps({ registry: ".repo-contract/exceptions/security-deps.json" })` lets a complete record accept an advisory:
 
 - A `critical` advisory fails whatever its record says. Upgrade or remove the package.
-- A `low`, `moderate` or `high` advisory passes only while a complete record accepts it. Complete means `justification`, the four security fields and the six v2 fields are filled in (see [governed exceptions](#advanced-governed-exceptions)).
-- The check writes a blank record for each new advisory, with the id `security-deps:<package>@<range>`. The run fails until a person fills it in.
+- A `low`, `moderate` or `high` advisory passes only while a complete record accepts it. Complete means `justification`, `published`, the four security fields and the six v2 fields are filled in (see [governed exceptions](#advanced-governed-exceptions)). `published` is the day the advisory was published, `YYYY-MM-DD`.
+- A record accepts its advisory until `published` plus its severity's remediation frame: `high` 14 days, `moderate` 30, `low` 90, and an `unknown` severity 14. From the next day, counted in UTC, the check fails until the package is upgraded, replaced or removed. `remediationDays: { high: 7 }` sets a frame, a whole number of days from 0 to 365.
+- The check writes a blank record for each new advisory, with the id `security-deps:<package>@<range>#<advisory>`, so a new advisory needs its own record. The run fails until a person fills it in. A record past `expires` accepts nothing.
 - A record whose advisory is gone is stale and fails. Delete it.
 - An `info` advisory warns and gets no record.
 
@@ -1102,7 +1152,7 @@ const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"),
 
 The caller decides what the cache is keyed on. Anything that can change a result and is left out of the inputs can make a stale result replay. That is why a check that uses the cache should hash its declared inputs and tool versions, and why releases bypass the cache. This repository's own contract runs every check cold on every run (its checks declare no cache inputs yet). It uses the cache only in tests. The reasoning is in [ADR 0022](specs/decisions/0022-a-full-run-is-cold-and-a-cache-replays-only-identical-inputs.md).
 
-### Speed features and their proof
+### Speed features and how they are tested
 
 The commands below are exercised end to end by `test/integration/affected/workflow.test.ts`, so their output is tested, not illustrative. The library functions they mention (`resolveFailFast`, `findEscapes`, `maturityLevel`, `buildEvidenceManifest`) are covered by their own unit tests instead. Each feature is opt-in; with none of them, a run reports every problem and runs everything.
 
@@ -1130,7 +1180,7 @@ npx repo-contract affected --mutate --shard 2/3 --timings timings.json     # thi
 
 `doctor --fix` applies only the safe fix (the `.gitignore` line) and shows it first. `doctor --json` prints the report as JSON. When doctor cannot run, as outside a git repository or with a `-C` directory that does not exist, it exits `1`. With `--json` it then prints `{ schemaVersion, error }` on stdout. That shape is smaller than the `state: "error"` report of [`mutation run --json`](#mutation-testing). `repo-contract cache why tests --inputs inputs.json` names the inputs that changed since a check's last cached result.
 
-**Prove the narrow scope is sound.** After a merge, run everything once and call `findEscapes({ affectedTests, allTests, failedInFullRun })` (`repo-contract/affected`). Any test that failed in the full run but was left out of the affected set is an escape. `clean: false` means the analysis needs a wider rule.
+**Check that the narrow scope is sound.** After a merge, run everything once and call `findEscapes({ affectedTests, allTests, failedInFullRun })` (`repo-contract/affected`). Any test that failed in the full run but was left out of the affected set is an escape. `clean: false` means the analysis needs a wider rule.
 
 **Measure it.** After each run, append `serializeRunRecord(createRunRecord({...}))` from `repo-contract/metrics` to `.repo-contract/metrics/runs.jsonl`. `repo-contract metrics` (or `--json`) then shows:
 

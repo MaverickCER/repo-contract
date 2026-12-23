@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
+import { staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
 import { checkCrapLimits, evaluateCrapReport } from "./rules/crap-report.js"
 import { checkOptionsObject } from "./rules/option-checks.js"
@@ -10,17 +11,36 @@ import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
 
 /** Options accepted by {@link crap}. */
 export interface CrapOptions {
-  /** The source directories to score. Defaults to `"src"`. */
+  /**
+   * The source directories to score. Defaults to `"src"`.
+   * @defaultValue `"src"`
+   */
   readonly src?: string | readonly string[]
-  /** The Istanbul `coverage-final.json` to score against. Defaults to `"coverage/coverage-final.json"`. */
+  /**
+   * The Istanbul `coverage-final.json` to score against. Defaults to `"coverage/coverage-final.json"`.
+   * @defaultValue `"coverage/coverage-final.json"`
+   */
   readonly coverage?: string
-  /** The highest CRAP score a function may have. Defaults to `30`. */
+  /**
+   * The highest CRAP score a function may have. Defaults to `30`.
+   * @defaultValue `30`
+   */
   readonly threshold?: number
-  /** The highest cyclomatic complexity a function may have, however well covered. Defaults to `20`. */
+  /**
+   * The highest cyclomatic complexity a function may have, however well covered. Defaults to `20`.
+   * @defaultValue `20`
+   */
   readonly maxComplexity?: number
-  /** Globs crap4ts skips. */
+  /**
+   * Globs crap4ts skips.
+   * Defaults to `[]`: nothing is skipped.
+   * @defaultValue `[]`
+   */
   readonly ignore?: readonly string[]
-  /** Where crap4ts writes its JSON report. Defaults to `"reports/crap.json"`. */
+  /**
+   * Where crap4ts writes its JSON report. Defaults to `"reports/crap.json"`.
+   * @defaultValue `"reports/crap.json"`
+   */
   readonly report?: string
 }
 
@@ -36,6 +56,14 @@ export interface CrapOptions {
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @throws {RangeError} when `threshold` or `maxComplexity` is not a finite number above 0.
+ * @example
+ * ```ts
+ * import { crap } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   crap: crap({ threshold: 30, ignore: ["src/generated/**"] }),
+ * }
+ * ```
  * @beta
  */
 export function crap(options: CrapOptions = {}): CheckDefinitionConfig {
@@ -88,6 +116,9 @@ export function crap(options: CrapOptions = {}): CheckDefinitionConfig {
           rationale: `crap4ts exited ${String(result.exitCode)} before it scored anything:\n${combinedOutput(result)}`,
         }
       }
+
+      const stale = await staleReportFailure(() => stat(report), result, "crap4ts", report)
+      if (stale) return stale
 
       const printed = combinedOutput(result)
       const parsed = await readJsonReport<unknown>(

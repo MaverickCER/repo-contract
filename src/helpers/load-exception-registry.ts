@@ -1,4 +1,5 @@
-import { lstat as lstatFromFs, readFile as readFileFromFs } from "node:fs/promises"
+import { lstat as lstatFromFs } from "node:fs/promises"
+import { isLinkRefused, readRegularFile } from "./no-follow.js"
 import type { StandardSchemaV1 } from "../standard-schema/types.js"
 import { jsonErrorLocation } from "./registry-file.js"
 
@@ -53,6 +54,19 @@ async function isSymlinkOnDisk(target: string): Promise<boolean> {
 }
 
 /**
+ * @param target - the registry's path.
+ * @returns the failure for a registry that is a link.
+ */
+function symlinkRefusal(target: string): { ok: false; errors: readonly string[] } {
+  return {
+    ok: false,
+    errors: [
+      `${target} is a symbolic link. An exception registry must be a regular file, and a link is never followed.`,
+    ],
+  }
+}
+
+/**
  * @param error - a caught value, possibly not an `Error`.
  * @returns its string `message`, or the value as a string.
  */
@@ -85,9 +99,36 @@ function messageOf(error: unknown): string {
  * @param input - Where to read the registry from, the schema that validates its `exceptions` array, and (for tests, or a non-`node:fs` environment) an override for how to read `path`.
  * @param input.path - The registry file's path, passed to `input.readFile` verbatim.
  * @param input.schema - Validates (and may transform) the envelope's `exceptions` array once the envelope checks pass.
- * @param input.readFile - Reads `input.path`'s content. Defaults to `node:fs/promises`' `readFile(path, "utf8")`.
+ * @param input.readFile - Reads `input.path`'s content. Defaults to opening it without following a link, checking the handle is a regular file, and reading through it, so a link swapped in after the `isSymlink` check is still refused.
  * @param input.isSymlink - Whether `input.path` is a symbolic link. Defaults to `lstat`, with a missing path not a link. A link is refused, never followed: it could lead out of the registry directory.
  * @returns Every valid record (`ok: true`), or every problem found reading/parsing/validating the file (`ok: false`).
+ * @example
+ * ```ts
+ * import { exceptionRegistryStandardSchema, loadExceptionRegistry } from "repo-contract/helpers"
+ *
+ * interface Waiver {
+ *   readonly id: string
+ *   readonly version: number
+ *   readonly justification: string
+ *   readonly owner: string
+ * }
+ *
+ * const schema = exceptionRegistryStandardSchema<Waiver>({
+ *   namespace: "waiver:",
+ *   metadataKeys: ["owner"],
+ *   validateRecord: (core, raw, index, errors) => {
+ *     if (typeof raw.owner !== "string") {
+ *       errors.push(`exceptions[${index}].owner must be a string.`)
+ *       return undefined
+ *     }
+ *     return { ...core, owner: raw.owner }
+ *   },
+ * })
+ *
+ * const loaded = await loadExceptionRegistry({ path: ".repo-contract/exceptions/waivers.json", schema })
+ * if (!loaded.ok) throw new Error(loaded.errors.join("\n"))
+ * console.log(`${loaded.records.length} waivers`)
+ * ```
  * @public
  */
 export async function loadExceptionRegistry<T>(input: {
@@ -96,12 +137,7 @@ export async function loadExceptionRegistry<T>(input: {
   readonly readFile?: (path: string) => Promise<string>
   readonly isSymlink?: (path: string) => Promise<boolean>
 }): Promise<{ ok: true; records: readonly T[] } | { ok: false; errors: readonly string[] }> {
-  const {
-    path,
-    schema,
-    readFile = async (target: string) => (await readFileFromFs(target)).toString(),
-    isSymlink = isSymlinkOnDisk,
-  } = input
+  const { path, schema, readFile = readRegularFile, isSymlink = isSymlinkOnDisk } = input
 
   let linked: boolean
   try {
@@ -109,14 +145,7 @@ export async function loadExceptionRegistry<T>(input: {
   } catch (error) {
     return { ok: false, errors: [`Could not read ${path}: ${messageOf(error)}`] }
   }
-  if (linked) {
-    return {
-      ok: false,
-      errors: [
-        `${path} is a symbolic link. An exception registry must be a regular file, and a link is never followed.`,
-      ],
-    }
-  }
+  if (linked) return symlinkRefusal(path)
 
   let raw: string
   try {
@@ -129,6 +158,7 @@ export async function loadExceptionRegistry<T>(input: {
     // promises for every other failure. `isPlainObject` narrows first.
     const code = isPlainObject(error) ? error.code : undefined
     if (code === "ENOENT") return { ok: true, records: [] }
+    if (isLinkRefused(error)) return symlinkRefusal(path)
     return { ok: false, errors: [`Could not read ${path}: ${messageOf(error)}`] }
   }
 

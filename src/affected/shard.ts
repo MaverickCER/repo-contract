@@ -54,8 +54,16 @@ export type MergeResult =
 const sum = (numbers: readonly number[]): number => numbers.reduce((total, n) => total + n, 0)
 
 /**
+ * Reads a shard written `<index>/<total>`, such as `2/3`, and refuses an index past the total.
  * @param text - A selector like `2/5`: shard 2 of 5.
  * @returns The one-based index and the total, or what is wrong with the text.
+ * @example
+ * ```ts
+ * import { parseShardSpec } from "repo-contract/affected"
+ *
+ * const spec = parseShardSpec("2/3")
+ * if (!spec.ok) throw new Error(spec.error)
+ * ```
  */
 export function parseShardSpec(text: string): ShardSpec {
   const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(text)
@@ -87,6 +95,16 @@ function requirePositive(name: string, value: number, whole: boolean): void {
  * @param input - The targets, their recorded timings, and a shard count or a time budget.
  * @returns The plan.
  * @throws {RangeError} If a count or budget is not a positive number.
+ * @example
+ * ```ts
+ * import { planShards } from "repo-contract/affected"
+ *
+ * const plan = planShards({
+ *   targets: ["src/a.ts", "src/b.ts", "src/c.ts"],
+ *   timingsMs: { "src/a.ts": 120_000, "src/b.ts": 30_000 },
+ *   targetMinutes: 2,
+ * })
+ * ```
  */
 export function planShards(input: ShardPlanInput): ShardPlan {
   if (input.shards !== undefined) requirePositive("shards", input.shards, true)
@@ -131,8 +149,16 @@ export function planShards(input: ShardPlanInput): ShardPlan {
 }
 
 /**
+ * Builds the GitHub Actions `strategy.matrix` that runs `count` shards, one job each.
  * @param count - The number of shards.
  * @returns A matrix for `strategy.matrix: ${{ fromJSON(...) }}`.
+ * @example
+ * ```ts
+ * import { shardMatrix } from "repo-contract/affected"
+ *
+ * console.log(JSON.stringify(shardMatrix(3)))
+ * // {"include":[{"shard":1,"total":3,"spec":"1/3"},...]}
+ * ```
  */
 export function shardMatrix(count: number): ShardMatrix {
   return {
@@ -154,6 +180,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * @param reports - Each shard's number and parsed report.
  * @param total - How many shards the run was split into.
  * @returns The merged report, or why the shards cannot be merged.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { mergeMutationReports } from "repo-contract/affected"
+ *
+ * const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"))
+ * const merged = mergeMutationReports(
+ *   [
+ *     { shard: 1, report: read("s1.json") },
+ *     { shard: 2, report: read("s2.json") },
+ *   ],
+ *   2,
+ * )
+ * if (!merged.ok) throw new Error(merged.error)
+ * ```
  */
 export function mergeMutationReports(reports: readonly ShardReport[], total: number): MergeResult {
   if (!Number.isInteger(total) || total < 1) {

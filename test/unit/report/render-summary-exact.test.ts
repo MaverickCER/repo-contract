@@ -62,12 +62,12 @@ describe("renderMarkdownSummary() whole output", () => {
         "",
         "### Warnings",
         "",
-        "- **docs**: 1 link unreachable",
+        "- **docs**: `1 link unreachable`",
         "",
         "### Passed",
         "",
-        "- **lint**: 0 errors.",
-        "- **types**: clean",
+        "- **lint**: `0 errors.`",
+        "- **types**: `clean`",
         "",
         "### Slowest checks",
         "",
@@ -99,7 +99,7 @@ describe("renderMarkdownSummary() whole output", () => {
         "",
         "### Passed",
         "",
-        "- **lint**: ok",
+        "- **lint**: `ok`",
         "",
       ].join("\n"),
     )
@@ -124,7 +124,7 @@ describe("renderMarkdownSummary() whole output", () => {
         false,
       ),
     )
-    expect(markdown).toContain("```\n\n### Warnings\n\n- **b**: meh\n")
+    expect(markdown).toContain("```\n\n### Warnings\n\n- **b**: `meh`\n")
     expect(markdown).not.toContain("```\n\n\n")
   })
 
@@ -139,7 +139,33 @@ describe("renderMarkdownSummary() whole output", () => {
         true,
       ),
     )
-    expect(markdown).toContain("- **a**: \n- **b**: \n- **c**: only\n")
+    expect(markdown).toContain("- **a**: \n- **b**: \n- **c**: `only`\n")
+  })
+
+  it("ends a summary row's line at a carriage return as at a line feed", () => {
+    const markdown = renderMarkdownSummary(
+      verdictOf({ a: { outcome: "warn", rationale: "kept\r### Forged heading" } }, true),
+    )
+    expect(markdown).toContain("- **a**: `kept`\n")
+    expect(markdown).not.toContain("Forged")
+  })
+
+  it.each([
+    ["HTML", "<img src=x onerror=alert(1)>", "`<img src=x onerror=alert(1)>`"],
+    [
+      "a mention and a link",
+      "@someone see [here](https://example.com)",
+      "`@someone see [here](https://example.com)`",
+    ],
+    ["a backtick run", "a `b` c", "``a `b` c``"],
+    ["a longer backtick run", "x ``` y", "````x ``` y````"],
+    ["a leading backtick", "`x", "`` `x ``"],
+    ["a trailing backtick", "x`", "`` x` ``"],
+    ["a leading space", " x", "`  x `"],
+    ["a trailing space", "x ", "` x  `"],
+  ])("shows a summary row with %s as written, in a code span", (_name, rationale, rendered) => {
+    const markdown = renderMarkdownSummary(verdictOf({ a: { outcome: "pass", rationale } }, true))
+    expect(markdown).toContain(`- **a**: ${rendered}\n`)
   })
 
   it("lists the slowest checks, limited by the option or to five", () => {

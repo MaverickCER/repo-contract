@@ -9,7 +9,10 @@ import type { ToolConfigOptions } from "./types.js"
 
 /** Options for {@link knipConfig}. */
 export interface KnipConfigOptions extends ToolConfigOptions {
-  /** More entry files, such as scripts and bins. */
+  /**
+   * More entry files, such as scripts and bins.
+   * Defaults to `[]`: only the `exports` entries.
+   */
   readonly extraEntries?: readonly string[]
 }
 
@@ -20,8 +23,21 @@ export interface KnipConfigFragment {
 }
 
 /**
+ * Builds knip settings whose entries are the package's `exports`, so knip reports code no entry point reaches.
  * @param options - the manifest and overrides.
  * @returns the knip settings, with each entry listed once.
+ * @example
+ * ```ts
+ * // knip.config.ts
+ * import { readFileSync } from "node:fs"
+ * import { knipConfig } from "repo-contract/config/knip"
+ *
+ * const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+ * export default knipConfig({
+ *   manifest: manifest as { exports?: unknown },
+ *   extraEntries: ["scripts/*.mjs"],
+ * })
+ * ```
  * @beta
  */
 export function knipConfig(options: KnipConfigOptions): KnipConfigFragment {

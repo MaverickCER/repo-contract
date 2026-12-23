@@ -114,6 +114,19 @@ const matches = (path: string, patterns: readonly string[]): boolean =>
  * a sound answer, never a guess.
  * @param input - Module contents, the diff, and the TypeScript compiler API.
  * @returns The affected sets, with provenance for every test (see `explainAffected`).
+ * @example
+ * ```ts
+ * import ts from "typescript"
+ * import { computeAffected } from "repo-contract/affected"
+ *
+ * const result = computeAffected({
+ *   ts,
+ *   files: new Map([["src/math.ts", "export const double = (n: number) => n * 2\n"]]),
+ *   baseFiles: new Map([["src/math.ts", "export const double = (n: number) => n + n\n"]]),
+ *   changed: [{ path: "src/math.ts", kind: "modified" }],
+ * })
+ * console.log(result.scope, result.affectedTests)
+ * ```
  */
 export function computeAffected(input: ComputeAffectedInput): AffectedResult {
   return new Computation(input).run()

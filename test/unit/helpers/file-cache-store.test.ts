@@ -37,7 +37,7 @@ describe("createFileCacheStore", () => {
   it("lets any other read failure through rather than calling it a miss", async () => {
     const store = createFileCacheStore(root)
     await mkdir(path.join(root, "dir.json"))
-    await expect(store.read("dir.json")).rejects.toThrow(/EISDIR/)
+    await expect(store.read("dir.json")).rejects.toThrow(/is not a regular file/)
   })
 
   it("removes a path and treats an absent one as done", async () => {
@@ -97,6 +97,21 @@ describe("createFileCacheStore", () => {
       await rm(outside, { recursive: true, force: true })
     }
   })
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to read through a link at the entry itself",
+    async () => {
+      const outside = await mkdtemp(path.join(tmpdir(), "rc-outside-"))
+      try {
+        await writeFile(path.join(outside, "secret.json"), "secret")
+        await symlink(path.join(outside, "secret.json"), path.join(root, "entry.json"))
+        const store = createFileCacheStore(root)
+        await expect(store.read("entry.json")).rejects.toThrow(/ELOOP/)
+      } finally {
+        await rm(outside, { recursive: true, force: true })
+      }
+    },
+  )
 
   it.each([
     "",

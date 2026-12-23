@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
+import { requiringExit, staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { judgeMarkdownlintExit, markdownlintArguments } from "./rules/markdownlint-exit.js"
 import { combinedOutput } from "./shared/exit-code-fail-rationale.js"
@@ -23,13 +24,27 @@ interface MarkdownlintFinding {
 
 /** Options accepted by {@link markdownlint}. */
 export interface MarkdownlintOptions {
-  /** Glob passed straight through to markdownlint-cli2 as its positional target. Defaults to `"**\/*.md"`. Ignored when `globs` is set. */
+  /**
+   * Glob passed straight through to markdownlint-cli2 as its positional target. Defaults to `"**\/*.md"`. Ignored when `globs` is set.
+   * @defaultValue `"**\/*.md"`
+   */
   readonly glob?: string
-  /** Globs passed to markdownlint-cli2 in place of `glob`. Explicit globs such as `["*.md", "docs/**\/*.md"]` keep the run out of `node_modules`. */
+  /**
+   * Globs passed to markdownlint-cli2 in place of `glob`. Explicit globs such as `["*.md", "docs/**\/*.md"]` keep the run out of `node_modules`.
+   * Not set by default, so `glob` is used.
+   * @defaultValue `undefined` (`glob` is used)
+   */
   readonly globs?: readonly string[]
-  /** A markdownlint config file, passed as `--config`. */
+  /**
+   * A markdownlint config file, passed as `--config`.
+   * Not set by default: markdownlint-cli2 finds its own config file.
+   * @defaultValue `undefined` (markdownlint-cli2 finds its own config)
+   */
   readonly config?: string
-  /** How the verdict is read. `"json"` (the default) reads the JSON formatter's report file. `"exit-code"` reads the exit code and printed output, so no formatter is needed. */
+  /**
+   * How the verdict is read. `"json"` (the default) reads the JSON formatter's report file. `"exit-code"` reads the exit code and printed output, so no formatter is needed.
+   * @defaultValue `"json"`
+   */
   readonly verdict?: "json" | "exit-code"
 }
 
@@ -61,6 +76,14 @@ function formatFinding(finding: MarkdownlintFinding): string {
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @throws {RangeError} when `globs` is an empty list.
+ * @example
+ * ```ts
+ * import { markdownlint } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   markdownlint: markdownlint({ globs: ["*.md", "docs/*.md"] }),
+ * }
+ * ```
  * @beta
  */
 export function markdownlint(options: MarkdownlintOptions = {}): CheckDefinitionConfig {
@@ -69,7 +92,7 @@ export function markdownlint(options: MarkdownlintOptions = {}): CheckDefinition
 
   return {
     run: ["markdownlint-cli2", ...markdownlintArguments({ glob, globs, config })],
-    policy: async ({ result }) => {
+    policy: requiringExit("markdownlint-cli2", [0], async ({ result }) => {
       const missing = checkDependencyInstalled(result, "markdownlint-cli2")
       if (missing) return missing
 
@@ -82,6 +105,14 @@ export function markdownlint(options: MarkdownlintOptions = {}): CheckDefinition
           output: combinedOutput(result),
         })
       }
+
+      const stale = await staleReportFailure(
+        () => stat(REPORT_PATH),
+        result,
+        "markdownlint-cli2",
+        REPORT_PATH,
+      )
+      if (stale) return stale
 
       const parsed = await readJsonReport<readonly MarkdownlintFinding[]>(
         // Provably equivalent, not a coverage gap: see the identical
@@ -119,6 +150,6 @@ export function markdownlint(options: MarkdownlintOptions = {}): CheckDefinition
           ...findings.map((finding) => `- ${formatFinding(finding)}`),
         ].join("\n"),
       }
-    },
+    }),
   }
 }

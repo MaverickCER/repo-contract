@@ -1,4 +1,5 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import { requiringExit } from "./shared/tool-run.js"
 import {
   checkCoverageThresholds,
   evaluateCoverageSummary,
@@ -13,9 +14,15 @@ export type { CoverageThresholds } from "./rules/coverage-summary.js"
 
 /** Options accepted by {@link coverage}. */
 export interface CoverageOptions {
-  /** Defaults to 80 on lines and statements. Given, it replaces the default whole. */
+  /**
+   * Defaults to 80 on lines and statements. Given, it replaces the default whole.
+   * @defaultValue `{ lines: 80, statements: 80 }`
+   */
   readonly thresholds?: CoverageThresholds
-  /** The `json-summary` report a test run wrote. Defaults to `"coverage/coverage-summary.json"`. */
+  /**
+   * The `json-summary` report a test run wrote. Defaults to `"coverage/coverage-summary.json"`.
+   * @defaultValue `"coverage/coverage-summary.json"`
+   */
   readonly summary?: string
 }
 
@@ -88,6 +95,14 @@ function readerFailure(value: unknown): PolicyResult | undefined {
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @throws {RangeError} when `thresholds` is not an object of metrics from 0 to 100.
+ * @example
+ * ```ts
+ * import { coverage } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   coverage: coverage({ thresholds: { lines: 90, branches: 85 } }),
+ * }
+ * ```
  * @beta
  */
 export function coverage(options: CoverageOptions = {}): CheckDefinitionConfig {
@@ -99,27 +114,31 @@ export function coverage(options: CoverageOptions = {}): CheckDefinitionConfig {
   return {
     run: ["node", "-e", READER_SOURCE, summary],
     output: { format: "json" },
-    policy: ({ result, dependencies }): PolicyResult => {
-      const terminated = checkTerminatedAbnormally(result, "The coverage summary reader")
-      if (terminated) return terminated
+    policy: requiringExit(
+      "The coverage summary reader",
+      [0],
+      ({ result, dependencies }): PolicyResult => {
+        const terminated = checkTerminatedAbnormally(result, "The coverage summary reader")
+        if (terminated) return terminated
 
-      const failed = failedDependencies(dependencies)
-      if (failed.length > 0) {
-        return {
-          outcome: "warn",
-          rationale: `Coverage: not evaluated, because ${failed.join(", ")} did not pass, and that already fails the run.`,
+        const failed = failedDependencies(dependencies)
+        if (failed.length > 0) {
+          return {
+            outcome: "warn",
+            rationale: `Coverage: not evaluated, because ${failed.join(", ")} did not pass, and that already fails the run.`,
+          }
         }
-      }
 
-      if (!result.output?.success) {
-        const stderr = result.stderr.trim()
-        return {
-          outcome: "fail",
-          rationale: `Coverage: the summary reader printed no readable JSON.${stderr ? `\n${stderr}` : ""}`,
+        if (!result.output?.success) {
+          const stderr = result.stderr.trim()
+          return {
+            outcome: "fail",
+            rationale: `Coverage: the summary reader printed no readable JSON.${stderr ? `\n${stderr}` : ""}`,
+          }
         }
-      }
-      const value: unknown = result.output.value
-      return readerFailure(value) ?? evaluateCoverageSummary(value, thresholds)
-    },
+        const value: unknown = result.output.value
+        return readerFailure(value) ?? evaluateCoverageSummary(value, thresholds)
+      },
+    ),
   }
 }

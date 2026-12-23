@@ -45,6 +45,10 @@
         "rationale": {
           "type": "string",
           "description": "Why the policy reached `outcome`, in enough detail to act on without rerunning anything."
+        },
+        "fix": {
+          "$ref": "#/definitions/PolicyFix",
+          "description": "The next step, for a reader who has to act on `outcome`. Renderers print it after the rationale, so the command is the last line a person sees and can copy. Absent by default: leave it out when no single command or page helps."
         }
       },
       "required": [
@@ -61,6 +65,20 @@
         "warn"
       ],
       "description": "`\"pass\"`: the repository-owned policy evaluated the captured evidence as satisfying its configured requirements. `\"fail\"`: the evidence did not satisfy them. `\"warn\"`: the evidence does not violate the policy's blocking requirements, but the policy decided the condition matters and wants it surfaced. It is not a synonym for \"minor failure\". A `warn` never fails `Verdict.passed` (see `runPolicies` in `src/policy/run-policies.ts`)."
+    },
+    "PolicyFix": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "A shell command that fixes the finding or starts the fix, such as `npx eslint . --fix`. Absent by default."
+        },
+        "docs": {
+          "type": "string",
+          "description": "A link to the page that explains the finding and its fix. Absent by default."
+        }
+      },
+      "description": "The next step a policy hands its reader. It holds a command, a link to the docs, or both. Each is one line. `runPolicies` refuses any other shape."
     }
   }
 }

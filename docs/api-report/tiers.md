@@ -22,11 +22,20 @@ The part of a config `explainTier` reads. A config built by a tier carries `tier
 readonly checks: Readonly<Record<string, unknown>>;
 ```
 
+The config's checks, keyed by id.
+
 ##### tier?
 
 ```ts
 readonly tier?: unknown;
 ```
+
+The tier metadata a tier function attached, read as `unknown` so any config can be passed.
+Absent by default, as in a hand-built config, whose checks `explainTier` compares only with the baseline it is given.
+
+###### Default Value
+
+`undefined`
 
 ***
 
@@ -208,6 +217,10 @@ readonly format?: "text" | "markdown";
 
 `"text"` for a terminal (the default), `"markdown"` for a report or step summary.
 
+###### Default Value
+
+`"text"`
+
 ##### heading?
 
 ```ts
@@ -215,6 +228,10 @@ readonly heading?: string;
 ```
 
 The heading over the loosened settings. Defaults to `"Loosened"`.
+
+###### Default Value
+
+`"Loosened"`
 
 ***
 
@@ -882,6 +899,20 @@ the checks and the tier's metadata, to spread into `defineRepoContract`.
 on overrides that are not an object, an override for a check the tier
 lacks, or one that is neither `false` nor an options object the check accepts.
 
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { app } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...app({ Coverage: { thresholds: { branches: 70 } } }),
+})
+```
+
 ***
 
 ### basic()
@@ -912,6 +943,20 @@ the checks and the tier's metadata, to spread into `defineRepoContract`.
 on overrides that are not an object, an override for a check the tier
 lacks, or one that is neither `false` nor an options object the check accepts.
 
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { basic } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...basic({ Lint: false }),
+})
+```
+
 ***
 
 ### compareSetting()
@@ -941,6 +986,14 @@ Compares one setting with its baseline. A value the baseline sets but the config
 
 whether the config is stricter, the same or looser.
 
+#### Example
+
+```ts
+import { compareSetting } from "repo-contract/tiers"
+
+const comparison = compareSetting("higher-is-stricter", 80, 60) // the coverage floor went down
+```
+
 ***
 
 ### explainTier()
@@ -968,6 +1021,15 @@ metadata has its checks compared but not its settings.
 [`TierExplanation`](#tierexplanation)
 
 the explanation.
+
+#### Example
+
+```ts
+import { explainTier, library, renderExplain } from "repo-contract/tiers"
+
+// Prints the checks library() runs, with the lowered line floor listed as loosened.
+console.log(renderExplain(explainTier(library({ Coverage: { thresholds: { lines: 60 } } }))))
+```
 
 ***
 
@@ -1000,6 +1062,20 @@ the checks and the tier's metadata, to spread into `defineRepoContract`.
 on overrides that are not an object, an override for a check the tier
 lacks, or one that is neither `false` nor an options object the check accepts.
 
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { library } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...library({ Duplication: { path: "src" } }),
+})
+```
+
 ***
 
 ### plannedChecks()
@@ -1007,6 +1083,8 @@ lacks, or one that is neither `false` nor an options object the check accepts.
 ```ts
 function plannedChecks(name): readonly PlannedCheck[];
 ```
+
+Lists the checks a tier keeps on paper, its own and every tier's below it, none of which runs yet.
 
 #### Parameters
 
@@ -1023,6 +1101,14 @@ the planned checks at this tier and below.
 #### Throws
 
 when `name` is not one of [TIER\_NAMES](#tier_names).
+
+#### Example
+
+```ts
+import { plannedChecks } from "repo-contract/tiers"
+
+for (const check of plannedChecks("strict")) console.log(check.id)
+```
 
 ***
 
@@ -1049,6 +1135,14 @@ under their own heading, then the planned checks.
 `string`
 
 the text, ending in a newline.
+
+#### Example
+
+```ts
+import { app, explainTier, renderExplain } from "repo-contract/tiers"
+
+const text = renderExplain(explainTier(app({ Coverage: false })), { format: "markdown" })
+```
 
 ***
 
@@ -1081,6 +1175,20 @@ the checks and the tier's metadata, to spread into `defineRepoContract`.
 on overrides that are not an object, or an override that is neither
 `false` nor an options object the check accepts.
 
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { strict } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...strict({ Mutation: { minScore: 90 } }),
+})
+```
+
 ***
 
 ### tier()
@@ -1111,6 +1219,15 @@ the checks and the tier's metadata.
 on an unknown tier, overrides that are not an object, an override for a
 check the tier lacks, or one that is neither `false` nor an options object the check accepts.
 
+#### Example
+
+```ts
+import { tier } from "repo-contract/tiers"
+
+const name = process.env.CONTRACT_TIER === "strict" ? "strict" : "library"
+export const contract = tier(name, { Commits: false })
+```
+
 ***
 
 ### tierBaseline()
@@ -1120,6 +1237,8 @@ function tierBaseline(name): ExplainBaseline;
 ```
 
 **`Beta`**
+
+Builds the baseline `explainTier` compares a config against: the named tier's checks and settings as shipped.
 
 #### Parameters
 
@@ -1133,6 +1252,15 @@ function tierBaseline(name): ExplainBaseline;
 
 that tier's defaults as a baseline.
 
+#### Example
+
+```ts
+import { explainTier, library, tierBaseline } from "repo-contract/tiers"
+
+// What a library-tier config lacks before it can move up to strict.
+const explanation = explainTier(library(), tierBaseline("strict"))
+```
+
 ***
 
 ### tierChecks()
@@ -1140,6 +1268,8 @@ that tier's defaults as a baseline.
 ```ts
 function tierChecks(name): readonly StrictCheckId[];
 ```
+
+Lists the check ids a tier runs, the tiers below it first, in schedule order.
 
 #### Parameters
 
@@ -1156,6 +1286,14 @@ every check the tier turns on, the checks of the tiers below it first, in schedu
 #### Throws
 
 when `name` is not one of [TIER\_NAMES](#tier_names).
+
+#### Example
+
+```ts
+import { tierChecks } from "repo-contract/tiers"
+
+tierChecks("basic") // ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
+```
 
 ***
 
@@ -1183,6 +1321,14 @@ its definition.
 
 when `name` is not one of [TIER\_NAMES](#tier_names).
 
+#### Example
+
+```ts
+import { tierDefinition } from "repo-contract/tiers"
+
+const { extends: below } = tierDefinition("app") // "basic"
+```
+
 ***
 
 ### tierSettings()
@@ -1209,3 +1355,12 @@ the tier's default settings.
 #### Throws
 
 when `name` is not one of [TIER\_NAMES](#tier_names).
+
+#### Example
+
+```ts
+import { tierSettings } from "repo-contract/tiers"
+
+const settings = tierSettings("library")
+console.log(settings)
+```

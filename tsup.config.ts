@@ -24,6 +24,9 @@ export default defineConfig({
     "config/stryker": "src/tool-config/stryker.ts",
   },
   format: ["esm", "cjs"],
+  // Both formats share chunks, so an app that bundles two entries gets one copy of the code they
+  // share. tsup splits ESM by default; `true` makes CJS split the same way.
+  splitting: true,
   // This package is Node-only by nature (it uses node:os/node:fs-promises
   // throughout, and its public types reference node:child_process (type-only,
   // erased at build time) see below). There is no isomorphic entry point to

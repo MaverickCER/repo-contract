@@ -28,6 +28,10 @@ readonly ignore?: readonly string[];
 
 Globs of non-module files that can never influence a test (default: changesets, changelog, license, codeowners).
 
+###### Default Value
+
+`DEFAULT_IGNORE`
+
 ##### links?
 
 ```ts
@@ -36,6 +40,11 @@ readonly links?: readonly LinkRule[];
 
 Couplings the import graph cannot see: when a changed file matches `when`, every test matching
 one of `run` is affected. For fixtures, golden files, or anything a test reads without importing.
+Defaults to `[]`: only the import graph decides.
+
+###### Default Value
+
+`[]`
 
 ##### notMutated?
 
@@ -45,6 +54,10 @@ readonly notMutated?: readonly string[];
 
 Globs of files that are never mutation targets (default: tests, test support and declaration files).
 
+###### Default Value
+
+`DEFAULT_NOT_MUTATED`
+
 ##### tests?
 
 ```ts
@@ -52,6 +65,10 @@ readonly tests?: readonly string[];
 ```
 
 Globs of test entry files (default: `*.test.*` and `*.spec.*`).
+
+###### Default Value
+
+`DEFAULT_TESTS`
 
 ##### triggers?
 
@@ -61,9 +78,15 @@ readonly triggers?: readonly string[];
 
 Globs of files whose change makes everything affected (default: package manifests, lockfiles, tool configs, CI).
 
+###### Default Value
+
+`DEFAULT_TRIGGERS`
+
 ***
 
 ### AffectedResult
+
+What a change reaches: its files and exports, the sources and tests that depend on them, and the mutation targets. It also lists every reason the analysis widened.
 
 #### Properties
 
@@ -584,6 +607,8 @@ For `renamed`: the path the file had at the base.
 
 ### ComputeAffectedFromGitInput
 
+What [computeAffectedFromGit](#computeaffectedfromgit) needs: the TypeScript API, git and file access, and optionally the base ref, compiler options and affected settings.
+
 #### Properties
 
 ##### base?
@@ -617,7 +642,7 @@ readonly options?: AffectedOptions;
 ##### ts
 
 ```ts
-readonly ts: typeof ts;
+readonly ts: __module;
 ```
 
 ##### tsconfig?
@@ -685,7 +710,7 @@ readonly options?: AffectedOptions;
 ##### ts
 
 ```ts
-readonly ts: typeof ts;
+readonly ts: __module;
 ```
 
 ***
@@ -773,6 +798,8 @@ readonly file: string;
 ***
 
 ### DoctorReport
+
+What [diagnose](#diagnose) found: each finding with its hint and, when safe, its fix.
 
 #### Properties
 
@@ -900,6 +927,8 @@ Reads a repo-relative file from the working tree; resolves to `undefined` if it 
 
 ### LinkRule
 
+A coupling the import graph cannot see: a changed file matching `when` affects every test matching a glob in `run`.
+
 #### Properties
 
 ##### run
@@ -918,6 +947,8 @@ readonly when: string;
 
 ### LoadCompilerOptionsInput
 
+What [loadCompilerOptions](#loadcompileroptions) reads a tsconfig with: the TypeScript API, a file reader and the config's path.
+
 #### Properties
 
 ##### file?
@@ -927,6 +958,10 @@ readonly file?: string;
 ```
 
 The config to read. Defaults to `tsconfig.json`, which may be absent; a named one may not.
+
+###### Default Value
+
+`"tsconfig.json"`
 
 ##### readFile
 
@@ -949,7 +984,7 @@ Reads a repo-relative file; resolves to `undefined` if it cannot be read.
 ##### ts
 
 ```ts
-readonly ts: typeof ts;
+readonly ts: __module;
 ```
 
 ***
@@ -1101,6 +1136,11 @@ readonly maxAgeMs?: number;
 ```
 
 Entries older than this are removed.
+No age limit by default.
+
+###### Default Value
+
+`undefined` (no age limit)
 
 ##### maxEntries?
 
@@ -1109,6 +1149,11 @@ readonly maxEntries?: number;
 ```
 
 Only this many of the newest entries are kept.
+No count limit by default.
+
+###### Default Value
+
+`undefined` (no count limit)
 
 ***
 
@@ -1392,6 +1437,8 @@ What got wider: `"full"` for the whole project, otherwise what the file now drag
 type AffectedScope = "affected" | "full";
 ```
 
+What an affected analysis concluded: run only the `affected` part, or the `full` project.
+
 ***
 
 ### CacheLookup
@@ -1453,6 +1500,8 @@ Where a repository's settings came from in package.json.
 ```ts
 type FindingSeverity = "warn" | "info";
 ```
+
+How much a doctor finding matters: `warn` for a setup that makes runs wrong or slow, `info` for one worth knowing about.
 
 ***
 
@@ -1603,6 +1652,8 @@ type UnpackResult =
 };
 ```
 
+The files [unpackArtifacts](#unpackartifacts) decoded, or why the artifacts could not be read.
+
 ***
 
 ### WideningReason
@@ -1617,6 +1668,8 @@ type WideningReason =
   | "git-failed"
   | "tsconfig";
 ```
+
+Why an affected run widened. A trigger file changed, or a changed file is not a module and no rule covers it. A file failed to parse, or a dynamic import or side effect hid a dependency. Git failed, or the tsconfig could not be read.
 
 ## Variables
 
@@ -1715,6 +1768,18 @@ digest, the tool versions, and the cache format. Anything that can change the re
 
 A 64-character hex digest.
 
+#### Example
+
+```ts
+import { cacheKey } from "repo-contract/affected"
+
+const key = cacheKey({
+  check: "lint",
+  inputs: { "src/index.ts": "<content digest>" },
+  tools: { eslint: "9.39.1" },
+})
+```
+
 ***
 
 ### computeAffected()
@@ -1745,6 +1810,21 @@ a sound answer, never a guess.
 
 The affected sets, with provenance for every test (see `explainAffected`).
 
+#### Example
+
+```ts
+import ts from "typescript"
+import { computeAffected } from "repo-contract/affected"
+
+const result = computeAffected({
+  ts,
+  files: new Map([["src/math.ts", "export const double = (n: number) => n * 2\n"]]),
+  baseFiles: new Map([["src/math.ts", "export const double = (n: number) => n + n\n"]]),
+  changed: [{ path: "src/math.ts", kind: "modified" }],
+})
+console.log(result.scope, result.affectedTests)
+```
+
 ***
 
 ### computeAffectedFromGit()
@@ -1767,6 +1847,25 @@ caller supplies. Anything git cannot answer makes the result `"full"`.
 `Promise`\<[`AffectedResult`](#affectedresult)\>
 
 The affected sets, as from `computeAffected`.
+
+#### Example
+
+```ts
+import { execFile } from "node:child_process"
+import { readFile } from "node:fs/promises"
+import { promisify } from "node:util"
+import ts from "typescript"
+import { computeAffectedFromGit, explainAffected } from "repo-contract/affected"
+
+const run = promisify(execFile)
+const capabilities = {
+  git: (args: readonly string[]) =>
+    run("git", [...args], { maxBuffer: 64 * 1024 * 1024 }).then(({ stdout }) => stdout, () => undefined),
+  readFile: (path: string) => readFile(path, "utf8").catch(() => undefined),
+}
+const result = await computeAffectedFromGit({ ts, capabilities, base: "origin/main" })
+for (const line of explainAffected(result)) console.log(line)
+```
 
 ***
 
@@ -1793,6 +1892,19 @@ Creates a cache over a store.
 
 The cache.
 
+#### Example
+
+```ts
+import { cacheKey, createCache } from "repo-contract/affected"
+import { createFileCacheStore } from "repo-contract/helpers"
+
+const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"), mode: "read-write" })
+const inputs = { "src/index.ts": "<content digest>" }
+const key = cacheKey({ check: "lint", inputs, tools: { eslint: "9.39.1" } })
+const found = await cache.lookup("lint", key)
+console.log(found)
+```
+
 ***
 
 ### diagnose()
@@ -1816,6 +1928,22 @@ by severity (warnings first), then id, so the most useful change is first.
 
 The findings.
 
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { diagnose } from "repo-contract/affected"
+
+const report = diagnose({
+  gitignore: readFileSync(".gitignore", "utf8"),
+  vitestConfigs: [{ path: "vitest.config.ts", text: readFileSync("vitest.config.ts", "utf8") }],
+  workflows: [],
+  hooksInstalled: true,
+  starExportFiles: [],
+})
+for (const finding of report.findings) console.log(`${finding.severity} ${finding.id}: ${finding.hint}`)
+```
+
 ***
 
 ### explainAffected()
@@ -1838,6 +1966,16 @@ Explains why each test is in the affected set, as one line per test:
 `string`[]
 
 One line per affected test (or a single line saying why everything is affected), sorted.
+
+#### Example
+
+```ts
+import ts from "typescript"
+import { computeAffected, explainAffected } from "repo-contract/affected"
+
+const result = computeAffected({ ts, files: new Map(), baseFiles: new Map(), changed: [] })
+console.log(explainAffected(result).join("\n"))
+```
 
 ***
 
@@ -1863,6 +2001,19 @@ would have shipped. Run it on merges to the main branch, where both answers exis
 
 Whether the narrow scope was sound, and which tests escaped it.
 
+#### Example
+
+```ts
+import { findEscapes } from "repo-contract/affected"
+
+const { clean, escapes } = findEscapes({
+  affectedTests: ["test/math.test.ts"],
+  allTests: ["test/math.test.ts", "test/io.test.ts"],
+  failedInFullRun: ["test/io.test.ts"],
+})
+if (!clean) console.log(`The affected run missed: ${escapes.join(", ")}`)
+```
+
 ***
 
 ### findMutantById()
@@ -1885,6 +2036,17 @@ Finds the mutant a mutation exception id names, for `repo-contract except`.
 [`ResolvedMutant`](#resolvedmutant) \| `undefined`
 
 the first mutant with that id, or `undefined`.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { findMutantById, resolveMutants } from "repo-contract/affected"
+
+const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
+const mutant = resolved.ok ? findMutantById(resolved.mutants, process.argv[2] ?? "") : undefined
+if (mutant !== undefined) console.log(`${mutant.file}:${mutant.line}`)
+```
 
 ***
 
@@ -1923,6 +2085,20 @@ be skipped.
 
 The options (absent when there is no default `tsconfig.json`), or the reason to go full.
 
+#### Example
+
+```ts
+import { readFile } from "node:fs/promises"
+import ts from "typescript"
+import { loadCompilerOptions } from "repo-contract/affected"
+
+const loaded = await loadCompilerOptions({
+  ts,
+  readFile: (path) => readFile(path, "utf8").catch(() => undefined),
+})
+if ("because" in loaded) console.log(`Running everything: ${loaded.because.reason}`)
+```
+
 ***
 
 ### mergeMutationReports()
@@ -1948,6 +2124,23 @@ unreadable report, a file mutated by two shards, or disagreeing schema versions.
 
 The merged report, or why the shards cannot be merged.
 
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { mergeMutationReports } from "repo-contract/affected"
+
+const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"))
+const merged = mergeMutationReports(
+  [
+    { shard: 1, report: read("s1.json") },
+    { shard: 2, report: read("s2.json") },
+  ],
+  2,
+)
+if (!merged.ok) throw new Error(merged.error)
+```
+
 ***
 
 ### mutationExceptionId()
@@ -1970,6 +2163,19 @@ matches internal-package-contract's, so existing `mutation.json` records keep th
 `string`
 
 the id.
+
+#### Example
+
+```ts
+import { mutationExceptionId } from "repo-contract/affected"
+
+const id = mutationExceptionId({
+  file: "src/math.ts",
+  mutator: "ArithmeticOperator",
+  original: "a + b",
+  replacement: "a - b",
+}) // "mutation:src/math.ts:ArithmeticOperator:<12 hex digits>"
+```
 
 ***
 
@@ -2001,6 +2207,14 @@ the count; `0` only when there are no files.
 
 If either input is not a whole number of at least 0, or bytes come with no files.
 
+#### Example
+
+```ts
+import { mutationShardCount } from "repo-contract/affected"
+
+const shards = mutationShardCount({ bytes: 480_000, files: 60 })
+```
+
 ***
 
 ### packArtifacts()
@@ -2026,6 +2240,16 @@ The files, sorted by path, each with its checksum.
 #### Throws
 
 If a path could name anything outside the directory it is restored into, or repeats.
+
+#### Example
+
+```ts
+import { readFileSync, writeFileSync } from "node:fs"
+import { packArtifacts } from "repo-contract/affected"
+
+const packed = packArtifacts([{ path: "reports/lint.json", content: readFileSync("reports/lint.json") }])
+writeFileSync("artifacts.json", JSON.stringify(packed))
+```
 
 ***
 
@@ -2062,6 +2286,15 @@ coupling undeclared, which is the one thing this block exists to prevent.
 \}
 
 The options, or a one-line description of what is wrong.
+
+#### Example
+
+```ts
+import { parseAffectedConfig } from "repo-contract/affected"
+
+const parsed = parseAffectedConfig({ links: [{ when: "fixtures/**", run: ["test/fixtures.test.ts"] }] })
+if ("error" in parsed) throw new Error(parsed.error)
+```
 
 ***
 
@@ -2106,6 +2339,14 @@ readonly failFast?: boolean;
 readonly rest: readonly string[];
 ```
 
+#### Example
+
+```ts
+import { parseFailFastArgs } from "repo-contract/affected"
+
+const { failFast, rest } = parseFailFastArgs(process.argv.slice(2))
+```
+
 ***
 
 ### parseNameStatus()
@@ -2127,6 +2368,15 @@ Parses `git diff --name-status -M -z` output.
 [`ChangedFile`](#changedfile)[] \| `undefined`
 
 The changes, or `undefined` if any entry is not understood (never a partial guess).
+
+#### Example
+
+```ts
+import { parseNameStatus } from "repo-contract/affected"
+
+// The output of `git diff --name-status -z <base>`.
+const changed = parseNameStatus("M\0src/a.ts\0R100\0src/old.ts\0src/new.ts\0")
+```
 
 ***
 
@@ -2150,6 +2400,15 @@ Reads `--scope` and `--base` out of a command line, in both `--flag value` and `
 
 The requested scope and base, and every other argument in order; or the reason they are unusable.
 
+#### Example
+
+```ts
+import { parseScopeArgs } from "repo-contract/affected"
+
+const args = parseScopeArgs(["--scope", "affected", "--base=origin/main"])
+if (!args.ok) throw new Error(args.error)
+```
+
 ***
 
 ### parseShardSpec()
@@ -2157,6 +2416,8 @@ The requested scope and base, and every other argument in order; or the reason t
 ```ts
 function parseShardSpec(text): ShardSpec;
 ```
+
+Reads a shard written `<index>/<total>`, such as `2/3`, and refuses an index past the total.
 
 #### Parameters
 
@@ -2169,6 +2430,15 @@ function parseShardSpec(text): ShardSpec;
 [`ShardSpec`](#shardspec)
 
 The one-based index and the total, or what is wrong with the text.
+
+#### Example
+
+```ts
+import { parseShardSpec } from "repo-contract/affected"
+
+const spec = parseShardSpec("2/3")
+if (!spec.ok) throw new Error(spec.error)
+```
 
 ***
 
@@ -2193,6 +2463,17 @@ shows the difference, then writes it. Idempotent: text already present is not ap
 [`PlannedChange`](#plannedchange)[]
 
 One change per file that would differ.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { diagnose, planFixes } from "repo-contract/affected"
+
+const gitignore = readFileSync(".gitignore", "utf8")
+const report = diagnose({ gitignore, vitestConfigs: [], workflows: [], hooksInstalled: true, starExportFiles: [] })
+for (const change of planFixes(report.findings, { ".gitignore": gitignore })) console.log(change.file)
+```
 
 ***
 
@@ -2222,6 +2503,17 @@ the count, the split and the matrix. No files gives a count of 0 and an empty ma
 
 If a path is empty or listed twice, or a size is not a whole number of at least 0.
 
+#### Example
+
+```ts
+import { planMutationShards } from "repo-contract/affected"
+
+const { count, matrix } = planMutationShards([
+  { path: "src/a.ts", bytes: 12_000 },
+  { path: "src/b.ts", bytes: 3_400 },
+])
+```
+
 ***
 
 ### planShards()
@@ -2248,6 +2540,18 @@ The plan.
 #### Throws
 
 If a count or budget is not a positive number.
+
+#### Example
+
+```ts
+import { planShards } from "repo-contract/affected"
+
+const plan = planShards({
+  targets: ["src/a.ts", "src/b.ts", "src/c.ts"],
+  timingsMs: { "src/a.ts": 120_000, "src/b.ts": 30_000 },
+  targetMinutes: 2,
+})
+```
 
 ***
 
@@ -2285,6 +2589,17 @@ tool and is skipped like an absent one.
 \}
 
 the settings, or a one-line description of what is wrong, naming the key it read.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { readContractConfig } from "repo-contract/affected"
+
+const read = readContractConfig(JSON.parse(readFileSync("package.json", "utf8")))
+if ("error" in read) throw new Error(read.error)
+const { affected } = read.config
+```
 
 ***
 
@@ -2337,6 +2652,15 @@ readonly reason: string;
 
 If `REPO_CONTRACT_CACHE` is not one of off, ro, rw.
 
+#### Example
+
+```ts
+import { resolveCacheMode } from "repo-contract/affected"
+
+const { mode, reason } = resolveCacheMode({ scope: "affected", env: process.env })
+console.log(`cache ${mode}: ${reason}`)
+```
+
 ***
 
 ### resolveFailFast()
@@ -2362,6 +2686,15 @@ on for a release, which always runs everything.
 `boolean`
 
 Whether to pass `failFast: true` to the run.
+
+#### Example
+
+```ts
+import { parseFailFastArgs, resolveFailFast } from "repo-contract/affected"
+
+const { failFast: flag } = parseFailFastArgs(process.argv.slice(2))
+const failFast = resolveFailFast({ flag, env: process.env })
+```
 
 ***
 
@@ -2400,6 +2733,18 @@ Reads every mutant of a Stryker JSON report (schema version 1 or 2).
 
 the mutants in file then report order, or why the report cannot be read.
 
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { mutationExceptionId, resolveMutants } from "repo-contract/affected"
+
+const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
+if (!resolved.ok) throw new Error(resolved.error)
+const survivors = resolved.mutants.filter((mutant) => mutant.status === "Survived")
+for (const mutant of survivors) console.log(mutationExceptionId(mutant))
+```
+
 ***
 
 ### resolveScope()
@@ -2430,6 +2775,15 @@ The scope and why.
 
 If `REPO_CONTRACT_SCOPE` is not one of the three choices.
 
+#### Example
+
+```ts
+import { resolveScope } from "repo-contract/affected"
+
+const { scope, reason } = resolveScope({ requested: "auto", env: process.env })
+console.log(`Running the ${scope} scope: ${reason}`)
+```
+
 ***
 
 ### shardMatrix()
@@ -2437,6 +2791,8 @@ If `REPO_CONTRACT_SCOPE` is not one of the three choices.
 ```ts
 function shardMatrix(count): ShardMatrix;
 ```
+
+Builds the GitHub Actions `strategy.matrix` that runs `count` shards, one job each.
 
 #### Parameters
 
@@ -2449,6 +2805,15 @@ function shardMatrix(count): ShardMatrix;
 [`ShardMatrix`](#shardmatrix)
 
 A matrix for `strategy.matrix: ${{ fromJSON(...) }}`.
+
+#### Example
+
+```ts
+import { shardMatrix } from "repo-contract/affected"
+
+console.log(JSON.stringify(shardMatrix(3)))
+// {"include":[{"shard":1,"total":3,"spec":"1/3"},...]}
+```
 
 ***
 
@@ -2472,3 +2837,14 @@ checked. Any problem refuses the whole set: a cache miss, never a partial restor
 [`UnpackResult`](#unpackresult)
 
 The files with their content, or why the set cannot be used.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { unpackArtifacts } from "repo-contract/affected"
+
+const unpacked = unpackArtifacts(JSON.parse(readFileSync("artifacts.json", "utf8")))
+if (!unpacked.ok) throw new Error(unpacked.error)
+for (const file of unpacked.files) console.log(file.path, file.content.byteLength)
+```

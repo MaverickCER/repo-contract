@@ -229,6 +229,41 @@ export interface PolicyResult {
   readonly outcome: PolicyOutcome
   /** Why the policy reached `outcome`, in enough detail to act on without rerunning anything. */
   readonly rationale: string
+  /**
+   * The next step, for a reader who has to act on `outcome`. Renderers print it after the
+   * rationale, so the command is the last line a person sees and can copy. Absent by default:
+   * leave it out when no single command or page helps.
+   * @defaultValue `undefined`
+   */
+  readonly fix?: PolicyFix
+}
+
+/**
+ * The next step a policy hands its reader. It holds a command, a link to the docs, or both. Each
+ * is one line. `runPolicies` refuses any other shape.
+ * @example
+ * ```ts
+ * import type { PolicyResult } from "repo-contract"
+ *
+ * const result: PolicyResult = {
+ *   outcome: "fail",
+ *   rationale: "src/a.ts:3:1 no-unused-vars: 'x' is assigned a value but never used.",
+ *   fix: { command: "npx eslint . --fix", docs: "CONTRIBUTING.md#lint" },
+ * }
+ * ```
+ * @public
+ */
+export interface PolicyFix {
+  /**
+   * A shell command that fixes the finding or starts the fix, such as `npx eslint . --fix`. Absent by default.
+   * @defaultValue `undefined`
+   */
+  readonly command?: string
+  /**
+   * A link to the page that explains the finding and its fix. Absent by default.
+   * @defaultValue `undefined`
+   */
+  readonly docs?: string
 }
 
 /**
@@ -270,17 +305,34 @@ export interface CheckDefinitionConfig {
    * It is passed to the platform shell as-is, via the supplied `Spawner`'s
    * `shell` option. Shell metacharacter rejection does not apply. See
    * SECURITY.md before enabling this.
+   * @defaultValue `undefined` (the run's `shell`, which defaults to `false`)
    */
   readonly shell?: boolean
-  /** Working directory for the spawned process. Defaults to the current process's `cwd`. */
+  /**
+   * Working directory for the spawned process. Defaults to the current process's `cwd`.
+   * @defaultValue the current process's working directory
+   */
   readonly cwd?: string
-  /** Additional environment variables for the spawned process, applied on top of (or, if `inheritEnv` is `false`, instead of) the inherited environment. */
+  /**
+   * Additional environment variables for the spawned process, applied on top of (or, if `inheritEnv` is `false`, instead of) the inherited environment.
+   * Defaults to `{}`: nothing added to the inherited environment.
+   * @defaultValue `{}`
+   */
   readonly env?: Readonly<Record<string, string>>
-  /** Whether the spawned process inherits `process.env`. Defaults to `true`: most check commands (npm scripts, locally-installed CLIs) need `PATH` and similar to resolve at all. Set to `false` for a minimal environment containing only `env` (plus whatever the OS itself always provides). */
+  /**
+   * Whether the spawned process inherits `process.env`. Defaults to `true`: most check commands (npm scripts, locally-installed CLIs) need `PATH` and similar to resolve at all. Set to `false` for a minimal environment containing only `env` (plus whatever the OS itself always provides).
+   * @defaultValue `true`
+   */
   readonly inheritEnv?: boolean
-  /** Maximum time to let this check's process run before it is terminated and recorded with `status: "timed_out"`. No timeout by default. */
+  /**
+   * Maximum time to let this check's process run before it is terminated and recorded with `status: "timed_out"`. No timeout by default.
+   * @defaultValue `undefined` (no timeout)
+   */
   readonly timeoutMs?: number
-  /** Request that stdout be parsed as this format. Omit for no parsing: the consumer gets raw stdout/stderr only. */
+  /**
+   * Request that stdout be parsed as this format. By default nothing is parsed: the consumer gets raw stdout/stderr only.
+   * @defaultValue `undefined` (nothing is parsed)
+   */
   readonly output?: {
     readonly format: OutputFormat
     /**
@@ -324,6 +376,7 @@ export interface CheckDefinitionConfig {
    * Defaults to `false`: fully-parallel scheduling in declaration order. Two isolated checks always
    * run one after the other: the one declared second waits for the first, as it does for every
    * earlier check. See specs/decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md.
+   * @defaultValue `false`
    */
   readonly isolated?: boolean
   /**
@@ -335,6 +388,7 @@ export interface CheckDefinitionConfig {
    * anything. Skipping is decided when the check's turn comes, so to make it certain, declare the
    * expensive check after (or `dependsOn`) the cheap ones. Does nothing unless the run opts in to
    * fail-fast. Defaults to `false`.
+   * @defaultValue `false`
    */
   readonly expensive?: boolean
   /** Decides whether this check's evidence is acceptable, once its process has finished running. */
@@ -373,28 +427,24 @@ export interface CheckDefinition extends CheckDefinitionConfig {
 export type CheckSchema = Record<string, CheckDefinition>
 
 /**
- * Same shape as a check schema `T`, except each check's `dependsOn` is
- * narrowed from `readonly string[]` to only the *other* keys of that same
- * `T`. So a typo'd or self-referencing id fails to compile, not only at
- * runtime. `validate-config.ts` still enforces this at runtime for a config
- * that reaches `runRepoContract` without `defineRepoContract`'s static
- * checking (e.g. one assembled from untyped data).
+ * The constraint `defineRepoContract` adds to `checks`: every `dependsOn` entry names a check id of
+ * that same config. So a mistyped id fails to compile, and the compiler suggests the id it meant.
+ * `validate-config.ts` checks the same thing at runtime, and also refuses a check that depends on
+ * itself, for a config that reaches `runRepoContract` without `defineRepoContract`.
  *
- * Used as an additional constraint on `defineRepoContract`'s parameter,
- * intersected with `RepoContractConfig<TChecks>` rather than substituted
- * for it. Inferring `TChecks` from the *unwrapped* `RepoContractConfig<TChecks>`
- * position first keeps every check's `policy` callback contextually
- * typed. Inferring `TChecks` from a mapped or conditional type over itself,
- * as this type is, loses that contextual typing.
+ * It is keyed by any string, not mapped over the check ids, on purpose. A policy written
+ * `({ result }) => ...` is typed only after TypeScript has inferred the checks. A mapped type over
+ * `keyof T` made TypeScript settle the checks before that, as the general `CheckSchema`, and every
+ * `dependsOn` id then failed to compile. That is also why a self-reference is refused at runtime,
+ * not by this type. Every other setting keeps its `CheckDefinition` type.
  * @public
  */
-export type ValidatedCheckSchema<T> = {
-  readonly [K in keyof T]: T[K] extends CheckDefinitionConfig
-    ? Omit<T[K], "dependsOn"> & {
-        readonly dependsOn?: readonly (Exclude<keyof T, K> & string)[]
-      }
-    : never
-}
+export type ValidatedCheckSchema<T> = Readonly<
+  Record<
+    string,
+    Omit<CheckDefinition, "dependsOn"> & { readonly dependsOn?: readonly (keyof T & string)[] }
+  >
+>
 
 /**
  * Spawns a child process, given a resolved command, argv, and options. It is
@@ -437,7 +487,10 @@ export type SyncSpawner = (
 export interface RepoContractConfig<TChecks extends CheckSchema = CheckSchema> {
   /** Every check to run, keyed by check id. */
   readonly checks: TChecks
-  /** Maximum number of checks to execute concurrently. Defaults to `os.availableParallelism()`. Must be a positive integer. */
+  /**
+   * Maximum number of checks to execute concurrently. Defaults to `os.availableParallelism()`. Must be a positive integer.
+   * @defaultValue `os.availableParallelism()`
+   */
   readonly concurrency?: number
   /**
    * The trusted capability repo-contract calls to spawn every check's
@@ -466,6 +519,7 @@ export interface RepoContractConfig<TChecks extends CheckSchema = CheckSchema> {
    * set one itself (`check.shell ?? shell ?? false`). Defaults to `false`,
    * the safe argv-only mode: unrelated to which `spawn` is supplied; see
    * `spawn`'s doc comment for that distinction.
+   * @defaultValue `false`
    */
   readonly shell?: boolean
   /**
@@ -473,13 +527,53 @@ export interface RepoContractConfig<TChecks extends CheckSchema = CheckSchema> {
    * entire process tree, not only its immediate process. It runs on a timeout, an aborted run, or
    * a host-process SIGINT/SIGTERM. Examples: `child_process.spawnSync` (from
    * `"node:child_process"`) or cross-spawn's exported `sync`. It is optional, unlike `spawn`/`env`.
-   * When omitted, Windows cleanup terminates only the check's immediate process, not any
+   * By default there is none, so Windows cleanup terminates only the check's immediate process, not any
    * subprocess it spawned. That is correct for the common case. But a check that spawns its
    * descendants (e.g. `npm test` spawning the test runner) may leave them running. POSIX cleanup
    * never needs this: `process.kill(-pid, signal)` reaches the whole process group with no spawn.
    * See specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md.
+   * @defaultValue `undefined`
    */
   readonly killProcessTree?: SyncSpawner
+  /**
+   * Hides secrets from evidence and verdicts. A secret is the value of a variable whose name `names`
+   * accepts, in the environment of any check in the run, or a value in `values`. Before a check's evidence
+   * is kept, each secret becomes `[redacted]` in its command, arguments, stdout, stderr and spawn error.
+   * Each policy's rationale and fix, and an error or string a policy throws, are hidden the same way. Policies, the `onEvidence` and `onVerdict`
+   * hooks, logs and `serializeRun` see only the hidden form. A value shorter than eight characters is left
+   * as is, and a report file a check writes to disk is not read. Defaults to `{}`: secret-named variables are hidden, as
+   * `isSecretEnvName` picks them. `false` keeps output exactly as printed.
+   * @defaultValue `{}`
+   */
+  readonly redact?: RedactSettings | false
+}
+
+/**
+ * Which values a run hides from evidence. See `RepoContractConfig.redact`.
+ * @example
+ * ```ts
+ * import { isSecretEnvName } from "repo-contract"
+ * import type { RedactSettings } from "repo-contract"
+ *
+ * const redact: RedactSettings = {
+ *   names: (name) => isSecretEnvName(name) || name.startsWith("VAULT_"),
+ *   values: ["a-token-read-from-a-file"],
+ * }
+ * ```
+ * @public
+ */
+export interface RedactSettings {
+  /**
+   * Tells whether a variable's name marks its value as a secret. Defaults to `isSecretEnvName`. A function given
+   * here replaces it; call `isSecretEnvName` inside to extend it.
+   * @defaultValue `isSecretEnvName`
+   */
+  readonly names?: (name: string) => boolean
+  /**
+   * Further values to hide, such as a token a check reads from a file. None by default.
+   * @defaultValue `[]`
+   */
+  readonly values?: readonly string[]
 }
 
 /**
@@ -487,9 +581,16 @@ export interface RepoContractConfig<TChecks extends CheckSchema = CheckSchema> {
  * @public
  */
 export interface RunRepoContractOptions {
-  /** Abort the entire run. Checks already in flight are terminated; checks not yet started never spawn. Every configured check still receives a well-formed evidence entry (`status: "aborted"`) and still has its policy invoked. */
+  /**
+   * Abort the entire run. Checks already in flight are terminated; checks not yet started never spawn. Every configured check still receives a well-formed evidence entry (`status: "aborted"`) and still has its policy invoked.
+   * None by default, so nothing outside the run can abort it.
+   * @defaultValue `undefined`
+   */
   readonly signal?: AbortSignal
-  /** Restrict this run to only these check ids (and whatever they `dependsOn`, transitively). Every configured check runs when omitted. */
+  /**
+   * Restrict this run to only these check ids (and whatever they `dependsOn`, transitively). By default every configured check runs.
+   * @defaultValue `undefined` (every check)
+   */
   readonly checks?: string[]
   /**
    * Opt in to fail-fast. Once a check that is not `expensive` has failed (it did not finish, or its
@@ -497,6 +598,7 @@ export interface RunRepoContractOptions {
    * is recorded as `status: "aborted"` with `skipReason: "fail-fast"`. Off by default, so a run
    * reports every problem. A skipped check still gets evidence and a policy invocation, and is
    * never a pass.
+   * @defaultValue `false`
    */
   readonly failFast?: boolean
   /**
@@ -506,6 +608,8 @@ export interface RunRepoContractOptions {
    * that throws is ignored too, as is an `async` hook whose promise rejects. An `async` hook is
    * not waited for. Reporting can never change what a run does. The hook gets its own top-level
    * copy of the evidence; the nested values are shared and read-only.
+   * None by default.
+   * @defaultValue `undefined`
    */
   readonly onEvidence?: (checkId: string, evidence: CheckEvidence) => void | Promise<void>
   /**
@@ -515,6 +619,8 @@ export interface RunRepoContractOptions {
    * policy that throws is reported through the run's usual error, never through this hook. Its
    * return value is ignored. A hook that throws, or an `async` one that rejects, is ignored too.
    * Reporting can never change what a run does. The hook gets its own copy of the result.
+   * None by default.
+   * @defaultValue `undefined`
    */
   readonly onVerdict?: (checkId: string, result: PolicyResult) => void | Promise<void>
 }

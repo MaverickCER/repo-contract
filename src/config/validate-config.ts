@@ -30,7 +30,7 @@ export function validateRepoContractConfig(config: RepoContractConfig): void {
     throw new InvalidRepoContractConfigError("config must be an object.")
   }
 
-  const { checks, concurrency, spawn, env, shell, killProcessTree } = untrusted as Record<
+  const { checks, concurrency, spawn, env, shell, killProcessTree, redact } = untrusted as Record<
     string,
     unknown
   >
@@ -77,6 +77,8 @@ export function validateRepoContractConfig(config: RepoContractConfig): void {
   if (killProcessTree !== undefined && typeof killProcessTree !== "function") {
     throw new InvalidRepoContractConfigError("killProcessTree must be a function when provided.")
   }
+
+  validateRedact(redact)
 
   for (const [checkId, check] of Object.entries(checks)) {
     validateCheckDefinition(checkId, check, globalShell)
@@ -455,5 +457,32 @@ export function validateDependencyGraph(
         throw new DependencyDeclaredLaterError(id, depId)
       }
     }
+  }
+}
+
+/**
+ * Validates `RepoContractConfig.redact`: absent, `false`, or settings whose `names` is a function and whose
+ * `values` is an array of strings.
+ * @param redact - the config's raw `redact` field.
+ */
+function validateRedact(redact: unknown): void {
+  if (redact === undefined || redact === false) return
+  if (redact === null || typeof redact !== "object" || Array.isArray(redact)) {
+    const kind = Array.isArray(redact) ? "array" : redact === true ? "true" : typeof redact
+    throw new InvalidRepoContractConfigError(
+      `redact must be false or an object with names and values, got ${kind}.`,
+    )
+  }
+  const { names, values } = redact as Record<string, unknown>
+  if (names !== undefined && typeof names !== "function") {
+    throw new InvalidRepoContractConfigError(
+      "redact.names must be a function that takes a variable name and returns true for a secret.",
+    )
+  }
+  if (
+    values !== undefined &&
+    (!Array.isArray(values) || values.some((value) => typeof value !== "string"))
+  ) {
+    throw new InvalidRepoContractConfigError("redact.values must be an array of strings.")
   }
 }

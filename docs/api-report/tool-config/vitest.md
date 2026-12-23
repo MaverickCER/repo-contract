@@ -106,6 +106,11 @@ readonly exclude?: readonly string[];
 ```
 
 Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
 
 ###### Inherited from
 
@@ -126,6 +131,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ###### Inherited from
 
@@ -165,3 +174,12 @@ judge, rather than a stale one from an earlier run.
 [`VitestConfigFragment`](#vitestconfigfragment)
 
 the Vitest settings.
+
+#### Example
+
+```ts
+// vitest.config.ts
+import { vitestConfig } from "repo-contract/config/vitest"
+
+export default vitestConfig({ include: ["test/unit/*.test.ts"] })
+```

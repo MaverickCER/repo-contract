@@ -101,6 +101,21 @@ const sameDigest = (found: unknown, expected: string): boolean =>
  * @param input - The run's facts.
  * @returns The manifest.
  * @throws {Error} If the run was not a full, cache-bypassing one, or a check id repeats.
+ * @example
+ * ```ts
+ * import { buildEvidenceManifest } from "repo-contract/metrics"
+ *
+ * const manifest = buildEvidenceManifest({
+ *   package: { name: "my-lib", version: "1.4.0" },
+ *   createdAt: new Date().toISOString(),
+ *   scope: "full",
+ *   cache: "bypassed",
+ *   inputHash: "<digest of the run's inputs>",
+ *   tools: { node: process.version },
+ *   subject: { commit: "4d2a9e1", ref: "refs/tags/v1.4.0" },
+ *   checks: [{ id: "lint", verdict: "pass", evidence: { exitCode: 0 } }],
+ * })
+ * ```
  */
 export function buildEvidenceManifest(input: ManifestInput): EvidenceManifest {
   const scope: string = input.scope
@@ -151,6 +166,14 @@ export function buildEvidenceManifest(input: ManifestInput): EvidenceManifest {
  * @param value - The manifest, as parsed JSON.
  * @param evidence - Optionally, the evidence of some checks by id, to check against their hashes.
  * @returns Whether it holds, and every problem found.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { verifyEvidenceManifest } from "repo-contract/metrics"
+ *
+ * const result = verifyEvidenceManifest(JSON.parse(readFileSync("evidence/manifest.json", "utf8")))
+ * if (!result.ok) throw new Error(result.problems.join("\n"))
+ * ```
  */
 export function verifyEvidenceManifest(
   value: unknown,

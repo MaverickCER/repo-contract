@@ -1,4 +1,5 @@
 import { normalize } from "node:path"
+import { requiringExit } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
 import { checkBoolean, checkOptionsObject, checkPaths, shownValue } from "./rules/option-checks.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
@@ -8,15 +9,32 @@ import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
  * @beta
  */
 export interface SbomOptions {
-  /** The npm lockfile the SBOM is built from. It must have a `packages` map (lockfileVersion 2 or 3). Defaults to `"package-lock.json"`. */
+  /**
+   * The npm lockfile the SBOM is built from. It must have a `packages` map (lockfileVersion 2 or 3). Defaults to `"package-lock.json"`.
+   * @defaultValue `"package-lock.json"`
+   */
   readonly lockfile?: string
-  /** The SBOM of every locked package, dev dependencies included (their `scope` is `"excluded"`). Defaults to `"docs/sbom.cdx.json"`. */
+  /**
+   * The SBOM of every locked package, dev dependencies included (their `scope` is `"excluded"`). Defaults to `"docs/sbom.cdx.json"`.
+   * @defaultValue `"docs/sbom.cdx.json"`
+   */
   readonly output?: string
-  /** The SBOM of what installing the package brings in: every locked package not marked `dev`. Defaults to `"docs/sbom.production.cdx.json"`; `null` skips it. */
+  /**
+   * The SBOM of what installing the package brings in: every locked package not marked `dev`. Defaults to `"docs/sbom.production.cdx.json"`; `null` skips it.
+   * @defaultValue `"docs/sbom.production.cdx.json"`
+   */
   readonly productionOutput?: string | null
-  /** Write the documents instead of checking them. Defaults to `false`: the check fails when a committed document is missing or out of date. Write mode refuses a path that is a symbolic link, is not a regular file, or resolves outside the working directory. It also refuses the lockfile: its path, a hard link to it, or a case-variant name on a case-insensitive file system. A refusal writes nothing and exits 1. */
+  /**
+   * Write the documents instead of checking them. Defaults to `false`: the check fails when a committed document is missing or out of date. Write mode refuses a path that is a symbolic link, is not a regular file, or resolves outside the working directory. It also refuses the lockfile: its path, a hard link to it, or a case-variant name on a case-insensitive file system. A refusal writes nothing and exits 1.
+   * @defaultValue `false`
+   */
   readonly write?: boolean
-  /** The command a failure message tells the reader to run to regenerate the documents. */
+  /**
+   * The command a failure message tells the reader to run to regenerate the documents, also given
+   * as the result's `fix`. It must be one line.
+   * Not set by default: the message says to run the preset with `write: true`.
+   * @defaultValue `undefined`
+   */
   readonly fix?: string
 }
 
@@ -365,10 +383,18 @@ function checkNotLockfile(
  * lockfile pins, not what is installed in `node_modules`.
  * @param options - configuration for this check; see {@link SbomOptions}.
  * @returns the configured check.
- * @throws {TypeError} when `options` is not an object.
+ * @throws {TypeError} when `options` is not an object, or `fix` is blank or longer than one line.
  * @throws {RangeError} when `lockfile`, `output` or `productionOutput` is not a non-empty path,
  * when `output` or `productionOutput` is spelled as the lockfile's path, or when `write` is not a
  * boolean.
+ * @example
+ * ```ts
+ * import { sbom } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   sbom: sbom({ fix: "npm run sbom" }),
+ * }
+ * ```
  * @beta
  */
 export function sbom(options: SbomOptions = {}): CheckDefinitionConfig {
@@ -386,6 +412,9 @@ export function sbom(options: SbomOptions = {}): CheckDefinitionConfig {
     ...(productionOutput === null ? {} : { productionOutput }),
   })
   checkBoolean("sbom", "write", write)
+  if (fix !== undefined && (typeof fix !== "string" || fix.trim() === "" || /[\r\n]/.test(fix))) {
+    throw new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".')
+  }
   checkNotLockfile(lockfile, { output, productionOutput })
 
   return {
@@ -399,7 +428,7 @@ export function sbom(options: SbomOptions = {}): CheckDefinitionConfig {
       write ? "write" : "check",
     ],
     output: { format: "json" },
-    policy: ({ result }): PolicyResult => {
+    policy: requiringExit("The SBOM generator", [0], ({ result }): PolicyResult => {
       const terminated = checkTerminatedAbnormally(result, "The SBOM generator")
       if (terminated) return terminated
       if (!result.output?.success) {
@@ -439,7 +468,8 @@ export function sbom(options: SbomOptions = {}): CheckDefinitionConfig {
             ? "Regenerate them with this preset in write mode (sbom({ write: true }))."
             : `Regenerate them: ${fix}`,
         ].join("\n"),
+        ...(fix === undefined ? {} : { fix: { command: fix } }),
       }
-    },
+    }),
   }
 }

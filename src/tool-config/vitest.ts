@@ -40,6 +40,13 @@ export interface VitestConfigFragment {
  * judge, rather than a stale one from an earlier run.
  * @param options - the source directory, test globs and exclude list.
  * @returns the Vitest settings.
+ * @example
+ * ```ts
+ * // vitest.config.ts
+ * import { vitestConfig } from "repo-contract/config/vitest"
+ *
+ * export default vitestConfig({ include: ["test/unit/*.test.ts"] })
+ * ```
  * @beta
  */
 export function vitestConfig(options: VitestConfigOptions = {}): VitestConfigFragment {

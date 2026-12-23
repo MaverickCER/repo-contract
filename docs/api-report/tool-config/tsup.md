@@ -68,6 +68,11 @@ readonly exclude?: readonly string[];
 ```
 
 Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
 
 ###### Inherited from
 
@@ -90,6 +95,10 @@ Whether a file exists, relative to the working directory. Defaults to `node:fs`'
 ###### Returns
 
 `boolean`
+
+###### Default Value
+
+`existsSync` from `node:fs`
 
 ###### Inherited from
 
@@ -130,6 +139,11 @@ readonly sources?: Readonly<Record<string, string>>;
 ```
 
 The source file per `exports` subpath, where the convention does not hold, such as `{ ".": "src/runtime/index.ts" }`.
+Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+
+###### Default Value
+
+`{}`
 
 ###### Inherited from
 
@@ -142,6 +156,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ###### Inherited from
 
@@ -183,3 +201,14 @@ the tsup settings.
 #### Throws
 
 when `format` is empty.
+
+#### Example
+
+```ts
+// tsup.config.ts
+import { readFileSync } from "node:fs"
+import { tsupConfig } from "repo-contract/config/tsup"
+
+const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+export default tsupConfig({ manifest: manifest as { exports?: unknown }, platform: "neutral" })
+```

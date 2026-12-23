@@ -1,5 +1,7 @@
-import { readFile } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
+import { staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
+import { exitCodeFailRationale } from "./shared/exit-code-fail-rationale.js"
 import { checkMaxPercentage, evaluateDuplicationBudget } from "./rules/duplication-budget.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { readJsonReport } from "./shared/read-json-report.js"
@@ -37,9 +39,15 @@ interface JscpdReport {
 
 /** Options accepted by {@link duplication}. */
 export interface DuplicationOptions {
-  /** Directory to scan for duplicated code, passed straight through to jscpd as its positional target. Defaults to `"."`: narrow it (e.g. `"src"`) to scope the scan to your source tree. */
+  /**
+   * Directory to scan for duplicated code, passed straight through to jscpd as its positional target. Defaults to `"."`: narrow it (e.g. `"src"`) to scope the scan to your source tree.
+   * @defaultValue `"."`
+   */
   readonly path?: string
-  /** The largest share of scanned lines that may be duplicated, in percent. A pass still lists every block. Defaults to `0`: any duplicated block fails. */
+  /**
+   * The largest share of scanned lines that may be duplicated, in percent. A pass still lists every block. Defaults to `0`: any duplicated block fails.
+   * @defaultValue `0`
+   */
   readonly maxPercentage?: number
 }
 
@@ -63,6 +71,14 @@ const REPORT_PATH = "reports/jscpd/jscpd-report.json"
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @throws {RangeError} when `maxPercentage` is not a number from 0 to 100.
+ * @example
+ * ```ts
+ * import { duplication } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   duplication: duplication({ path: "src", maxPercentage: 1 }),
+ * }
+ * ```
  * @beta
  */
 export function duplication(options: DuplicationOptions = {}): CheckDefinitionConfig {
@@ -78,6 +94,9 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
 
       const terminated = checkTerminatedAbnormally(result, "jscpd")
       if (terminated) return terminated
+
+      const stale = await staleReportFailure(() => stat(REPORT_PATH), result, "jscpd", REPORT_PATH)
+      if (stale) return stale
 
       const parsed = await readJsonReport<JscpdReport>(
         // Provably equivalent, not a coverage gap. `JSON.parse` coerces
@@ -120,6 +139,18 @@ export function duplication(options: DuplicationOptions = {}): CheckDefinitionCo
       // long-standing TypeScript limitation). So `report.duplicates` would
       // otherwise silently lose its `JscpdDuplicate` element type.
       const duplicates: readonly JscpdDuplicate[] = report.duplicates
+
+      // jscpd can be told to exit non-zero when it finds clones (`threshold`, `exitCode`). With none
+      // listed, a non-zero exit is a run that died.
+      if (duplicates.length === 0 && result.exitCode !== 0) {
+        return {
+          outcome: "fail",
+          rationale: exitCodeFailRationale(
+            result,
+            `jscpd exited ${String(result.exitCode)} though its report lists no duplication, so the report is not trusted`,
+          ),
+        }
+      }
 
       return evaluateDuplicationBudget(
         {

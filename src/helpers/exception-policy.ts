@@ -139,6 +139,20 @@ export function stricterOf(a: ExceptionPolicy, b: ExceptionPolicy): ExceptionPol
  * @param config - The exception policy configuration to resolve against.
  * @param globalDefault - The policy to fall back to when `classification.group` has no entry in `config` at all.
  * @returns The resolved policy for `classification`.
+ * @example
+ * ```ts
+ * import { resolveExceptionPolicy } from "repo-contract/helpers"
+ *
+ * const config = {
+ *   eslint: {
+ *     default: { mode: "exception", requirements: ["justification"] },
+ *     rules: { "no-console": { mode: "allowed" } },
+ *   },
+ * } as const
+ *
+ * const policy = resolveExceptionPolicy({ group: "eslint", category: "no-eval" }, config, { mode: "forbidden" })
+ * // { mode: "exception", requirements: ["justification"] }
+ * ```
  * @public
  */
 export function resolveExceptionPolicy(
@@ -202,6 +216,26 @@ export interface ExceptionRecordEvaluation<TRecord> {
  * trims the result.
  * @param input - The record, its classifications, the policy configuration, the global default and the field-value accessor. See `ExceptionRecordEvaluation` for each field.
  * @returns The record's verdict, and which required fields (if any) are still missing.
+ * @example
+ * ```ts
+ * import { evaluateExceptionRecord, recordFieldValue } from "repo-contract/helpers"
+ *
+ * const config = {
+ *   eslint: {
+ *     default: { mode: "exception", requirements: ["justification"] },
+ *     rules: { "no-console": { mode: "allowed" } },
+ *   },
+ * } as const
+ *
+ * const { verdict, missing } = evaluateExceptionRecord({
+ *   record: { id: "suppression:eslint:no-eval:src/a.ts", justification: "" },
+ *   classifications: [{ group: "eslint", category: "no-eval" }],
+ *   config,
+ *   globalDefault: { mode: "forbidden" },
+ *   fieldValue: recordFieldValue,
+ * })
+ * // verdict "insufficient", missing ["justification"]
+ * ```
  * @public
  */
 export function evaluateExceptionRecord<TRecord>(
@@ -233,6 +267,22 @@ export function evaluateExceptionRecord<TRecord>(
  * function takes already-paired inputs and does no matching.
  * @param inputs - Each already-matched record to evaluate, in the shape `evaluateExceptionRecord` takes.
  * @returns Each input's determinant, in the same order as `inputs`.
+ * @example
+ * ```ts
+ * import { evaluateExceptionRecords, recordFieldValue } from "repo-contract/helpers"
+ *
+ * const records = [{ id: "socket:left-pad", justification: "Vendored, reviewed." }]
+ * const results = evaluateExceptionRecords(
+ *   records.map((record) => ({
+ *     record,
+ *     classifications: [{ group: "socket", category: "high" }] as const,
+ *     config: {},
+ *     globalDefault: { mode: "exception", requirements: ["justification"] } as const,
+ *     fieldValue: recordFieldValue,
+ *   })),
+ * )
+ * const blocked = results.filter((result) => result.verdict !== "permitted")
+ * ```
  * @public
  */
 export function evaluateExceptionRecords<TRecord>(
@@ -323,6 +373,20 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * @param config - The exception policy configuration to validate.
  * @param validRequirements - The complete set of field names this consumer's policy may require, if the consumer wants that checked. Omit to skip that check entirely.
  * @returns Every configuration problem found; empty if `config` is valid.
+ * @example
+ * ```ts
+ * import { validateExceptionPolicyConfig } from "repo-contract/helpers"
+ *
+ * const config = {
+ *   eslint: {
+ *     default: { mode: "exception", requirements: ["justification"] },
+ *     rules: { "no-console": { mode: "allowed" } },
+ *   },
+ * } as const
+ *
+ * const errors = validateExceptionPolicyConfig(config, ["justification", "owner"])
+ * if (errors.length > 0) throw new TypeError(errors.join("\n"))
+ * ```
  * @public
  */
 export function validateExceptionPolicyConfig(
@@ -394,6 +458,14 @@ export function validateExceptionPolicyConfig(
  * @param fields - Which fields (by name, in this order) to include in the digest: the names `evaluateExceptionRecord` passes to `fieldValue`.
  * @param fieldValue - Resolves one named field's current string value on `record`, like `evaluateExceptionRecord`'s `fieldValue` parameter.
  * @returns A hex-encoded SHA-256 digest of `fields`' current values.
+ * @example
+ * ```ts
+ * import { hashRequirementFields, recordFieldValue } from "repo-contract/helpers"
+ *
+ * const record = { id: "waiver:1", justification: "Reviewed by security on the 2026-12 audit." }
+ * // Store the digest beside the record; a changed justification no longer matches it.
+ * const digest = hashRequirementFields(record, ["justification"], recordFieldValue)
+ * ```
  * @public
  */
 export function hashRequirementFields<TRecord>(

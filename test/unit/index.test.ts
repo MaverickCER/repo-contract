@@ -52,4 +52,26 @@ describe("public API barrel (src/index.ts)", () => {
     expect(evidence.checks.tests.exitCode).toBe(0)
     expect(verdict.passed).toBe(true)
   })
+
+  it("throws on an invalid config synchronously, before it starts any process", () => {
+    const spawned: unknown[] = []
+    const spawn = ((...args: Parameters<typeof testSpawn>) => {
+      spawned.push(args)
+      return testSpawn(...args)
+    }) as typeof testSpawn
+    const config = {
+      checks: {
+        good: {
+          run: [process.execPath, "-e", "process.exit(0)"],
+          policy: () => ({ outcome: "pass", rationale: "ok" }),
+        },
+        bad: { run: "echo hi; rm -rf /", policy: () => ({ outcome: "pass", rationale: "ok" }) },
+      },
+      spawn,
+      env: testEnv,
+    } as unknown as Parameters<typeof repoContract.runRepoContract>[0]
+
+    expect(() => repoContract.runRepoContract(config)).toThrow(repoContract.InvalidCheckConfigError)
+    expect(spawned).toEqual([])
+  })
 })

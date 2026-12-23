@@ -2,12 +2,12 @@ import { randomBytes } from "node:crypto"
 import {
   mkdir as mkdirFromFs,
   readdir as readdirFromFs,
-  readFile as readFileFromFs,
+  realpath as realpathFromFs,
   rename as renameFromFs,
   rm as rmFromFs,
-  writeFile as writeFileFromFs,
 } from "node:fs/promises"
 import path from "node:path"
+import { createExclusiveFile, readRegularFile } from "./no-follow.js"
 
 /**
  * A directory used as a cache store: paths are relative and slash-separated, each maps to a file.
@@ -73,9 +73,55 @@ function segmentsOf(value: string): string[] {
  * entry. A directory that does not exist yet is created by the first write.
  * @param directory - The directory the store lives in.
  * @returns The store.
+ * @example
+ * ```ts
+ * import { createCache } from "repo-contract/affected"
+ * import { createFileCacheStore } from "repo-contract/helpers"
+ *
+ * const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"), mode: "read-write" })
+ * console.log(await cache.stats())
+ * ```
  */
 export function createFileCacheStore(directory: string): FileCacheStore {
   const locate = (value: string): string => path.join(directory, ...segmentsOf(value))
+
+  /**
+   * Refuses a path whose parent directories lead outside the store, such as a link planted in
+   * the cache directory. The check is on the real path of the parent, taken just before use.
+   * @param target - The file's location inside the store.
+   * @returns Whether the parent exists; a parent that is not there yet is created by the caller.
+   * @throws {Error} When the parent resolves outside the store.
+   */
+  const assertInside = async (target: string): Promise<boolean> => {
+    let parent: string
+    let root: string
+    try {
+      parent = await realpathFromFs(path.dirname(target))
+      root = await realpathFromFs(directory)
+    } catch (error) {
+      if (isAbsent(error)) return false
+      throw error
+    }
+    if (parent !== root && !parent.startsWith(root + path.sep)) {
+      throw new Error(`The cache path ${JSON.stringify(target)} resolves outside the store.`)
+    }
+    return true
+  }
+
+  /**
+   * Like {@link assertInside}, for a path whose parents may not exist yet: the nearest parent that
+   * does exist is checked, so a link is found before `mkdir` creates anything through it.
+   * @param target - The file's location inside the store.
+   * @throws {Error} When that parent resolves outside the store.
+   */
+  const assertNearestParentInside = async (target: string): Promise<void> => {
+    // Resolved, so a store path written with `./`, `..` or a trailing slash bounds the walk the same way.
+    const root = path.resolve(directory)
+    let candidate = path.resolve(path.dirname(target))
+    while (candidate.length > root.length && !(await assertInside(path.join(candidate, "x")))) {
+      candidate = path.dirname(candidate)
+    }
+  }
 
   /**
    * @param relative - A directory path under the store, or empty for the store itself.
@@ -105,8 +151,11 @@ export function createFileCacheStore(directory: string): FileCacheStore {
 
   return {
     async read(value) {
+      const target = locate(value)
       try {
-        return await readFileFromFs(locate(value), "utf8")
+        if (!(await assertInside(target))) return undefined
+        // Opened without following a link, so the file read is the one the check saw.
+        return await readRegularFile(target)
       } catch (error) {
         if (isAbsent(error)) {
           return undefined
@@ -117,10 +166,13 @@ export function createFileCacheStore(directory: string): FileCacheStore {
 
     async write(value, content) {
       const target = locate(value)
+      await assertNearestParentInside(target)
       await mkdirFromFs(path.dirname(target), { recursive: true })
+      await assertInside(target)
       const temporary = `${target}.${String(process.pid)}.${randomBytes(6).toString("hex")}.tmp`
       try {
-        await writeFileFromFs(temporary, content)
+        // Created with O_EXCL and no-follow: nothing already at the temp path is written through.
+        await createExclusiveFile(temporary, content)
         await renameFromFs(temporary, target)
       } catch (error) {
         await rmFromFs(temporary, { force: true })
@@ -128,7 +180,7 @@ export function createFileCacheStore(directory: string): FileCacheStore {
         // were computed from, so a concurrent writer's complete value stands in for ours.
         if (isContended(error)) {
           try {
-            await readFileFromFs(target)
+            await readRegularFile(target)
             return
           } catch {
             // Nothing readable is there (or it is a directory), so there is no value to stand in for ours.
@@ -139,15 +191,19 @@ export function createFileCacheStore(directory: string): FileCacheStore {
     },
 
     async remove(value) {
-      await rmFromFs(locate(value), { force: true })
+      const target = locate(value)
+      if (!(await assertInside(target))) return
+      await rmFromFs(target, { force: true })
     },
 
     async list(prefix) {
       if (prefix !== "") {
         segmentsOf(prefix.replace(/\/$/, ""))
       }
-      const directory = prefix.slice(0, Math.max(0, prefix.lastIndexOf("/")))
-      const files = await walk(directory)
+      const folder = prefix.slice(0, Math.max(0, prefix.lastIndexOf("/")))
+      // The walk skips links it meets, but its starting folder is opened by name.
+      if (folder !== "" && !(await assertInside(path.join(locate(folder), "x")))) return []
+      const files = await walk(folder)
       return files.filter((file) => file.startsWith(prefix)).sort()
     },
   }

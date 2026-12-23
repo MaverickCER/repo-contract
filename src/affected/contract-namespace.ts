@@ -73,6 +73,15 @@ const read = (
  * tool and is skipped like an absent one.
  * @param manifest - the parsed package.json, or `undefined` when there is none.
  * @returns the settings, or a one-line description of what is wrong, naming the key it read.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { readContractConfig } from "repo-contract/affected"
+ *
+ * const read = readContractConfig(JSON.parse(readFileSync("package.json", "utf8")))
+ * if ("error" in read) throw new Error(read.error)
+ * const { affected } = read.config
+ * ```
  */
 export function readContractConfig(
   manifest: unknown,

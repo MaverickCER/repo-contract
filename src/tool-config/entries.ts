@@ -4,11 +4,21 @@ import type { EntryPoint, PackageManifest } from "./types.js"
 
 /** Options for {@link entries}. */
 export interface EntriesOptions {
-  /** The source file per `exports` subpath, where the convention does not hold. */
+  /**
+   * The source file per `exports` subpath, where the convention does not hold.
+   * Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+   * @defaultValue `{}`
+   */
   readonly sources?: Readonly<Record<string, string>>
-  /** The source directory. Defaults to `"src"`. */
+  /**
+   * The source directory. Defaults to `"src"`.
+   * @defaultValue `"src"`
+   */
   readonly srcDir?: string
-  /** Whether a file exists, relative to the working directory. Defaults to `node:fs`'s `existsSync`; tests pass their own. */
+  /**
+   * Whether a file exists, relative to the working directory. Defaults to `node:fs`'s `existsSync`; tests pass their own.
+   * @defaultValue `existsSync` from `node:fs`
+   */
   readonly exists?: (path: string) => boolean
 }
 
@@ -105,6 +115,14 @@ function conventionalSource(
  * @returns the entry points in `exports` order.
  * @throws {Error} when `sources` names a subpath with no code entry, when a wildcard subpath has
  * a JavaScript target (one entry cannot stand for many files), or when two subpaths build one file.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { entries } from "repo-contract/config"
+ *
+ * const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+ * for (const entry of entries(manifest as { exports?: unknown })) console.log(entry.source)
+ * ```
  */
 export function entries(
   manifest: PackageManifest,

@@ -104,7 +104,7 @@ describe("R2 markdownlint exit-code verdict", () => {
     expect(markdownlint({ verdict: "json" }).run).toEqual(markdownlint().run)
     readFile.mockResolvedValue("[]")
     const result = await markdownlint({ verdict: "json" }).policy(
-      fakeContext(fakeCheckEvidence({ exitCode: 1, stdout: findings })),
+      fakeContext(fakeCheckEvidence({ exitCode: 0, stdout: findings })),
     )
     expect(readFile).toHaveBeenCalledWith("reports/markdownlint.json", "utf8")
     expect(result).toEqual({ outcome: "pass", rationale: "markdownlint-cli2 reported 0 issues." })

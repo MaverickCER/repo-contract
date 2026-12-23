@@ -27,8 +27,14 @@ import type {
 } from "../../../../src/presets/rules/security-deps-registry.js"
 import { fakeCheckEvidence, fakeContext } from "../fixtures.js"
 
-function finding(pkg: string, severity: AuditSeverity, range = "<1.0.0"): AuditFinding {
-  return { id: securityDepsExceptionId({ package: pkg, range }), package: pkg, range, severity }
+function finding(
+  pkg: string,
+  severity: AuditSeverity,
+  range = "<1.0.0",
+  advisory = "GHSA-test",
+): AuditFinding {
+  const id = securityDepsExceptionId({ package: pkg, range, advisory })
+  return { id, package: pkg, range, advisory, severity }
 }
 
 function complete(f: AuditFinding): SecurityDepsExceptionRecord {
@@ -46,6 +52,7 @@ function complete(f: AuditFinding): SecurityDepsExceptionRecord {
     residualRisk: "The advisory itself.",
     revisitWhen: "A patch ships.",
     expires: "2027-01-31",
+    published: new Date().toISOString().slice(0, 10),
   }
 }
 
@@ -57,10 +64,10 @@ function registry(
 }
 
 describe("identity and normalization", () => {
-  it("securityDepsExceptionId is security-deps:<package>@<range>", () => {
-    expect(securityDepsExceptionId({ package: "tar", range: "<6.2.1" })).toBe(
-      "security-deps:tar@<6.2.1",
-    )
+  it("securityDepsExceptionId is security-deps:<package>@<range>#<advisory>", () => {
+    expect(
+      securityDepsExceptionId({ package: "tar", range: "<6.2.1", advisory: "GHSA-test" }),
+    ).toBe("security-deps:tar@<6.2.1#GHSA-test")
   })
 
   it("normalizeAuditFindings returns one finding per vulnerable package", () => {
@@ -71,8 +78,8 @@ describe("identity and normalization", () => {
       },
     }
     expect(normalizeAuditFindings(report)).toEqual([
-      finding("tar", "high", "<6.2.1"),
-      finding("semver", "info", ">=7.0.0 <7.5.2"),
+      finding("tar", "high", "<6.2.1", "unknown"),
+      finding("semver", "info", ">=7.0.0 <7.5.2", "unknown"),
     ])
   })
 
@@ -85,9 +92,9 @@ describe("identity and normalization", () => {
       },
     }
     expect(normalizeAuditFindings(report)).toEqual([
-      finding("a", "unknown", "unknown"),
-      finding("b", "unknown", "unknown"),
-      finding("c", "unknown", "unknown"),
+      finding("a", "unknown", "unknown", "unknown"),
+      finding("b", "unknown", "unknown", "unknown"),
+      finding("c", "unknown", "unknown", "unknown"),
     ])
   })
 
@@ -149,7 +156,7 @@ describe("records", () => {
   it("createSecurityDepsStub writes a blank version 2 record with package, range and severity", () => {
     const f = finding("tar", "high", "<6.2.1")
     expect(createSecurityDepsStub(f, f.id)).toEqual({
-      id: "security-deps:tar@<6.2.1",
+      id: "security-deps:tar@<6.2.1#GHSA-test",
       version: 2,
       justification: "",
       alternatives: "",
@@ -159,7 +166,10 @@ describe("records", () => {
       ...emptyV2Fields(),
       package: "tar",
       range: "<6.2.1",
+      advisory: "GHSA-test",
       severity: "high",
+      detected: new Date().toISOString().slice(0, 10),
+      published: "",
     })
   })
 
@@ -175,7 +185,7 @@ describe("records", () => {
 
   it("accepts a legacy version 1 record", () => {
     const record = {
-      id: "security-deps:tar@<1.0.0",
+      id: "security-deps:tar@<1.0.0#GHSA-test",
       version: 1,
       justification: "j",
       alternatives: "",
@@ -184,13 +194,30 @@ describe("records", () => {
       exceptionType: "",
       package: "tar",
       range: "<1.0.0",
+      advisory: "GHSA-test",
       severity: "low",
+      detected: "2026-01-01",
+      published: "2026-01-01",
     }
     expect(validateExceptionRegistry([record], SECURITY_DEPS_EXCEPTION_SCHEMA)).toEqual({
       ok: true,
       records: [record],
     })
   })
+
+  it.each(["", "2026-1-01", "2026-02-30", "yesterday", 20260101])(
+    "SECURITY_DEPS_EXCEPTION_SCHEMA rejects a detected value that is not a calendar date: %j",
+    (detected) => {
+      const f = finding("tar", "high")
+      const result = validateExceptionRegistry(
+        [{ ...complete(f), detected }],
+        SECURITY_DEPS_EXCEPTION_SCHEMA,
+      )
+      expect(result.ok ? [] : result.errors).toEqual([
+        `exceptions[0].detected must be a date written YYYY-MM-DD (got ${JSON.stringify(detected)}).`,
+      ])
+    },
+  )
 
   it("SECURITY_DEPS_EXCEPTION_SCHEMA rejects a record outside the security-deps: namespace", () => {
     const f = finding("tar", "high")
@@ -225,7 +252,7 @@ describe("records", () => {
       SECURITY_DEPS_EXCEPTION_SCHEMA,
     )
     expect(result.ok ? [] : result.errors).toEqual([
-      'exceptions[0].id "security-deps:tar@<1.0.0" does not match the id derived from its own package and range ("security-deps:tar@<2.0.0").',
+      'exceptions[0].id "security-deps:tar@<1.0.0#GHSA-test" does not match the id derived from its own package, range and advisory ("security-deps:tar@<2.0.0#GHSA-test").',
     ])
   })
 
@@ -301,7 +328,7 @@ describe("judgeAuditFindings", () => {
       outcome: "fail",
       rationale: [
         "1 npm audit finding(s) or stale record(s) need attention:",
-        "- security-deps:tar@<1.0.0 [critical]: a critical advisory is never waivable; upgrade or remove the package.",
+        "- security-deps:tar@<1.0.0#GHSA-test [critical]: a critical advisory is never waivable; upgrade or remove the package.",
       ].join("\n"),
     })
   })
@@ -334,7 +361,10 @@ describe("judgeAuditFindings", () => {
       exceptionType: full.exceptionType,
       package: full.package,
       range: full.range,
+      advisory: full.advisory,
       severity: full.severity,
+      detected: full.detected,
+      published: full.published,
     }
     expect(judgeAuditFindings([f], registry([legacy])).outcome).toBe("pass")
   })
@@ -347,8 +377,9 @@ describe("judgeAuditFindings", () => {
       outcome: "fail",
       rationale: [
         "1 npm audit finding(s) or stale record(s) need attention:",
-        "- security-deps:tar@<1.0.0 [high]: the record is incomplete: it accepts a moderate advisory, and npm audit now reports high. Review it, then set its severity to high.",
+        "- security-deps:tar@<1.0.0#GHSA-test [high]: the record is incomplete: it accepts a moderate advisory, and npm audit now reports high. Review it, then set its severity to high.",
       ].join("\n"),
+      fix: { command: "npx repo-contract except 'security-deps:tar@<1.0.0#GHSA-test'" },
     })
   })
 
@@ -386,8 +417,9 @@ describe("judgeAuditFindings", () => {
       outcome: "fail",
       rationale: [
         "1 npm audit finding(s) or stale record(s) need attention:",
-        "- security-deps:tar@<1.0.0 [low]: the record is incomplete (missing: justification, alternatives, remediation, method, exceptionType, ruleBroken, attempted, constraint, whyPreferable, residualRisk, revisitWhen).",
+        "- security-deps:tar@<1.0.0#GHSA-test [low]: the record is incomplete (missing: justification, alternatives, remediation, method, exceptionType, ruleBroken, attempted, constraint, whyPreferable, residualRisk, revisitWhen, published). Set published to the day the advisory was published, YYYY-MM-DD, as GHSA-test's page in the GitHub Advisory Database gives it; `npm audit` prints the link.",
       ].join("\n"),
+      fix: { command: "npx repo-contract except 'security-deps:tar@<1.0.0#GHSA-test'" },
     })
   })
 
@@ -397,8 +429,9 @@ describe("judgeAuditFindings", () => {
       outcome: "fail",
       rationale: [
         "1 npm audit finding(s) or stale record(s) need attention:",
-        "- security-deps:tar@<1.0.0 [high]: no exception record.",
+        "- security-deps:tar@<1.0.0#GHSA-test [high]: no exception record.",
       ].join("\n"),
+      fix: { command: "npx repo-contract except 'security-deps:tar@<1.0.0#GHSA-test'" },
     })
   })
 
@@ -408,7 +441,7 @@ describe("judgeAuditFindings", () => {
       outcome: "fail",
       rationale: [
         "1 npm audit finding(s) or stale record(s) need attention:",
-        '- "security-deps:tar@<1.0.0" is stale: npm audit no longer reports it; delete this record.',
+        '- "security-deps:tar@<1.0.0#GHSA-test" is stale: npm audit no longer reports it; delete this record.',
       ].join("\n"),
     })
   })
@@ -493,14 +526,23 @@ describe("the securityDeps preset with a registry", () => {
 
     const first = await check.policy(audit(report))
     expect(first.outcome).toBe("fail")
-    expect(first.rationale).toContain("- security-deps:tar@<6.2.1 [high]: the record is incomplete")
+    expect(first.rationale).toContain(
+      "- security-deps:tar@<6.2.1#unknown [high]: the record is incomplete",
+    )
+    // The registry sits outside the default folder, so the next step names its folder.
+    const folder = path.dirname(registryPath).replaceAll("\\", "/")
+    expect(first.fix).toEqual({
+      command: `npx repo-contract except 'security-deps:tar@<6.2.1#unknown' --dir ${folder}`,
+    })
     const written = JSON.parse(await readFile(registryPath, "utf8")) as {
       exceptions: SecurityDepsExceptionRecord[]
     }
     // An info finding never blocks, so it gets no stub.
-    expect(written.exceptions.map((record) => record.id)).toEqual(["security-deps:tar@<6.2.1"])
+    expect(written.exceptions.map((record) => record.id)).toEqual([
+      "security-deps:tar@<6.2.1#unknown",
+    ])
 
-    const f = finding("tar", "high", "<6.2.1")
+    const f = finding("tar", "high", "<6.2.1", "unknown")
     const { writeExceptionRegistry } = await import("../../../../src/helpers/index.js")
     await writeExceptionRegistry({ path: registryPath, records: [{ ...complete(f) }] })
     const second = await check.policy(audit(report))

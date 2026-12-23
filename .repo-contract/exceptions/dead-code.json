@@ -1,6 +1,20 @@
 {
   "exceptions": [
     {
+      "id": "dead-code:unlisted-binary:mkfifo",
+      "version": 2,
+      "justification": "Not a dependency of this repository: test/unit/helpers/no-follow.test.ts runs the POSIX `mkfifo` utility (`execFileSync(\"mkfifo\", [fifo])`) to plant a FIFO and check that readRegularFile refuses it without blocking. Node.js has no API that creates a FIFO. The test is skipped on Windows, which has no mkfifo.",
+      "attempted": "Looked for a Node.js call that creates a named pipe: `node:fs` has none, and `net.createServer().listen(path)` makes a socket, which opens differently.",
+      "constraint": "knip lists every spawned program that package.json and node_modules/.bin do not provide; `mkfifo` is part of the operating system.",
+      "expires": "",
+      "kind": "unlisted-binary",
+      "name": "mkfifo",
+      "residualRisk": "If the test stops running mkfifo, knip can no longer say so, and this record then hides a stale reference.",
+      "revisitWhen": "Node.js adds a way to create a FIFO, or the no-follow test stops planting one.",
+      "ruleBroken": "knip reports `mkfifo` as an unlisted binary.",
+      "whyPreferable": "Recording an operating-system tool is preferable to dropping the FIFO case, which is the only test that the non-blocking open keeps a planted pipe from hanging a run."
+    },
+    {
       "id": "dead-code:unlisted-binary:run-barrels.mjs",
       "version": 2,
       "justification": "Not a binary of this repository: test/e2e/consumer-install-bun.test.ts writes `run-barrels.mjs` into a scratch consumer directory at run time and hands it to Bun (`spawnSync(\"bun\", [\"run-barrels.mjs\"])`) to import every entry point of the packed tarball under Bun. knip reads that argument as a command it cannot find in package.json or node_modules/.bin.",

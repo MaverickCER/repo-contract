@@ -8,6 +8,12 @@ const isTruthy = (value: string | undefined): boolean =>
  * after a `--` terminator is left untouched.
  * @param argv - The runner's arguments.
  * @returns The flag if one was given, and the arguments without it.
+ * @example
+ * ```ts
+ * import { parseFailFastArgs } from "repo-contract/affected"
+ *
+ * const { failFast, rest } = parseFailFastArgs(process.argv.slice(2))
+ * ```
  */
 export function parseFailFastArgs(argv: readonly string[]): {
   readonly failFast?: boolean
@@ -30,6 +36,13 @@ export function parseFailFastArgs(argv: readonly string[]): {
  * @param input.flag - `--fail-fast` (true) or `--no-fail-fast` (false), if given.
  * @param input.env - The environment variables to read; this function reads no ambient state.
  * @returns Whether to pass `failFast: true` to the run.
+ * @example
+ * ```ts
+ * import { parseFailFastArgs, resolveFailFast } from "repo-contract/affected"
+ *
+ * const { failFast: flag } = parseFailFastArgs(process.argv.slice(2))
+ * const failFast = resolveFailFast({ flag, env: process.env })
+ * ```
  */
 export function resolveFailFast(input: {
   readonly flag?: boolean

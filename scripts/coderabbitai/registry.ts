@@ -24,7 +24,7 @@ export const CODERABBIT_EXCEPTION_TYPES: readonly ExceptionType[] = EXCEPTION_TY
 
 /**
  * The check-namespaced semantic identity of one CodeRabbit finding:
- * `coderabbit:<file>:<severity>:<12-hex-char sha256 of the trimmed summary>`. Injective over a run
+ * `coderabbit:<file>:<severity>:<64-hex sha256 of the trimmed summary>`. Injective over a run
  * (two findings with identical file+severity+summary are true duplicates); churns across a
  * re-review whose summary prose changed.
  * @param finding - The finding's (or record's) identity fields.
@@ -38,8 +38,24 @@ export function deriveCoderabbitExceptionId(finding: {
   readonly severity: string
   readonly summary: string
 }): string {
-  const hash = createHash("sha256").update(finding.summary.trim()).digest("hex").slice(0, 12)
+  const hash = createHash("sha256").update(finding.summary.trim()).digest("hex")
   return `coderabbit:${finding.file}:${finding.severity}:${hash}`
+}
+
+/** The hash a record written before full-length ids carries: the first 12 hex digits. */
+const LEGACY_HASH = /^[0-9a-f]{12}$/
+
+/**
+ * Whether a record's id names the finding `derived` identifies: the same full id, or a legacy id
+ * whose 12-hex hash starts the full one, with the same file and severity.
+ * @param id - the record's id as written in coderabbit.json.
+ * @param derived - the full id derived from the record's own file, severity and summary.
+ * @returns `true` when the record matches.
+ */
+function coderabbitIdMatches(id: string, derived: string): boolean {
+  if (id === derived) return true
+  const stem = derived.slice(0, derived.lastIndexOf(":") + 1)
+  return id.startsWith(stem) && LEGACY_HASH.test(id.slice(stem.length)) && derived.startsWith(id)
 }
 
 /**
@@ -97,15 +113,16 @@ export const CODERABBIT_EXCEPTION_SCHEMA: ExceptionRegistrySchema<CoderabbitExce
 
     const identity = { file: file, severity: severity, summary: summary }
     const derived = deriveCoderabbitExceptionId(identity)
-    if (derived !== core.id) {
+    if (!coderabbitIdMatches(core.id, derived)) {
       errors.push(
         `${at}.id ${JSON.stringify(core.id)} does not match the id derived from its own file/severity/summary (${JSON.stringify(derived)}).`,
       )
       return undefined
     }
 
+    // A legacy 12-hex id loads as the full id, so the next write stores the full form.
     return {
-      id: core.id,
+      id: derived,
       version: 1,
       justification: core.justification,
       ...security,

@@ -87,6 +87,9 @@ export const EXCEPTION_TYPES = [
   "dev-only-not-shipped",
 ] as const
 
+/**
+ * One of the {@link EXCEPTION_TYPES}: the kind of reason a security-family record gives for its exception.
+ */
 export type ExceptionType = (typeof EXCEPTION_TYPES)[number]
 
 /** How an exception's claim was substantiated. `validated-false-positive` needs `mechanical-reverification`. */
@@ -96,6 +99,9 @@ export const EXCEPTION_METHODS = [
   "policy-rule",
 ] as const
 
+/**
+ * One of the {@link EXCEPTION_METHODS}: how an exception's claim was substantiated.
+ */
 export type ExceptionMethod = (typeof EXCEPTION_METHODS)[number]
 
 /** The four fields a security-family record adds. Each is `""` on a fresh stub. */
@@ -118,7 +124,14 @@ export const SECURITY_EXCEPTION_FIELD_KEYS = [
 export const LEGACY_FIELD_VALUE = "(legacy version 1 record)"
 
 /**
+ * Returns the six v2 text fields and `expires`, all blank, for a new stub.
  * @returns every v2 field blank: what a new stub starts with.
+ * @example
+ * ```ts
+ * import { emptyV2Fields } from "repo-contract/helpers"
+ *
+ * const stub = { id: "waiver:a", version: 2, justification: "", ...emptyV2Fields() }
+ * ```
  */
 export function emptyV2Fields(): ExceptionV2Fields {
   return {
@@ -133,9 +146,17 @@ export function emptyV2Fields(): ExceptionV2Fields {
 }
 
 /**
+ * Tells a legacy `version: 1` record from a `version: 2` one.
  * @param record - a record of either version.
  * @param record.version - `1` or `2`.
  * @returns whether it is a legacy `version: 1` record.
+ * @example
+ * ```ts
+ * import { isLegacyRecord } from "repo-contract/helpers"
+ *
+ * const records = [{ id: "waiver:a", version: 1 as const }, { id: "waiver:b", version: 2 as const }]
+ * const toUpgrade = records.filter(isLegacyRecord)
+ * ```
  */
 export function isLegacyRecord(record: { readonly version: 1 | 2 }): boolean {
   return record.version === 1
@@ -144,20 +165,28 @@ export function isLegacyRecord(record: { readonly version: 1 | 2 }): boolean {
 const EXCEPTION_V2_ALL_KEYS = [...EXCEPTION_V2_FIELD_KEYS, "expires"] as const
 
 /**
- * @param value - an `expires` value, untrusted.
+ * @param value - a date field such as `expires`, untrusted.
  * @returns whether `value` is a string holding a real calendar date written `YYYY-MM-DD`, so
  * `2027-02-30` is not. Only such a string equals the first ten characters of its own date's ISO
  * form, so that one comparison checks the type, the shape and the date.
  */
-function isCalendarDate(value: unknown): value is string {
+export function isCalendarDate(value: unknown): value is string {
   const date = new Date(`${String(value)}T00:00:00Z`)
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 /**
+ * Tells whether a record's `expires` date has passed. A blank or malformed value never expires.
  * @param expires - a record's `expires` (`""` never expires), untrusted.
  * @param now - the clock to compare against.
  * @returns `true` only for a valid date strictly before `now`'s date.
+ * @example
+ * ```ts
+ * import { isExpired } from "repo-contract/helpers"
+ *
+ * isExpired("2026-01-31", new Date("2026-02-01T00:00:00Z")) // true
+ * isExpired("") // false: no expiry
+ * ```
  */
 export function isExpired(expires: unknown, now: Date = new Date()): boolean {
   // `YYYY-MM-DD` strings sort as dates, so a string comparison is a date comparison.
@@ -265,6 +294,18 @@ function validateOneExceptionRecord<TRecord extends { readonly id: string }>(
  * @param value - the parsed `exceptions` value.
  * @param schema - the registry's schema.
  * @returns every rebuilt record, or every problem found.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { validateExceptionRegistry } from "repo-contract/helpers"
+ *
+ * const result = validateExceptionRegistry(JSON.parse(readFileSync("waivers.json", "utf8")), {
+ *   namespace: "waiver:",
+ *   metadataKeys: [],
+ *   validateRecord: (core) => core,
+ * })
+ * if (!result.ok) throw new Error(result.errors.join("\n"))
+ * ```
  */
 export function validateExceptionRegistry<TRecord extends { readonly id: string }>(
   value: unknown,
@@ -304,6 +345,32 @@ export function validateExceptionRegistry<TRecord extends { readonly id: string 
  * Wraps {@link validateExceptionRegistry} as the Standard Schema `loadExceptionRegistry` takes.
  * @param schema - the registry's schema.
  * @returns a Standard Schema whose output is the validated records.
+ * @example
+ * ```ts
+ * import { exceptionRegistryStandardSchema } from "repo-contract/helpers"
+ *
+ * interface Waiver {
+ *   readonly id: string
+ *   readonly version: number
+ *   readonly justification: string
+ *   readonly owner: string
+ * }
+ *
+ * const schema = exceptionRegistryStandardSchema<Waiver>({
+ *   namespace: "waiver:",
+ *   metadataKeys: ["owner"],
+ *   validateRecord: (core, raw, index, errors) => {
+ *     if (typeof raw.owner !== "string") {
+ *       errors.push(`exceptions[${index}].owner must be a string.`)
+ *       return undefined
+ *     }
+ *     return { ...core, owner: raw.owner }
+ *   },
+ * })
+ *
+ * const result = await schema["~standard"].validate({ exceptions: [] })
+ * if (result.issues !== undefined) console.log(result.issues)
+ * ```
  */
 export function exceptionRegistryStandardSchema<TRecord extends { readonly id: string }>(
   schema: ExceptionRegistrySchema<TRecord>,
@@ -330,6 +397,20 @@ export function exceptionRegistryStandardSchema<TRecord extends { readonly id: s
  * @param allowedExceptionTypes - the types this registry accepts.
  * @param errors - collects one message per problem.
  * @returns the four fields, or `undefined` when one is invalid.
+ * @example
+ * ```ts
+ * import { validateSecurityExceptionFields, validateExceptionRegistry } from "repo-contract/helpers"
+ *
+ * const schema = {
+ *   namespace: "socket:",
+ *   metadataKeys: ["alternatives", "remediation", "method", "exceptionType"],
+ *   validateRecord: (core: { id: string; version: number; justification: string }, raw: Readonly<Record<string, unknown>>, index: number, errors: string[]) => {
+ *     const fields = validateSecurityExceptionFields(raw, index, ["accepted-risk", "dev-only-not-shipped"], errors)
+ *     return fields === undefined ? undefined : { ...core, ...fields }
+ *   },
+ * }
+ * const result = validateExceptionRegistry({ exceptions: [] }, schema)
+ * ```
  */
 export function validateSecurityExceptionFields(
   raw: Readonly<Record<string, unknown>>,
@@ -385,10 +466,20 @@ export function validateSecurityExceptionFields(
 }
 
 /**
+ * Checks that a field is a non-empty string and records a message when it is not, for a registry's `validateRecord`.
  * @param value - a field value.
  * @param at - its path, for the message.
  * @param errors - collects `"<at> must be a non-empty string."`.
  * @returns whether `value` is a non-empty string.
+ * @example
+ * ```ts
+ * import { isValidNonEmptyStringField } from "repo-contract/helpers"
+ *
+ * const errors: string[] = []
+ * const raw: Readonly<Record<string, unknown>> = { owner: "" }
+ * if (isValidNonEmptyStringField(raw.owner, "exceptions[0].owner", errors)) console.log(raw.owner)
+ * // errors: ["exceptions[0].owner must be a non-empty string."]
+ * ```
  */
 export function isValidNonEmptyStringField(
   value: unknown,
@@ -406,6 +497,13 @@ export function isValidNonEmptyStringField(
  * @param record - a flat record.
  * @param requirement - the field name.
  * @returns the field's text, or `""`.
+ * @example
+ * ```ts
+ * import { recordFieldValue } from "repo-contract/helpers"
+ *
+ * recordFieldValue({ id: "waiver:a", justification: "Reviewed." }, "justification") // "Reviewed."
+ * recordFieldValue({ id: "waiver:a", version: 1 }, "ruleBroken") // the legacy placeholder
+ * ```
  */
 export function recordFieldValue(record: unknown, requirement: string): string {
   if (!isPlainObject(record)) return ""
@@ -419,6 +517,17 @@ export function recordFieldValue(record: unknown, requirement: string): string {
  * Widens typed records to the flat shape `writeExceptionRegistry` takes.
  * @param records - typed records.
  * @returns the same array, typed as flat records.
+ * @example
+ * ```ts
+ * import { asFlatExceptionRecords, writeExceptionRegistry } from "repo-contract/helpers"
+ *
+ * interface Waiver {
+ *   readonly id: string
+ *   readonly justification: string
+ * }
+ * const records: readonly Waiver[] = [{ id: "waiver:a", justification: "Reviewed." }]
+ * await writeExceptionRegistry({ path: "waivers.json", records: asFlatExceptionRecords(records) })
+ * ```
  */
 export function asFlatExceptionRecords(
   records: readonly { readonly id: string }[],
@@ -433,6 +542,18 @@ export function asFlatExceptionRecords(
  * @param config - the check's policy config.
  * @param globalDefault - the check's fallback policy.
  * @returns the verdict and the fields still missing.
+ * @example
+ * ```ts
+ * import { evaluateFindingVerdict } from "repo-contract/helpers"
+ *
+ * const { verdict, missing } = evaluateFindingVerdict(
+ *   { id: "socket:left-pad", version: 2, justification: "" },
+ *   [{ group: "socket", category: "high" }],
+ *   {},
+ *   { mode: "exception", requirements: ["justification", "ruleBroken"] },
+ * )
+ * // verdict "insufficient", missing ["justification", "ruleBroken"]
+ * ```
  */
 export function evaluateFindingVerdict(
   record: unknown,

@@ -52,15 +52,31 @@ export interface RepoContractLogsFileSystem {
  * @beta
  */
 export interface RepoContractLogsOptions {
-  /** The repository root the folder is resolved against. Defaults to the current working directory. */
+  /**
+   * The repository root the folder is resolved against. Defaults to the current working directory.
+   * @defaultValue the current working directory
+   */
   readonly cwd?: string
-  /** The folder, relative to `cwd`. Defaults to `reports/contract/logs`. */
+  /**
+   * The folder, relative to `cwd`. Defaults to `reports/contract/logs`.
+   * @defaultValue `"reports/contract/logs"`
+   */
   readonly directory?: string
-  /** Which logs to keep. Defaults to `"failing"`: a log for a check that passed is removed once its verdict is known. */
+  /**
+   * Which logs to keep. Defaults to `"failing"`: a log for a check that passed is removed once its verdict is known.
+   * @defaultValue `"failing"`
+   */
   readonly mode?: RepoContractLogMode
-  /** Told once, with the reason, the first time a log cannot be written. Defaults to ignoring it. */
+  /**
+   * Told once, with the reason, the first time a log cannot be written. Defaults to ignoring it.
+   * @defaultValue `undefined` (problems are ignored)
+   */
   readonly onProblem?: (message: string) => void
-  /** Overrides how files are read and written. A store with its own file operations is not shared with other hooks: wire its `saveEvidence` and `prependVerdict` yourself. */
+  /**
+   * Overrides how files are read and written. A store with its own file operations is not shared with other hooks: wire its `saveEvidence` and `prependVerdict` yourself.
+   * Defaults to Node's `node:fs/promises` for every operation, in a store shared by every hook that writes to the same folder.
+   * @defaultValue `node:fs/promises`, in a store shared by every hook on the same folder
+   */
   readonly fs?: Partial<RepoContractLogsFileSystem>
 }
 
@@ -165,6 +181,13 @@ const stores = new Map<string, RepoContractLogs>()
  * elsewhere agree on which files exist.
  * @param options - where and how to write.
  * @returns the log store.
+ * @example
+ * ```ts
+ * import { repoContractLogs } from "repo-contract/helpers"
+ *
+ * const logs = repoContractLogs({ mode: "all", onProblem: (message) => console.warn(message) })
+ * logs.begin()
+ * ```
  * @beta
  */
 export function repoContractLogs(options: RepoContractLogsOptions = {}): RepoContractLogs {
@@ -255,6 +278,19 @@ export function repoContractLogs(options: RepoContractLogsOptions = {}): RepoCon
  * earlier run.
  * @param options - where and how to write.
  * @returns the hook to pass as `onEvidence`.
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract, runRepoContract } from "repo-contract"
+ * import { onEvidenceSaveToRepoContractLogs, onVerdictPrependRepoContractLogs } from "repo-contract/helpers"
+ * import { typecheck } from "repo-contract/presets"
+ *
+ * const contract = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+ * await runRepoContract(contract, {
+ *   onEvidence: onEvidenceSaveToRepoContractLogs(),
+ *   onVerdict: onVerdictPrependRepoContractLogs(),
+ * })
+ * ```
  * @beta
  */
 export function onEvidenceSaveToRepoContractLogs(
@@ -272,6 +308,20 @@ export function onEvidenceSaveToRepoContractLogs(
  * log of a check that passed is removed.
  * @param options - where and how to write; the same options as {@link onEvidenceSaveToRepoContractLogs}.
  * @returns the hook to pass as `onVerdict`.
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract, runRepoContract } from "repo-contract"
+ * import { onEvidenceSaveToRepoContractLogs, onVerdictPrependRepoContractLogs } from "repo-contract/helpers"
+ * import { typecheck } from "repo-contract/presets"
+ *
+ * const contract = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+ * const options = { directory: "reports/logs" }
+ * await runRepoContract(contract, {
+ *   onEvidence: onEvidenceSaveToRepoContractLogs(options),
+ *   onVerdict: onVerdictPrependRepoContractLogs(options),
+ * })
+ * ```
  * @beta
  */
 export function onVerdictPrependRepoContractLogs(

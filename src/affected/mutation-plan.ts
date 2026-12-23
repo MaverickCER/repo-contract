@@ -44,6 +44,12 @@ function requireCount(name: string, value: number): void {
  * @param input.files - how many files it spans.
  * @returns the count; `0` only when there are no files.
  * @throws {RangeError} If either input is not a whole number of at least 0, or bytes come with no files.
+ * @example
+ * ```ts
+ * import { mutationShardCount } from "repo-contract/affected"
+ *
+ * const shards = mutationShardCount({ bytes: 480_000, files: 60 })
+ * ```
  */
 export function mutationShardCount(input: {
   readonly bytes: number
@@ -66,6 +72,15 @@ export function mutationShardCount(input: {
  * @param files - the mutated files and their sizes; each path once.
  * @returns the count, the split and the matrix. No files gives a count of 0 and an empty matrix.
  * @throws {RangeError} If a path is empty or listed twice, or a size is not a whole number of at least 0.
+ * @example
+ * ```ts
+ * import { planMutationShards } from "repo-contract/affected"
+ *
+ * const { count, matrix } = planMutationShards([
+ *   { path: "src/a.ts", bytes: 12_000 },
+ *   { path: "src/b.ts", bytes: 3_400 },
+ * ])
+ * ```
  */
 export function planMutationShards(files: readonly MutatedFile[]): MutationPlan {
   const sizes = new Map<string, number>()

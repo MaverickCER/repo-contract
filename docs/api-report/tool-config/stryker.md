@@ -115,6 +115,11 @@ readonly exclude?: readonly string[];
 ```
 
 Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
 
 ###### Inherited from
 
@@ -127,6 +132,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ###### Inherited from
 
@@ -168,3 +177,12 @@ the Stryker settings.
 #### Throws
 
 when `concurrency` or `timeoutMS` is not a positive whole number.
+
+#### Example
+
+```ts
+// stryker.config.mjs
+import { strykerConfig } from "repo-contract/config/stryker"
+
+export default { ...strykerConfig({ concurrency: 4 }), thresholds: { break: 80 } }
+```

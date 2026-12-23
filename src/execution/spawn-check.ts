@@ -4,6 +4,7 @@ import { InvalidCheckConfigError } from "../errors.js"
 import type { CheckDefinition, CheckEvidence, CheckStatus, Spawner, SyncSpawner } from "../types.js"
 import { composeSignals } from "./abort-signals.js"
 import { killTree, shouldSpawnDetached } from "./process-tree.js"
+import { redactEvidence } from "./redact.js"
 
 /**
  * The trusted execution capabilities a run supplies once and every spawned check draws from (see
@@ -19,6 +20,8 @@ export interface ExecutionCapability {
   readonly env: NodeJS.ProcessEnv
   readonly shell: boolean
   readonly killProcessTree?: SyncSpawner
+  /** Every secret of the run, longest first, hidden from each check's evidence. None when absent. */
+  readonly secrets?: readonly string[]
 }
 
 // A configured check's command is repository-controlled, not attacker-input
@@ -166,7 +169,10 @@ function resolveCommand(
  * @param ambientEnv - the run's supplied `execution.env` (typically the consumer's `process.env`, passed through by reference (see `ExecutionCapability`'s doc comment for why this must not be a copy)) repo-contract never reads `process.env` itself (see specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md)
  * @returns the environment variables to pass to the spawned process
  */
-function buildEnv(check: CheckDefinition, ambientEnv: NodeJS.ProcessEnv): Record<string, string> {
+export function buildEnv(
+  check: CheckDefinition,
+  ambientEnv: NodeJS.ProcessEnv,
+): Record<string, string> {
   const base: Record<string, string> = {}
   if (check.inheritEnv !== false) {
     for (const [key, value] of Object.entries(ambientEnv)) {
@@ -260,6 +266,29 @@ export async function spawnCheck(
   activeHandles: Set<ActiveCheckHandle>,
   execution: ExecutionCapability,
   skip = false,
+): Promise<CheckEvidence> {
+  const evidence = await runCheckProcess(checkId, check, runSignal, activeHandles, execution, skip)
+  // Hidden here, before anything else sees the evidence: the onEvidence hook, the parser, the policy.
+  return redactEvidence(evidence, execution.secrets ?? [])
+}
+
+/**
+ * The body of `spawnCheck`, before secrets are hidden.
+ * @param checkId - as `spawnCheck`.
+ * @param check - as `spawnCheck`.
+ * @param runSignal - as `spawnCheck`.
+ * @param activeHandles - as `spawnCheck`.
+ * @param execution - as `spawnCheck`.
+ * @param skip - as `spawnCheck`.
+ * @returns the evidence as captured.
+ */
+async function runCheckProcess(
+  checkId: string,
+  check: CheckDefinition,
+  runSignal: AbortSignal | undefined,
+  activeHandles: Set<ActiveCheckHandle>,
+  execution: ExecutionCapability,
+  skip: boolean,
 ): Promise<CheckEvidence> {
   const startedAt = new Date()
   const effectiveShell = check.shell ?? execution.shell

@@ -106,8 +106,13 @@ process.exitCode = verdict.passed ? 0 : 1
 
 function printCheck(id, checkVerdict, checkEvidence) {
   const status = checkVerdict.outcome.toUpperCase()
+  const { fix } = checkVerdict
+  const next =
+    checkVerdict.outcome === "pass" || fix === undefined
+      ? ""
+      : `${fix.command === undefined ? "" : `Fix: ${fix.command}\n`}${fix.docs === undefined ? "" : `Docs: ${fix.docs}\n`}`
   process.stdout.write(
-    `[${status}] ${id} (${String(checkEvidence.durationMs)}ms)\n${checkVerdict.rationale}\n\n`,
+    `[${status}] ${id} (${String(checkEvidence.durationMs)}ms)\n${checkVerdict.rationale}\n${next}\n`,
   )
 }
 

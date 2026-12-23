@@ -33,21 +33,38 @@ export interface ComputeAffectedInput {
 
 /** Optional tuning. Every default is the conservative choice. */
 export interface AffectedOptions {
-  /** Globs of non-module files that can never influence a test (default: changesets, changelog, license, codeowners). */
+  /**
+   * Globs of non-module files that can never influence a test (default: changesets, changelog, license, codeowners).
+   * @defaultValue `DEFAULT_IGNORE`
+   */
   readonly ignore?: readonly string[]
-  /** Globs of files whose change makes everything affected (default: package manifests, lockfiles, tool configs, CI). */
+  /**
+   * Globs of files whose change makes everything affected (default: package manifests, lockfiles, tool configs, CI).
+   * @defaultValue `DEFAULT_TRIGGERS`
+   */
   readonly triggers?: readonly string[]
-  /** Globs of test entry files (default: `*.test.*` and `*.spec.*`). */
+  /**
+   * Globs of test entry files (default: `*.test.*` and `*.spec.*`).
+   * @defaultValue `DEFAULT_TESTS`
+   */
   readonly tests?: readonly string[]
-  /** Globs of files that are never mutation targets (default: tests, test support and declaration files). */
+  /**
+   * Globs of files that are never mutation targets (default: tests, test support and declaration files).
+   * @defaultValue `DEFAULT_NOT_MUTATED`
+   */
   readonly notMutated?: readonly string[]
   /**
    * Couplings the import graph cannot see: when a changed file matches `when`, every test matching
    * one of `run` is affected. For fixtures, golden files, or anything a test reads without importing.
+   * Defaults to `[]`: only the import graph decides.
+   * @defaultValue `[]`
    */
   readonly links?: readonly LinkRule[]
 }
 
+/**
+ * A coupling the import graph cannot see: a changed file matching `when` affects every test matching a glob in `run`.
+ */
 export interface LinkRule {
   readonly when: string
   readonly run: readonly string[]
@@ -63,6 +80,9 @@ export interface Widening {
   readonly detail?: string
 }
 
+/**
+ * Why an affected run widened. A trigger file changed, or a changed file is not a module and no rule covers it. A file failed to parse, or a dynamic import or side effect hid a dependency. Git failed, or the tsconfig could not be read.
+ */
 export type WideningReason =
   | "global-trigger"
   | "unplaced-file"
@@ -72,8 +92,14 @@ export type WideningReason =
   | "git-failed"
   | "tsconfig"
 
+/**
+ * What an affected analysis concluded: run only the `affected` part, or the `full` project.
+ */
 export type AffectedScope = "affected" | "full"
 
+/**
+ * What a change reaches: its files and exports, the sources and tests that depend on them, and the mutation targets. It also lists every reason the analysis widened.
+ */
 export interface AffectedResult {
   readonly scope: AffectedScope
   /** Present when `scope` is `"full"`: the first reason the narrow path was abandoned. */

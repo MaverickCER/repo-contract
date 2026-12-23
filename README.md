@@ -121,30 +121,13 @@ An **AI check** asks a model reviewer for fixed JSON with a confidence score on 
 
 ### One check judging another
 
-A policy can read any other check's evidence. Here mutation testing is only meaningful once the tests pass:
-
-```ts
-mutation: {
-  run: ["npm", "run", "mutation"],
-  dependsOn: ["tests"], // orders execution and hands this policy the tests' evidence
-  policy: ({ result, dependencies }) => {
-    if (dependencies.tests?.exitCode !== 0) {
-      return { outcome: "fail", rationale: "The test suite is failing, so no mutation score was evaluated. Fix the failing tests first." }
-    }
-    return result.exitCode === 0
-      ? { outcome: "pass", rationale: "Mutation testing passed against a green test suite." }
-      : { outcome: "fail", rationale: "Tests pass but mutation testing failed: surviving mutants mean tests run code they never assert on." }
-  },
-},
-```
-
-`dependsOn` orders execution and exposes the dependency's evidence to the policy, but it does not skip a check. The mutation command still runs when tests fail, and its policy decides what that evidence means. The policy separates a red dependency (no valid mutation evidence) from a valid but inadequate mutation result. The [Guide](GUIDE.md#a-fuller-example-cross-check-policy) has the full version with coverage floors, per-file warnings and a reason for each surviving mutant.
+A policy can read any other check's evidence. With `dependsOn: ["tests"]`, a mutation check runs after the tests and its policy sees their result, so it can tell a red test suite from weak tests. `dependsOn` orders the checks and passes the evidence; it never skips one. The [Guide](GUIDE.md#a-fuller-example-cross-check-policy) has the full example, with coverage floors, warnings per file and a reason for each surviving mutant.
 
 ### Evidence it works
 
 - **Self-hosted:** this repository is checked by its own contract on every change, with the coverage and mutation badges above generated from it. Mutation testing is held at zero survivors across `src/`. The `mutate` array in `stryker.config.mjs` lists each excluded file with its reason. Static mutants are not counted, and every other exception is a reviewable record ([CODE_REVIEW.md](CODE_REVIEW.md#3-automated-checks-versus-residual-review)).
 - **Tested as shipped:** CI installs and exercises the packed tarball on Node.js under Linux, macOS and Windows. Bun and Deno run it on Linux only, in a CI job that fails when either runtime is missing ([runtime support](GUIDE.md#runtime-support)).
-- **Runnable proof:** the [examples](examples/README.md) are real projects, not snippets. CI's `examples` job runs each example's main command (`scripts/run-examples.mjs`) and checks the exit code and output lines its README shows. Follow-up steps, such as fixing a file and rerunning, are not run. They cover the demo above, a [ratchet rollout](examples/day-one-walkthrough/README.md), a [governed exception](examples/exceptions-walkthrough/README.md), and a [cross-check release gate](examples/release-gate/README.md).
+- **Runnable examples:** the [examples](examples/README.md) are real projects, not snippets. CI's `examples` job runs each example's main command (`scripts/run-examples.mjs`) and checks the exit code and output lines its README shows. Follow-up steps, such as fixing a file and rerunning, are not run. They cover the demo above, a [ratchet rollout](examples/day-one-walkthrough/README.md), a [governed exception](examples/exceptions-walkthrough/README.md), and a [cross-check release gate](examples/release-gate/README.md).
 - **Verifiable release:** published with npm OIDC provenance, so a consumer can check that an artifact was built by this repository's CI ([ADOPTION.md](ADOPTION.md#security--threat-model)).
 
 ## Install and verify
@@ -182,9 +165,26 @@ The quick start at the top installs the package and `tsx`, which loads the TypeS
 - **Skip it when** `npm test` plus a linter is the whole story. The same goes when each CI check is independent and that is fine, or you need no policy logic beyond exit codes.
 - **Trade-offs:** it is a layer you maintain (a config and a runner). Checks run as local processes, so tools must be installed in every environment. `init`'s detection table, the presets, `./tiers`, `./config`, `./affected` and `./metrics` are Experimental and may change shape before 1.0.
 - **Not a replacement** for your CI provider, test runner, or scanners. It does not install tools, host results, or authorize anything; it is not a dashboard.
-- **Automation:** agents and bots can read the same verdicts as JSON, but a reason does not ensure a fix converges. The loop that retries, stops, and validates changes is the automation's job.
+- **Automation:** agents and bots can read the same verdicts as JSON, but a reason alone does not make a fix converge. The loop that retries, stops, and validates changes is the automation's job.
 
 ## Security and supply chain
+
+<!-- ASVS:START -->
+
+Built to OWASP ASVS 5.0 Level 1, working toward Level 3.
+
+This covers the package's own code. Your application must meet 54 further Level 1 requirements itself: [the list](https://github.com/MaverickCER/repo-contract/blob/main/specs/asvs-host.md).
+
+| Level | Rows | Met | Assisted | Open | Your application's duty | Not applicable |
+| ----- | ---- | --- | -------- | ---- | ----------------------- | -------------- |
+| 1     | 70   | 16  | 0        | 0    | 54                      | 0              |
+| 2     | 183  | 17  | 4        | 0    | 157                     | 5              |
+| 3     | 92   | 7   | 0        | 0    | 85                      | 0              |
+
+Level 1: 16 of 16 applicable rows covered (100%). Level 2: 21 of 21 applicable rows covered (100%). Covered means met, or the app's duty with a helper, a test that checks it and a documented line.
+
+This describes engineering practice and the mapped tests, not a certification, audit result or legal claim. The full map, with the test or document behind each row, is [specs/asvs.md](https://github.com/MaverickCER/repo-contract/blob/main/specs/asvs.md).
+<!-- ASVS:END -->
 
 - **Runtime properties:** no shell by default (a `run` array is argv; a string is tokenized). No ambient spawn or environment access in the library. In the `bin`, `affected` and `doctor` run `git`, and `quick-start` runs npm and the commands your README marks. `npm-script` runs one npm script, and `mutation run` runs Stryker ([ADR 0011](specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md#amendment-2026-11-01-the-command-line-tool-is-a-consumer-of-its-own-library)). The library makes no network calls and sends no telemetry, and a check in this repository's own contract enforces the no-network property ([SECURITY.md](SECURITY.md#runtime-security-model)).
 - **Trust boundaries:** it executes the commands your config names with the environment you pass, so the config and any policy you write are trusted code. What these properties do not cover is in [Application responsibilities](SECURITY.md#application-responsibilities).

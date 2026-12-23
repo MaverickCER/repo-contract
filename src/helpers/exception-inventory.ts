@@ -3,13 +3,10 @@
  * holds, by `exceptionType`, and how many are legacy, expired or incomplete. It decides nothing;
  * the check that owns a registry judges it.
  */
-import {
-  lstat as lstatFromFs,
-  readdir as readdirFromFs,
-  readFile as readFileFromFs,
-} from "node:fs/promises"
+import { lstat as lstatFromFs, readdir as readdirFromFs } from "node:fs/promises"
 import path from "node:path"
 import { EXCEPTION_V2_FIELD_KEYS, isExpired } from "./exception-record.js"
+import { isLinkRefused, readRegularFile } from "./no-follow.js"
 import { jsonErrorLocation } from "./registry-file.js"
 
 /** Where a repository keeps its exception registries. */
@@ -61,6 +58,9 @@ function unreadable(error: unknown): string {
   return `cannot be read (${typeof code === "string" ? code : "no error code"})`
 }
 
+const LINK_SKIPPED = "skipped: a symbolic link, which is never followed"
+const NOT_REGULAR = "skipped: not a regular file"
+
 /**
  * Reads one registry file. Each reason names an error code or a shape, never the file's bytes.
  * @param file - the registry file.
@@ -72,11 +72,13 @@ async function readRegistryFile(
   let text: string
   try {
     const stat = await lstatFromFs(file)
-    if (stat.isSymbolicLink()) return { error: "skipped: a symbolic link, which is never followed" }
-    if (!stat.isFile()) return { error: "skipped: not a regular file" }
-    // A Buffer decodes as UTF-8, as the "utf8" encoding would.
-    text = String(await readFileFromFs(file))
+    if (stat.isSymbolicLink()) return { error: LINK_SKIPPED }
+    if (!stat.isFile()) return { error: NOT_REGULAR }
+    // Opened without following a link, so a link swapped in after the lstat is still refused.
+    text = await readRegularFile(file)
   } catch (error) {
+    if (isLinkRefused(error)) return { error: LINK_SKIPPED }
+    if ((error as { readonly code?: unknown }).code === "ENOTREG") return { error: NOT_REGULAR }
     return { error: unreadable(error) }
   }
   let parsed: unknown
@@ -95,6 +97,13 @@ async function readRegistryFile(
  * skipped and never followed, since it could lead out of the directory.
  * @param directory - the registry directory, usually {@link EXCEPTION_REGISTRY_DIRECTORY}.
  * @returns the registries in file-name order, and the files that could not be read.
+ * @example
+ * ```ts
+ * import { readExceptionRegistries, renderExceptionInventory, summarizeExceptionRegistries } from "repo-contract/helpers"
+ *
+ * const { registries, errors } = await readExceptionRegistries(".repo-contract/exceptions")
+ * console.log(renderExceptionInventory(summarizeExceptionRegistries(registries, new Date(), errors)))
+ * ```
  */
 export async function readExceptionRegistries(directory: string): Promise<{
   readonly registries: readonly ExceptionRegistryContents[]
@@ -163,6 +172,14 @@ function summarizeRegistry(
  * @param now - the date `expires` is compared with.
  * @param errors - files that could not be read, carried into the inventory.
  * @returns the inventory.
+ * @example
+ * ```ts
+ * import { readExceptionRegistries, summarizeExceptionRegistries } from "repo-contract/helpers"
+ *
+ * const { registries, errors } = await readExceptionRegistries(".repo-contract/exceptions")
+ * const inventory = summarizeExceptionRegistries(registries, new Date(), errors)
+ * console.log(`${inventory.expired} expired, ${inventory.incomplete} incomplete`)
+ * ```
  */
 export function summarizeExceptionRegistries(
   registries: readonly ExceptionRegistryContents[],
@@ -184,8 +201,16 @@ export function summarizeExceptionRegistries(
 }
 
 /**
+ * Renders an exception inventory as text, starting with a total line. Each registry gets a line with its counts by type and its legacy, expired and incomplete records. Each registry that could not be read comes last.
  * @param inventory - what {@link summarizeExceptionRegistries} returned.
  * @returns one line per registry under a total line, ending in a newline.
+ * @example
+ * ```ts
+ * import { renderExceptionInventory, summarizeExceptionRegistries } from "repo-contract/helpers"
+ *
+ * const inventory = summarizeExceptionRegistries([{ name: "waivers.json", records: [] }], new Date())
+ * console.log(renderExceptionInventory(inventory))
+ * ```
  */
 export function renderExceptionInventory(inventory: ExceptionInventory): string {
   if (inventory.registries.length === 0 && inventory.errors.length === 0) {

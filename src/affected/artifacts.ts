@@ -20,6 +20,9 @@ export interface PackedArtifacts {
   readonly files: readonly PackedArtifact[]
 }
 
+/**
+ * The files {@link unpackArtifacts} decoded, or why the artifacts could not be read.
+ */
 export type UnpackResult =
   | {
       readonly ok: true
@@ -41,6 +44,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * @param files - The files to keep, by safe relative path.
  * @returns The files, sorted by path, each with its checksum.
  * @throws {TypeError} If a path could name anything outside the directory it is restored into, or repeats.
+ * @example
+ * ```ts
+ * import { readFileSync, writeFileSync } from "node:fs"
+ * import { packArtifacts } from "repo-contract/affected"
+ *
+ * const packed = packArtifacts([{ path: "reports/lint.json", content: readFileSync("reports/lint.json") }])
+ * writeFileSync("artifacts.json", JSON.stringify(packed))
+ * ```
  */
 export function packArtifacts(files: readonly ArtifactInput[]): PackedArtifacts {
   const byPath = new Map<string, PackedArtifact>()
@@ -65,6 +76,15 @@ export function packArtifacts(files: readonly ArtifactInput[]): PackedArtifacts 
  * checked. Any problem refuses the whole set: a cache miss, never a partial restore.
  * @param value - What the cache returned.
  * @returns The files with their content, or why the set cannot be used.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { unpackArtifacts } from "repo-contract/affected"
+ *
+ * const unpacked = unpackArtifacts(JSON.parse(readFileSync("artifacts.json", "utf8")))
+ * if (!unpacked.ok) throw new Error(unpacked.error)
+ * for (const file of unpacked.files) console.log(file.path, file.content.byteLength)
+ * ```
  */
 export function unpackArtifacts(value: unknown): UnpackResult {
   if (!isRecord(value)) return { ok: false, error: "The artifacts are not an object." }

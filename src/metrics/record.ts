@@ -8,8 +8,17 @@ export const PILLARS = [
   "maintainability",
 ] as const
 
+/**
+ * One of the {@link PILLARS}: the quality a check declares it protects.
+ */
 export type Pillar = (typeof PILLARS)[number]
+/**
+ * A check's outcome in a run record.
+ */
 export type Verdict = "pass" | "warn" | "fail"
+/**
+ * How the cache treated a check in a run. `hit` reused a stored result. `miss` found none it could use and ran the check. `off` ran it with the cache turned off.
+ */
 export type CacheOutcome = "hit" | "miss" | "off"
 
 /** One check's part in a run. */
@@ -150,6 +159,19 @@ function validateNumbers(input: RunRecordInput): void {
  * @param input - The run's fields.
  * @returns The record.
  * @throws {TypeError} If a field is missing or out of range.
+ * @example
+ * ```ts
+ * import { appendFileSync } from "node:fs"
+ * import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
+ *
+ * const record = createRunRecord({
+ *   startedAt: new Date().toISOString(),
+ *   durationMs: 4200,
+ *   scope: "full",
+ *   checks: [{ id: "lint", durationMs: 900, verdict: "pass", pillar: "maintainability" }],
+ * })
+ * appendFileSync(".repo-contract/runs.jsonl", serializeRunRecord(record))
+ * ```
  */
 export function createRunRecord(input: RunRecordInput): RunRecord {
   validateHeader(input)
@@ -169,8 +191,21 @@ export function createRunRecord(input: RunRecordInput): RunRecord {
 }
 
 /**
+ * Writes a run record as one line of the JSON Lines run log.
  * @param record - A run record.
  * @returns The record as one JSON line, newline included, ready to append to the log.
+ * @example
+ * ```ts
+ * import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
+ *
+ * const record = createRunRecord({
+ *   startedAt: new Date().toISOString(),
+ *   durationMs: 4200,
+ *   scope: "full",
+ *   checks: [{ id: "lint", durationMs: 900, verdict: "pass", pillar: "maintainability" }],
+ * })
+ * const line = serializeRunRecord(record) // '{"schemaVersion":1,...}\n'
+ * ```
  */
 export function serializeRunRecord(record: RunRecord): string {
   return `${JSON.stringify(record)}\n`
@@ -181,6 +216,14 @@ export function serializeRunRecord(record: RunRecord): string {
  * line never hides the rest.
  * @param text - The log's content, one JSON record per line.
  * @returns The records, and what was wrong with the lines that were skipped.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { parseRunLog } from "repo-contract/metrics"
+ *
+ * const { records, errors } = parseRunLog(readFileSync(".repo-contract/runs.jsonl", "utf8"))
+ * for (const error of errors) console.warn(`line ${error.line}: ${error.message}`)
+ * ```
  */
 export function parseRunLog(text: string): {
   readonly records: readonly RunRecord[]

@@ -56,7 +56,7 @@ describe("parseAgentStream", () => {
       severity: "major",
       summary: "Do the thing at line 3.",
     })
-    expect(result.findings[0]?.id).toMatch(/^coderabbit:src\/example\.ts:major:[0-9a-f]{12}$/)
+    expect(result.findings[0]?.id).toMatch(/^coderabbit:src\/example\.ts:major:[0-9a-f]{64}$/)
   })
 
   it("maps an unrecognized severity value to 'unknown' (not an error)", () => {
