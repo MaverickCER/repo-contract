@@ -4,18 +4,18 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **44.4 ms** per operation compared with a bare-minimum baseline (**7.1% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 0.99). At list prices that is on the order of **~$0.1 – $1 per million operations** of compute.
+For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **31.0 ms** per operation compared with a bare-minimum baseline (**6.7% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 1.00). At list prices that is on the order of **~$0.1 – $1 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
 | Cost | Typical (80 checks) | Largest (2560 checks) |
 | --- | --- | --- |
-| Added latency per operation | 44.4 ms | 685 ms |
-| Added latency, relative to baseline | 7.1% | 3.5% |
-| Added CPU time per operation | 52.3 ms | 1.10 s |
-| Added memory per operation (heap delta) | 97.8 KiB | 12.5 MiB |
+| Added latency per operation | 31.0 ms | 452 ms |
+| Added latency, relative to baseline | 6.7% | 3.1% |
+| Added CPU time per operation | 45.9 ms | 1.32 s |
+| Added memory per operation (heap delta) | 431.5 KiB | 42.0 MiB |
 | Compute cost per 1M operations (order of magnitude) | ~$0.1 – $1 | ~$1 – $10 |
-| Single-core throughput ceiling of the overhead alone | 23 ops/s | 1 ops/s |
+| Single-core throughput ceiling of the overhead alone | 32 ops/s | 2 ops/s |
 
 ## 1. End-to-end: the package's total impact
 
@@ -40,16 +40,16 @@ The baseline is an empty or minimal function, so it costs almost nothing. The _r
 
 | checks | Baseline | With package | Added | Added vs baseline | Added CPU | Est. $ / 1M ops |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20 | 168 ms | 198 ms | 29.9 ms | 18% | 14.6 ms | $0.062 – $0.164 |
-| 40 | 330 ms | 356 ms | 39.1 ms | 12% | 32.5 ms | $0.082 – $0.366 |
-| 80 | 626 ms | 675 ms | 44.4 ms | 7.1% | 52.3 ms | $0.092 – $0.588 |
-| 160 | 1.25 s | 1.30 s | 56.4 ms | 4.5% | 80.8 ms | $0.117 – $0.908 |
-| 320 | 2.60 s | 2.70 s | 78.0 ms | 3.0% | 149 ms | $0.162 – $1.67 |
-| 640 | 4.87 s | 5.01 s | 118 ms | 2.4% | 147 ms | $0.247 – $1.65 |
-| 1280 | 9.83 s | 10.2 s | 365 ms | 3.7% | 603 ms | $0.760 – $6.78 |
-| 2560 | 19.8 s | 20.7 s | 685 ms | 3.5% | 1.10 s | $1.43 – $12.38 |
+| 20 | 117 ms | 149 ms | 29.2 ms | 25% | 16.9 ms | $0.061 – $0.190 |
+| 40 | 236 ms | 262 ms | 26.4 ms | 11% | 25.9 ms | $0.055 – $0.291 |
+| 80 | 465 ms | 488 ms | 31.0 ms | 6.7% | 45.9 ms | $0.065 – $0.516 |
+| 160 | 930 ms | 962 ms | 38.1 ms | 4.1% | 104 ms | $0.079 – $1.17 |
+| 320 | 1.82 s | 1.90 s | 78.7 ms | 4.3% | 165 ms | $0.164 – $1.86 |
+| 640 | 3.65 s | 3.75 s | 110 ms | 3.0% | 328 ms | $0.229 – $3.69 |
+| 1280 | 7.41 s | 7.59 s | 209 ms | 2.8% | 669 ms | $0.434 – $7.52 |
+| 2560 | 14.8 s | 15.3 s | 452 ms | 3.1% | 1.32 s | $0.943 – $14.84 |
 
-**How the total grows:** O(n) (linear), exponent 0.99 over 8 sizes.
+**How the total grows:** O(n) (linear), exponent 1.00 over 8 sizes.
 
 ## 2. Function by function
 
@@ -57,19 +57,19 @@ Every function the package exposes is measured on its own across the full size l
 
 | Function | Varies | Documented | Measured | Agreement | At 80 | At 2560 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `runChecks (scheduler and process orchestration)` (no-dependencies) | check | O(n) | O(n) | ✅ matches | 644 ms | 20.1 s |
-| `runChecks (scheduler and process orchestration)` (few-dependencies) | check | O(n) | O(n) | ✅ matches | 664 ms | 20.2 s |
-| `runChecks (scheduler and process orchestration)` (frequent-barriers) | check | O(n) | O(n) | ✅ matches | 706 ms | 23.3 s |
-| `runChecks (scheduler and process orchestration)` (with-reporting-hook) | check | O(n) | O(n) | ✅ matches | 653 ms | 20.3 s |
-| `runRepoContract` (plain) | check | O(n) | O(n) | ✅ matches | 660 ms | 1.31 s (at 160) |
-| `runRepoContract` (plain) | concurrency | O(1) | n/a | ❔ not enough data | 686 ms (at 16) | 686 ms (at 16) |
-| `runRepoContract` (with-hooks) | check | O(n) | O(n) | ✅ matches | 662 ms | 1.28 s (at 160) |
-| `runRepoContract` (with-hooks) | concurrency | O(1) | n/a | ❔ not enough data | 700 ms (at 16) | 700 ms (at 16) |
+| `runChecks (scheduler and process orchestration)` (no-dependencies) | check | O(n) | O(n) | ✅ matches | 491 ms | 15.4 s |
+| `runChecks (scheduler and process orchestration)` (few-dependencies) | check | O(n) | O(n) | ✅ matches | 500 ms | 15.3 s |
+| `runChecks (scheduler and process orchestration)` (frequent-barriers) | check | O(n) | O(n) | ✅ matches | 553 ms | 17.9 s |
+| `runChecks (scheduler and process orchestration)` (with-reporting-hook) | check | O(n) | O(n) | ✅ matches | 505 ms | 15.6 s |
+| `runRepoContract` (plain) | check | O(n) | O(n) | ✅ matches | 519 ms | 1.01 s (at 160) |
+| `runRepoContract` (plain) | concurrency | O(1) | n/a | ❔ not enough data | 517 ms (at 16) | 517 ms (at 16) |
+| `runRepoContract` (with-hooks) | check | O(n) | O(n) | ✅ matches | 513 ms | 1.01 s (at 160) |
+| `runRepoContract` (with-hooks) | concurrency | O(1) | n/a | ❔ not enough data | 516 ms (at 16) | 516 ms (at 16) |
 
 > **Could not be determined.** The big-O of these could not be measured, so they are not checked against their documentation:
 >
-> - `run-repo-contract (plain)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate (R² 0.71, and a fit below 0.8 is not trusted; fitted exponent -0.34). The cost probably changes regime between sizes (a cache, a threshold, a batch size) or run-to-run noise outweighs the growth
-> - `run-repo-contract (with-hooks)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate (R² 0.75, and a fit below 0.8 is not trusted; fitted exponent -0.33). The cost probably changes regime between sizes (a cache, a threshold, a batch size) or run-to-run noise outweighs the growth
+> - `run-repo-contract (plain)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate (R² 0.76, and a fit below 0.8 is not trusted; fitted exponent -0.36). The cost probably changes regime between sizes (a cache, a threshold, a batch size) or run-to-run noise outweighs the growth
+> - `run-repo-contract (with-hooks)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate (R² 0.75, and a fit below 0.8 is not trusted; fitted exponent -0.35). The cost probably changes regime between sizes (a cache, a threshold, a batch size) or run-to-run noise outweighs the growth
 
 ### `runChecks (scheduler and process orchestration)`
 
@@ -105,14 +105,14 @@ Every check is independent, so the scheduler can always keep eight running.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 170 ms | 174 ms | 56.9 ms | 2.8 MiB | 6 |
-| 40 | 321 ms | 337 ms | 99.3 ms | 6.4 MiB | 3 |
-| 80 | 644 ms | 667 ms | 204 ms | 11.1 MiB | 2 |
-| 160 | 1.32 s | 1.33 s | 412 ms | 22.1 MiB | 1 |
-| 320 | 2.58 s | 2.62 s | 793 ms | 44.0 MiB | 0 |
-| 640 | 5.12 s | 5.31 s | 1.53 s | 42.6 MiB | 0 |
-| 1280 | 10.4 s | 10.5 s | 3.24 s | 33.5 MiB | 0 |
-| 2560 | 20.1 s | 20.8 s | 6.02 s | 50.3 MiB | 0 |
+| 20 | 126 ms | 130 ms | 38.2 ms | 2.7 MiB | 8 |
+| 40 | 244 ms | 245 ms | 64.7 ms | 6.3 MiB | 4 |
+| 80 | 491 ms | 495 ms | 124 ms | 10.8 MiB | 2 |
+| 160 | 975 ms | 987 ms | 233 ms | 21.6 MiB | 1 |
+| 320 | 1.96 s | 1.96 s | 462 ms | 43.2 MiB | 1 |
+| 640 | 3.87 s | 3.88 s | 901 ms | 40.8 MiB | 0 |
+| 1280 | 7.73 s | 7.74 s | 1.85 s | 30.2 MiB | 0 |
+| 2560 | 15.4 s | 15.5 s | 3.50 s | 41.3 MiB | 0 |
 
 #### Variant `few-dependencies`
 
@@ -122,14 +122,14 @@ Every fifth check depends on its predecessor and one check in the middle is an i
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 197 ms | 197 ms | 51.1 ms | 3.3 MiB | 5 |
-| 40 | 345 ms | 346 ms | 95.6 ms | 6.5 MiB | 3 |
-| 80 | 664 ms | 681 ms | 195 ms | 11.2 MiB | 2 |
-| 160 | 1.29 s | 1.32 s | 386 ms | 22.4 MiB | 1 |
-| 320 | 2.56 s | 2.60 s | 752 ms | 44.6 MiB | 0 |
-| 640 | 5.07 s | 5.12 s | 1.50 s | 44.0 MiB | 0 |
-| 1280 | 10.1 s | 10.1 s | 2.98 s | 35.8 MiB | 0 |
-| 2560 | 20.2 s | 20.3 s | 5.96 s | 46.0 MiB | 0 |
+| 20 | 155 ms | 159 ms | 33.1 ms | 3.2 MiB | 6 |
+| 40 | 267 ms | 271 ms | 63.8 ms | 6.4 MiB | 4 |
+| 80 | 500 ms | 505 ms | 119 ms | 11.0 MiB | 2 |
+| 160 | 990 ms | 995 ms | 235 ms | 21.9 MiB | 1 |
+| 320 | 1.93 s | 1.93 s | 444 ms | 43.8 MiB | 1 |
+| 640 | 3.84 s | 3.85 s | 898 ms | 42.1 MiB | 0 |
+| 1280 | 7.64 s | 7.66 s | 1.83 s | 32.9 MiB | 0 |
+| 2560 | 15.3 s | 15.3 s | 3.53 s | 47.3 MiB | 0 |
 
 #### Variant `frequent-barriers`
 
@@ -139,31 +139,31 @@ Every twentieth check is isolated, which forces everything before it to finish a
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 177 ms | 180 ms | 51.1 ms | 3.2 MiB | 6 |
-| 40 | 351 ms | 352 ms | 97.2 ms | 6.5 MiB | 3 |
-| 80 | 706 ms | 716 ms | 182 ms | 11.2 MiB | 1 |
-| 160 | 1.44 s | 1.46 s | 368 ms | 22.6 MiB | 1 |
-| 320 | 2.88 s | 2.94 s | 720 ms | 45.9 MiB | 0 |
-| 640 | 5.94 s | 5.94 s | 1.48 s | 48.6 MiB | 0 |
-| 1280 | 11.9 s | 11.9 s | 3.01 s | 9.1 MiB | 0 |
-| 2560 | 23.3 s | 23.3 s | 5.76 s | 39.0 MiB | 0 |
+| 20 | 142 ms | 149 ms | 33.3 ms | 3.2 MiB | 7 |
+| 40 | 280 ms | 280 ms | 61.6 ms | 6.4 MiB | 4 |
+| 80 | 553 ms | 555 ms | 115 ms | 11.4 MiB | 2 |
+| 160 | 1.10 s | 1.10 s | 221 ms | 22.2 MiB | 1 |
+| 320 | 2.20 s | 2.21 s | 429 ms | 45.0 MiB | 0 |
+| 640 | 4.41 s | 4.50 s | 873 ms | 47.4 MiB | 0 |
+| 1280 | 8.79 s | 8.95 s | 1.77 s | 50.8 MiB | 0 |
+| 2560 | 17.9 s | 18.0 s | 3.51 s | 27.3 MiB | 0 |
 
 #### Variant `with-reporting-hook`
 
 The shape of a real contract (few dependencies) with an `onEvidence` hook that reads each check's evidence, as a progress printer or a log writer does.
 
-**Measured: O(n)** (exponent 0.99, 8 sizes): ✅ matches.
+**Measured: O(n)** (exponent 1.00, 8 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 197 ms | 203 ms | 53.8 ms | 2.8 MiB | 5 |
-| 40 | 334 ms | 347 ms | 99.6 ms | 6.5 MiB | 3 |
-| 80 | 653 ms | 659 ms | 200 ms | 11.2 MiB | 2 |
-| 160 | 1.30 s | 1.30 s | 389 ms | 22.3 MiB | 1 |
-| 320 | 2.52 s | 2.54 s | 751 ms | 44.6 MiB | 0 |
-| 640 | 5.10 s | 5.11 s | 1.53 s | 43.7 MiB | 0 |
-| 1280 | 10.1 s | 10.2 s | 3.04 s | 35.9 MiB | 0 |
-| 2560 | 20.3 s | 20.4 s | 6.06 s | 46.0 MiB | 0 |
+| 20 | 150 ms | 158 ms | 34.2 ms | 3.2 MiB | 7 |
+| 40 | 275 ms | 280 ms | 72.1 ms | 6.4 MiB | 4 |
+| 80 | 505 ms | 505 ms | 124 ms | 11.0 MiB | 2 |
+| 160 | 990 ms | 993 ms | 240 ms | 21.9 MiB | 1 |
+| 320 | 1.96 s | 1.96 s | 457 ms | 43.7 MiB | 1 |
+| 640 | 3.92 s | 3.94 s | 921 ms | 42.1 MiB | 0 |
+| 1280 | 7.84 s | 7.93 s | 1.86 s | 32.3 MiB | 0 |
+| 2560 | 15.6 s | 15.7 s | 3.57 s | 47.3 MiB | 0 |
 
 ### `runRepoContract`
 
@@ -195,10 +195,10 @@ No hooks: the shape of a run that only wants its verdict.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 195 ms | 198 ms | 56.4 ms | 3.0 MiB | 5 |
-| 40 | 349 ms | 350 ms | 113 ms | 5.9 MiB | 3 |
-| 80 | 660 ms | 661 ms | 212 ms | 11.6 MiB | 2 |
-| 160 | 1.31 s | 1.34 s | 420 ms | 23.1 MiB | 1 |
+| 20 | 153 ms | 158 ms | 38.0 ms | 2.9 MiB | 7 |
+| 40 | 276 ms | 287 ms | 75.4 ms | 5.7 MiB | 4 |
+| 80 | 519 ms | 523 ms | 134 ms | 11.4 MiB | 2 |
+| 160 | 1.01 s | 1.02 s | 250 ms | 22.7 MiB | 1 |
 
 ##### Varying `concurrency`
 
@@ -208,24 +208,24 @@ How many checks run at a time.
 
 | concurrencys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1.85 s | 1.88 s | 180 ms | 11.6 MiB | 1 |
-| 2 | 970 ms | 991 ms | 181 ms | 11.6 MiB | 1 |
-| 4 | 660 ms | 671 ms | 194 ms | 11.6 MiB | 2 |
-| 8 | 652 ms | 657 ms | 202 ms | 11.6 MiB | 2 |
-| 16 | 686 ms | 693 ms | 215 ms | 11.6 MiB | 1 |
+| 1 | 1.48 s | 1.48 s | 115 ms | 11.4 MiB | 1 |
+| 2 | 759 ms | 768 ms | 119 ms | 11.3 MiB | 1 |
+| 4 | 542 ms | 545 ms | 129 ms | 11.3 MiB | 2 |
+| 8 | 517 ms | 523 ms | 129 ms | 11.4 MiB | 2 |
+| 16 | 517 ms | 518 ms | 131 ms | 11.4 MiB | 2 |
 
 #### Variant `with-hooks`
 
 Both `onEvidence` and `onVerdict` read their argument, as a progress printer or a log writer does.
 
-**Measured: O(n)** (exponent 0.89, 4 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.90, 4 sizes): ✅ matches.
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 203 ms | 211 ms | 50.7 ms | 3.0 MiB | 5 |
-| 40 | 352 ms | 355 ms | 113 ms | 5.9 MiB | 3 |
-| 80 | 662 ms | 684 ms | 204 ms | 11.6 MiB | 2 |
-| 160 | 1.28 s | 1.30 s | 391 ms | 23.1 MiB | 1 |
+| 20 | 156 ms | 157 ms | 37.1 ms | 2.9 MiB | 6 |
+| 40 | 276 ms | 280 ms | 75.5 ms | 5.7 MiB | 4 |
+| 80 | 513 ms | 515 ms | 131 ms | 11.4 MiB | 2 |
+| 160 | 1.01 s | 1.02 s | 245 ms | 22.6 MiB | 1 |
 
 ##### Varying `concurrency`
 
@@ -235,30 +235,30 @@ How many checks run at a time.
 
 | concurrencys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1.84 s | 1.90 s | 176 ms | 11.6 MiB | 1 |
-| 2 | 1.02 s | 1.02 s | 187 ms | 11.6 MiB | 1 |
-| 4 | 711 ms | 719 ms | 209 ms | 11.6 MiB | 1 |
-| 8 | 709 ms | 727 ms | 234 ms | 11.6 MiB | 1 |
-| 16 | 700 ms | 708 ms | 219 ms | 11.6 MiB | 1 |
+| 1 | 1.48 s | 1.48 s | 112 ms | 11.4 MiB | 1 |
+| 2 | 756 ms | 758 ms | 124 ms | 11.4 MiB | 1 |
+| 4 | 536 ms | 540 ms | 130 ms | 11.4 MiB | 2 |
+| 8 | 531 ms | 534 ms | 132 ms | 11.3 MiB | 2 |
+| 16 | 516 ms | 526 ms | 135 ms | 11.4 MiB | 2 |
 
 ## 3. What makes up one end-to-end operation
 
 Each function's measured cost is multiplied by how many times one end-to-end operation calls it. A function measured on its own includes everything it calls. So where one attributed function calls another, the nested time is subtracted from the caller (its _exclusive_ time). Every moment of the operation then belongs to at most one row. Shares are measured against the whole operation with the package, a figure measured directly. They are not measured against the _added_ time, which is the small difference of two noisy medians. They are estimates (each function was measured separately); the remainder is shown as _unattributed_.
 
-**At 80 checks** (whole operation: 675 ms)
+**At 80 checks** (whole operation: 488 ms)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `run-checks` | 1 | 664 ms | 664 ms | 98% |
+| `run-checks` | 1 | 500 ms | 500 ms | 103% |
 | `run-repo-contract` | 0 | 0 | 0 | 0.0% |
-| _unattributed_ |  |  | 11.2 ms | 1.7% |
+| _unattributed_ |  |  | 0 | 0.0% |
 
-**At 2560 checks** (whole operation: 20.7 s)
+**At 2560 checks** (whole operation: 15.3 s)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `run-checks` | 1 | 20.2 s | 20.2 s | 98% |
-| _unattributed_ |  |  | 516 ms | 2.5% |
+| `run-checks` | 1 | 15.3 s | 15.3 s | 100% |
+| _unattributed_ |  |  | 13.9 ms | 0.1% |
 
 ## Cost model
 
@@ -266,9 +266,9 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 
 ## Environment and method
 
-- Run: `2026-11-17T20:16:22.793Z` → `2026-11-17T20:29:35.702Z` (793 s), ci: CI (run 44167179680)
-- Machine: AMD EPYC 9V74 80-Core Processor, 4 logical core(s) (2 physical), 15983 MB RAM, linux/x64, Node v24.22.2, GitHub Actions
-- Git: `a818d5635be77d2a10710078525555624f69cf5c` on `fix/round7-gaps`
+- Run: `2026-12-24T05:27:33.548Z` → `2026-12-24T05:37:33.043Z` (599 s), ci: CI (run 51517569966)
+- Machine: Intel(R) Xeon(R) 6975P-C, 4 logical core(s) (2 physical), 15701 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
+- Git: `27281060023d811d72d98edd16e888c25f7251d2` on `dependabot/npm_and_yarn/domutils-4.1.2`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280, 2560 checks: One configured check that spawns a process. 100 is a large real repository's contract (this one runs around forty); the ladder reaches 2,560 to expose how scheduling scales. It stops there, not at 10,240, because every check spawns a real process and larger sizes take minutes per sample.
 
 **Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware, and how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
