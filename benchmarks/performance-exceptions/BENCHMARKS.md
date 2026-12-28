@@ -4,18 +4,18 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **640 entrys** per operation, routing the work through `repo-contract` adds **1.62 ms** per operation compared with a bare-minimum baseline (**281% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 1.03). At list prices that is on the order of **~$0.01 per million operations** of compute.
+For a typical workload of **640 entrys** per operation, routing the work through `repo-contract` adds **2.05 ms** per operation compared with a bare-minimum baseline (**273% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 1.02). At list prices that is on the order of **~$0.01 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
 | Cost | Typical (640 entrys) | Largest (10240 entrys) |
 | --- | --- | --- |
-| Added latency per operation | 1.62 ms | 29.7 ms |
-| Added latency, relative to baseline | 281% | 382% |
-| Added CPU time per operation | 1.30 ms | 30.1 ms |
+| Added latency per operation | 2.05 ms | 37.5 ms |
+| Added latency, relative to baseline | 273% | 402% |
+| Added CPU time per operation | 1.78 ms | 37.9 ms |
 | Added memory per operation (heap delta) | 1.5 MiB | 23.8 MiB |
 | Compute cost per 1M operations (order of magnitude) | ~$0.01 | ~$0.1 – $1 |
-| Single-core throughput ceiling of the overhead alone | 617 ops/s | 34 ops/s |
+| Single-core throughput ceiling of the overhead alone | 488 ops/s | 27 ops/s |
 
 ## 1. End-to-end: the package's total impact
 
@@ -39,18 +39,18 @@ The baseline is an empty or minimal function, so it costs almost nothing. The _r
 
 | entrys | Baseline | With package | Added | Added vs baseline | Added CPU | Est. $ / 1M ops |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20 | 33.0 µs | 251 µs | 216 µs | 654% | 219 µs | $0.00045 – $0.0025 |
-| 40 | 52.6 µs | 334 µs | 283 µs | 539% | 742 µs | $0.00059 – $0.0083 |
-| 80 | 92.5 µs | 461 µs | 367 µs | 397% | 1.59 ms | $0.00076 – $0.018 |
-| 160 | 177 µs | 675 µs | 496 µs | 280% | 1.75 ms | $0.001 – $0.020 |
-| 320 | 347 µs | 1.10 ms | 740 µs | 213% | 1.69 ms | $0.0015 – $0.019 |
-| 640 | 577 µs | 2.20 ms | 1.62 ms | 281% | 1.30 ms | $0.0034 – $0.015 |
-| 1280 | 1.00 ms | 3.95 ms | 2.95 ms | 295% | 2.64 ms | $0.0061 – $0.030 |
-| 2560 | 1.90 ms | 7.57 ms | 5.65 ms | 298% | 5.48 ms | $0.012 – $0.062 |
-| 5120 | 3.82 ms | 16.9 ms | 13.2 ms | 345% | 13.1 ms | $0.027 – $0.147 |
-| 10240 | 7.78 ms | 37.4 ms | 29.7 ms | 382% | 30.1 ms | $0.062 – $0.339 |
+| 20 | 42.1 µs | 300 µs | 258 µs | 612% | 726 µs | $0.00054 – $0.0082 |
+| 40 | 69.5 µs | 411 µs | 341 µs | 492% | 1.23 ms | $0.00071 – $0.014 |
+| 80 | 121 µs | 572 µs | 451 µs | 371% | 1.90 ms | $0.00094 – $0.021 |
+| 160 | 230 µs | 843 µs | 612 µs | 266% | 2.10 ms | $0.0013 – $0.024 |
+| 320 | 448 µs | 1.44 ms | 995 µs | 222% | 1.52 ms | $0.0021 – $0.017 |
+| 640 | 750 µs | 2.79 ms | 2.05 ms | 273% | 1.78 ms | $0.0043 – $0.020 |
+| 1280 | 1.25 ms | 5.20 ms | 3.94 ms | 315% | 3.65 ms | $0.0082 – $0.041 |
+| 2560 | 2.32 ms | 10.6 ms | 8.31 ms | 358% | 8.23 ms | $0.017 – $0.092 |
+| 5120 | 4.67 ms | 22.2 ms | 17.6 ms | 376% | 17.5 ms | $0.037 – $0.197 |
+| 10240 | 9.34 ms | 46.8 ms | 37.5 ms | 402% | 37.9 ms | $0.078 – $0.426 |
 
-**How the total grows:** O(n) (linear), exponent 1.03 over 10 sizes.
+**How the total grows:** O(n) (linear), exponent 1.02 over 10 sizes.
 
 ## 2. Function by function
 
@@ -58,17 +58,17 @@ Every function the package exposes is measured on its own across the full size l
 
 | Function | Varies | Documented | Measured | Agreement | At 640 | At 10240 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `reconcileExceptions` | entry | O(n) | O(n) | ✅ matches | 315 µs | 3.70 ms |
-| `reconcileExceptions` | existing-records | O(n) | O(n log n) | 🟡 close (neighbouring class) | 48.9 µs | 1.17 ms |
-| `loadExceptionRegistry` | entry | O(n) | O(n) | ✅ matches | 501 µs | 6.03 ms |
-| `writeExceptionRegistry` | entry | O(n log n) | O(n) | 🟡 close (neighbouring class) | 1.43 ms | 24.6 ms |
-| `resolveExceptionPolicy` (glob-match) | entry | O(n) | O(n) | ✅ matches | 28.3 ms | 462 ms |
-| `resolveExceptionPolicy` (every-category) | entry | O(n) | O(n log n) | 🟡 close (neighbouring class) | 106 µs | 3.55 ms |
-| `evaluateExceptionRecord` | entry | O(n) | O(n) | ✅ matches | 55.4 ms | 873 ms |
-| `evaluateExceptionRecord` | rules | O(n) | O(n) | ✅ matches | 28.2 ms | 459 ms |
-| `validateExceptionPolicyConfig` | entry | O(n) | O(n log n) | 🟡 close (neighbouring class) | 58.0 µs | 2.95 ms |
-| `validateExceptionPolicyConfig` | valid-requirements | O(n) | O(n) | ✅ matches | 9.70 µs | 111 µs |
-| `hashRequirementFields` | entry | O(n) | O(n) | ✅ matches | 121 µs | 1.82 ms |
+| `reconcileExceptions` | entry | O(n) | O(n) | ✅ matches | 362 µs | 4.20 ms |
+| `reconcileExceptions` | existing-records | O(n) | O(n log n) | 🟡 close (neighbouring class) | 56.7 µs | 1.37 ms |
+| `loadExceptionRegistry` | entry | O(n) | O(n) | ✅ matches | 681 µs | 7.56 ms |
+| `writeExceptionRegistry` | entry | O(n log n) | O(n) | 🟡 close (neighbouring class) | 1.92 ms | 32.3 ms |
+| `resolveExceptionPolicy` (glob-match) | entry | O(n) | O(n) | ✅ matches | 40.0 ms | 599 ms |
+| `resolveExceptionPolicy` (every-category) | entry | O(n) | O(n log n) | 🟡 close (neighbouring class) | 154 µs | 4.72 ms |
+| `evaluateExceptionRecord` | entry | O(n) | O(n) | ✅ matches | 71.5 ms | 1.14 s |
+| `evaluateExceptionRecord` | rules | O(n) | O(n) | ✅ matches | 36.4 ms | 588 ms |
+| `validateExceptionPolicyConfig` | entry | O(n) | O(n log n) | 🟡 close (neighbouring class) | 85.2 µs | 3.58 ms |
+| `validateExceptionPolicyConfig` | valid-requirements | O(n) | O(n) | ✅ matches | 13.3 µs | 152 µs |
+| `hashRequirementFields` | entry | O(n) | O(n) | ✅ matches | 159 µs | 2.26 ms |
 
 ### `reconcileExceptions`
 
@@ -89,20 +89,20 @@ Every function the package exposes is measured on its own across the full size l
 
 **In the end-to-end run:** Called once per run, between reading and writing the registry, but not attributed: the end-to-end run reconciles a registry in which every finding matches, while this benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.
 
-**Measured: O(n)** (exponent 0.91, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.90, 10 sizes): ✅ matches.
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 79.6 µs | 97.4 µs | 255 µs | 117.8 KiB | 12,557 |
-| 40 | 53.5 µs | 57.8 µs | 143 µs | 97.6 KiB | 18,702 |
-| 80 | 65.0 µs | 66.8 µs | 193 µs | 120.4 KiB | 15,388 |
-| 160 | 84.1 µs | 86.2 µs | 226 µs | 158.7 KiB | 11,896 |
-| 320 | 126 µs | 132 µs | 340 µs | 237.1 KiB | 7,963 |
-| 640 | 315 µs | 395 µs | 937 µs | 656.2 KiB | 3,175 |
-| 1280 | 457 µs | 475 µs | 1.11 ms | 1.0 MiB | 2,191 |
-| 2560 | 799 µs | 829 µs | 1.41 ms | 2.1 MiB | 1,252 |
-| 5120 | 1.83 ms | 1.88 ms | 3.03 ms | 4.3 MiB | 546 |
-| 10240 | 3.70 ms | 3.89 ms | 4.33 ms | 8.6 MiB | 270 |
+| 20 | 112 µs | 166 µs | 405 µs | 115.6 KiB | 8,951 |
+| 40 | 78.2 µs | 120 µs | 293 µs | 99.2 KiB | 12,784 |
+| 80 | 72.8 µs | 78.2 µs | 217 µs | 120.4 KiB | 13,735 |
+| 160 | 104 µs | 106 µs | 316 µs | 159.3 KiB | 9,644 |
+| 320 | 140 µs | 145 µs | 395 µs | 237.1 KiB | 7,156 |
+| 640 | 362 µs | 595 µs | 1.09 ms | 656.2 KiB | 2,761 |
+| 1280 | 528 µs | 588 µs | 1.29 ms | 1.0 MiB | 1,895 |
+| 2560 | 1.04 ms | 1.08 ms | 2.55 ms | 2.1 MiB | 959 |
+| 5120 | 2.07 ms | 2.10 ms | 3.55 ms | 4.3 MiB | 482 |
+| 10240 | 4.20 ms | 4.32 ms | 5.49 ms | 8.6 MiB | 238 |
 
 ##### Varying `existing-records`
 
@@ -110,20 +110,20 @@ How many records the registry already holds.
 
 **Expected: O(n).** Each existing record is indexed once and checked for staleness once.
 
-**Measured: O(n log n)** (exponent 1.16, 10 sizes): 🟡 close (neighbouring class).
+**Measured: O(n log n)** (exponent 1.14, 10 sizes): 🟡 close (neighbouring class).
 
 | existing-records | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 8.53 µs | 8.93 µs | 33.2 µs | 17.0 KiB | 117,235 |
-| 40 | 8.97 µs | 9.39 µs | 35.3 µs | 16.3 KiB | 111,510 |
-| 80 | 11.2 µs | 12.2 µs | 38.8 µs | 20.5 KiB | 89,438 |
-| 160 | 16.7 µs | 17.3 µs | 55.1 µs | 28.6 KiB | 59,835 |
-| 320 | 27.0 µs | 29.8 µs | 80.4 µs | 48.1 KiB | 37,014 |
-| 640 | 48.9 µs | 50.4 µs | 140 µs | 86.7 KiB | 20,468 |
-| 1280 | 93.9 µs | 98.6 µs | 258 µs | 171.2 KiB | 10,644 |
-| 2560 | 202 µs | 207 µs | 546 µs | 329.7 KiB | 4,957 |
-| 5120 | 521 µs | 548 µs | 1.27 ms | 634.3 KiB | 1,921 |
-| 10240 | 1.17 ms | 1.20 ms | 3.00 ms | 1.3 MiB | 854 |
+| 20 | 11.3 µs | 12.1 µs | 44.8 µs | 17.0 KiB | 88,503 |
+| 40 | 11.3 µs | 12.0 µs | 43.2 µs | 16.3 KiB | 88,542 |
+| 80 | 14.1 µs | 15.1 µs | 51.7 µs | 20.5 KiB | 70,738 |
+| 160 | 19.9 µs | 21.5 µs | 68.8 µs | 28.6 KiB | 50,182 |
+| 320 | 31.8 µs | 35.9 µs | 105 µs | 48.2 KiB | 31,472 |
+| 640 | 56.7 µs | 59.6 µs | 176 µs | 86.8 KiB | 17,640 |
+| 1280 | 126 µs | 131 µs | 383 µs | 168.3 KiB | 7,960 |
+| 2560 | 233 µs | 258 µs | 641 µs | 329.7 KiB | 4,300 |
+| 5120 | 599 µs | 646 µs | 1.51 ms | 634.3 KiB | 1,671 |
+| 10240 | 1.37 ms | 1.41 ms | 3.53 ms | 1.3 MiB | 729 |
 
 ### `loadExceptionRegistry`
 
@@ -148,16 +148,16 @@ How many records the registry already holds.
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 103 µs | 121 µs | 254 µs | 11.6 KiB | 9,671 |
-| 40 | 215 µs | 257 µs | 686 µs | 18.2 KiB | 4,651 |
-| 80 | 125 µs | 131 µs | 254 µs | 29.4 KiB | 7,992 |
-| 160 | 251 µs | 325 µs | 797 µs | 53.8 KiB | 3,980 |
-| 320 | 296 µs | 329 µs | 922 µs | 101.3 KiB | 3,382 |
-| 640 | 501 µs | 594 µs | 1.09 ms | 196.3 KiB | 1,996 |
-| 1280 | 1.11 ms | 1.17 ms | 2.10 ms | 387.2 KiB | 897 |
-| 2560 | 1.95 ms | 2.36 ms | 3.10 ms | 767.2 KiB | 512 |
-| 5120 | 3.76 ms | 4.05 ms | 5.28 ms | 1.5 MiB | 266 |
-| 10240 | 6.03 ms | 6.32 ms | 7.74 ms | 3.0 MiB | 166 |
+| 20 | 237 µs | 281 µs | 820 µs | 12.4 KiB | 4,211 |
+| 40 | 227 µs | 301 µs | 586 µs | 18.1 KiB | 4,397 |
+| 80 | 174 µs | 189 µs | 356 µs | 29.6 KiB | 5,748 |
+| 160 | 263 µs | 388 µs | 972 µs | 53.9 KiB | 3,809 |
+| 320 | 342 µs | 425 µs | 827 µs | 101.1 KiB | 2,922 |
+| 640 | 681 µs | 736 µs | 1.30 ms | 196.5 KiB | 1,469 |
+| 1280 | 1.21 ms | 1.42 ms | 2.66 ms | 387.4 KiB | 826 |
+| 2560 | 2.33 ms | 2.74 ms | 3.73 ms | 767.4 KiB | 430 |
+| 5120 | 4.63 ms | 4.94 ms | 6.28 ms | 1.5 MiB | 216 |
+| 10240 | 7.56 ms | 9.21 ms | 9.63 ms | 3.0 MiB | 132 |
 
 ### `writeExceptionRegistry`
 
@@ -177,20 +177,20 @@ How many records the registry already holds.
 
 **In the end-to-end run:** Once per run, after reconciling, when the registry changed.
 
-**Measured: O(n)** (exponent 1.02, 10 sizes): 🟡 close (neighbouring class).
+**Measured: O(n)** (exponent 1.01, 10 sizes): 🟡 close (neighbouring class).
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 60.0 µs | 73.6 µs | 217 µs | 44.1 KiB | 16,658 |
-| 40 | 97.2 µs | 110 µs | 278 µs | 83.0 KiB | 10,284 |
-| 80 | 186 µs | 200 µs | 502 µs | 161.6 KiB | 5,377 |
-| 160 | 344 µs | 368 µs | 771 µs | 318.6 KiB | 2,905 |
-| 320 | 655 µs | 699 µs | 1.30 ms | 632.1 KiB | 1,526 |
-| 640 | 1.43 ms | 1.57 ms | 2.76 ms | 1.2 MiB | 700 |
-| 1280 | 2.62 ms | 2.75 ms | 4.05 ms | 2.5 MiB | 381 |
-| 2560 | 5.13 ms | 5.31 ms | 6.71 ms | 4.9 MiB | 195 |
-| 5120 | 10.4 ms | 10.6 ms | 12.3 ms | 9.8 MiB | 97 |
-| 10240 | 24.6 ms | 25.0 ms | 27.0 ms | 19.7 MiB | 41 |
+| 20 | 93.2 µs | 115 µs | 344 µs | 44.5 KiB | 10,731 |
+| 40 | 149 µs | 169 µs | 451 µs | 83.3 KiB | 6,722 |
+| 80 | 278 µs | 313 µs | 781 µs | 162.0 KiB | 3,602 |
+| 160 | 518 µs | 538 µs | 1.26 ms | 319.5 KiB | 1,931 |
+| 320 | 1.03 ms | 1.09 ms | 2.53 ms | 634.7 KiB | 973 |
+| 640 | 1.92 ms | 2.04 ms | 3.43 ms | 1.2 MiB | 520 |
+| 1280 | 3.60 ms | 3.69 ms | 5.22 ms | 2.5 MiB | 278 |
+| 2560 | 6.98 ms | 7.10 ms | 8.73 ms | 4.9 MiB | 143 |
+| 5120 | 14.1 ms | 14.4 ms | 16.1 ms | 9.8 MiB | 71 |
+| 10240 | 32.3 ms | 32.5 ms | 35.0 ms | 19.7 MiB | 31 |
 
 ### `resolveExceptionPolicy`
 
@@ -214,39 +214,39 @@ How many records the registry already holds.
 
 The category matches one glob rule.
 
-**Measured: O(n)** (exponent 1.01, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.99, 10 sizes): ✅ matches.
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 1.51 ms | 1.80 ms | 3.44 ms | 652.5 KiB | 660 |
-| 40 | 1.99 ms | 2.78 ms | 3.31 ms | 1.3 MiB | 502 |
-| 80 | 3.77 ms | 4.68 ms | 5.10 ms | 2.6 MiB | 265 |
-| 160 | 7.38 ms | 9.38 ms | 8.86 ms | 5.3 MiB | 136 |
-| 320 | 14.4 ms | 15.3 ms | 16.3 ms | 10.6 MiB | 69 |
-| 640 | 28.3 ms | 32.0 ms | 29.9 ms | 21.4 MiB | 35 |
-| 1280 | 56.4 ms | 57.8 ms | 58.5 ms | 43.7 MiB | 18 |
-| 2560 | 114 ms | 117 ms | 116 ms | 25.9 MiB | 9 |
-| 5120 | 231 ms | 232 ms | 235 ms | 54.2 MiB | 4 |
-| 10240 | 462 ms | 466 ms | 473 ms | 47.0 MiB | 2 |
+| 20 | 2.00 ms | 2.37 ms | 4.29 ms | 652.9 KiB | 501 |
+| 40 | 2.56 ms | 3.97 ms | 4.10 ms | 1.3 MiB | 390 |
+| 80 | 4.84 ms | 6.61 ms | 6.35 ms | 2.6 MiB | 206 |
+| 160 | 9.48 ms | 12.1 ms | 11.0 ms | 5.3 MiB | 105 |
+| 320 | 19.6 ms | 24.9 ms | 21.5 ms | 10.6 MiB | 51 |
+| 640 | 40.0 ms | 40.7 ms | 44.4 ms | 21.5 MiB | 25 |
+| 1280 | 72.6 ms | 73.7 ms | 74.8 ms | 43.7 MiB | 14 |
+| 2560 | 146 ms | 151 ms | 149 ms | 25.9 MiB | 7 |
+| 5120 | 302 ms | 303 ms | 313 ms | 54.2 MiB | 3 |
+| 10240 | 599 ms | 602 ms | 611 ms | 47.0 MiB | 2 |
 
 #### Variant `every-category`
 
 The category is `*`: every rule is combined with the stricter-of rule.
 
-**Measured: O(n log n)** (exponent 1.21, 10 sizes): 🟡 close (neighbouring class).
+**Measured: O(n log n)** (exponent 1.19, 10 sizes): 🟡 close (neighbouring class).
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 5.77 µs | 6.83 µs | 5.98 µs | 7.4 KiB | 173,340 |
-| 40 | 8.53 µs | 9.87 µs | 30.8 µs | 14.0 KiB | 117,300 |
-| 80 | 17.4 µs | 19.8 µs | 66.4 µs | 27.3 KiB | 57,493 |
-| 160 | 28.8 µs | 33.6 µs | 86.2 µs | 53.9 KiB | 34,715 |
-| 320 | 54.9 µs | 61.3 µs | 156 µs | 107.0 KiB | 18,216 |
-| 640 | 106 µs | 121 µs | 294 µs | 213.3 KiB | 9,438 |
-| 1280 | 427 µs | 439 µs | 1.09 ms | 516.0 KiB | 2,341 |
-| 2560 | 760 µs | 826 µs | 1.46 ms | 1.0 MiB | 1,316 |
-| 5120 | 1.70 ms | 1.85 ms | 3.09 ms | 2.1 MiB | 588 |
-| 10240 | 3.55 ms | 3.72 ms | 5.39 ms | 4.2 MiB | 281 |
+| 20 | 7.72 µs | 9.05 µs | 7.81 µs | 7.4 KiB | 129,576 |
+| 40 | 11.7 µs | 14.2 µs | 41.5 µs | 14.0 KiB | 85,309 |
+| 80 | 21.7 µs | 25.4 µs | 70.9 µs | 27.3 KiB | 46,126 |
+| 160 | 41.0 µs | 45.6 µs | 127 µs | 53.9 KiB | 24,363 |
+| 320 | 77.2 µs | 91.0 µs | 232 µs | 107.0 KiB | 12,951 |
+| 640 | 154 µs | 183 µs | 461 µs | 213.3 KiB | 6,500 |
+| 1280 | 538 µs | 588 µs | 1.33 ms | 516.0 KiB | 1,859 |
+| 2560 | 1.08 ms | 1.20 ms | 2.66 ms | 1.0 MiB | 923 |
+| 5120 | 2.23 ms | 2.58 ms | 3.87 ms | 2.1 MiB | 449 |
+| 10240 | 4.72 ms | 6.70 ms | 6.90 ms | 4.2 MiB | 212 |
 
 ### `evaluateExceptionRecord`
 
@@ -271,16 +271,16 @@ The category is `*`: every rule is combined with the stricter-of rule.
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 2.02 ms | 2.10 ms | 3.67 ms | 1.2 MiB | 494 |
-| 40 | 3.73 ms | 3.79 ms | 5.38 ms | 2.5 MiB | 268 |
-| 80 | 7.15 ms | 7.43 ms | 8.86 ms | 5.0 MiB | 140 |
-| 160 | 14.1 ms | 14.3 ms | 16.0 ms | 10.0 MiB | 71 |
-| 320 | 27.8 ms | 28.1 ms | 29.7 ms | 20.0 MiB | 36 |
-| 640 | 55.4 ms | 62.6 ms | 57.7 ms | 40.1 MiB | 18 |
-| 1280 | 112 ms | 113 ms | 114 ms | 16.1 MiB | 9 |
-| 2560 | 218 ms | 223 ms | 221 ms | 32.3 MiB | 5 |
-| 5120 | 436 ms | 441 ms | 439 ms | 707.4 KiB | 2 |
-| 10240 | 873 ms | 881 ms | 876 ms | 1.4 MiB | 1 |
+| 20 | 2.80 ms | 4.08 ms | 4.77 ms | 1.2 MiB | 357 |
+| 40 | 5.04 ms | 8.10 ms | 7.01 ms | 2.5 MiB | 198 |
+| 80 | 9.69 ms | 16.3 ms | 11.7 ms | 5.0 MiB | 103 |
+| 160 | 18.1 ms | 24.7 ms | 20.2 ms | 10.0 MiB | 55 |
+| 320 | 35.9 ms | 36.0 ms | 37.9 ms | 20.0 MiB | 28 |
+| 640 | 71.5 ms | 78.4 ms | 73.4 ms | 40.1 MiB | 14 |
+| 1280 | 147 ms | 149 ms | 149 ms | 16.1 MiB | 7 |
+| 2560 | 285 ms | 287 ms | 287 ms | 32.3 MiB | 4 |
+| 5120 | 565 ms | 568 ms | 568 ms | 707.4 KiB | 2 |
+| 10240 | 1.14 s | 1.14 s | 1.14 s | 1.4 MiB | 1 |
 
 ##### Varying `rules`
 
@@ -292,16 +292,16 @@ How many rules the policy group has.
 
 | rules | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 1.15 ms | 1.20 ms | 2.79 ms | 645.6 KiB | 871 |
-| 40 | 2.00 ms | 2.06 ms | 3.69 ms | 1.3 MiB | 499 |
-| 80 | 3.72 ms | 3.90 ms | 5.46 ms | 2.5 MiB | 268 |
-| 160 | 7.19 ms | 7.31 ms | 9.03 ms | 5.2 MiB | 139 |
-| 320 | 14.2 ms | 14.3 ms | 16.2 ms | 10.6 MiB | 70 |
-| 640 | 28.2 ms | 32.9 ms | 30.4 ms | 21.4 MiB | 35 |
-| 1280 | 56.4 ms | 56.6 ms | 58.5 ms | 43.6 MiB | 18 |
-| 2560 | 114 ms | 114 ms | 116 ms | 25.7 MiB | 9 |
-| 5120 | 229 ms | 229 ms | 232 ms | 53.9 MiB | 4 |
-| 10240 | 459 ms | 459 ms | 463 ms | 46.2 MiB | 2 |
+| 20 | 1.50 ms | 1.52 ms | 3.44 ms | 645.7 KiB | 669 |
+| 40 | 2.60 ms | 2.65 ms | 4.58 ms | 1.3 MiB | 384 |
+| 80 | 4.81 ms | 4.95 ms | 6.78 ms | 2.5 MiB | 208 |
+| 160 | 9.27 ms | 9.36 ms | 11.2 ms | 5.2 MiB | 108 |
+| 320 | 18.3 ms | 19.4 ms | 20.3 ms | 10.6 MiB | 55 |
+| 640 | 36.4 ms | 36.5 ms | 38.4 ms | 21.4 MiB | 28 |
+| 1280 | 72.2 ms | 73.4 ms | 74.3 ms | 43.6 MiB | 14 |
+| 2560 | 146 ms | 147 ms | 148 ms | 25.7 MiB | 7 |
+| 5120 | 294 ms | 295 ms | 297 ms | 53.9 MiB | 3 |
+| 10240 | 588 ms | 591 ms | 592 ms | 46.2 MiB | 2 |
 
 ### `validateExceptionPolicyConfig`
 
@@ -321,20 +321,20 @@ How many rules the policy group has.
 
 **In the end-to-end run:** Not part of the end-to-end operation, which reads and writes a registry.
 
-**Measured: O(n log n)** (exponent 1.35, 10 sizes): 🟡 close (neighbouring class).
+**Measured: O(n log n)** (exponent 1.28, 10 sizes): 🟡 close (neighbouring class).
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 4.22 µs | 9.73 µs | 4.33 µs | 9.3 KiB | 237,137 |
-| 40 | 5.31 µs | 6.67 µs | 20.6 µs | 8.4 KiB | 188,460 |
-| 80 | 8.62 µs | 9.06 µs | 29.1 µs | 16.2 KiB | 116,020 |
-| 160 | 16.0 µs | 16.8 µs | 49.6 µs | 31.8 KiB | 62,324 |
-| 320 | 29.8 µs | 30.9 µs | 86.3 µs | 63.1 KiB | 33,604 |
-| 640 | 58.0 µs | 60.0 µs | 166 µs | 127.6 KiB | 17,242 |
-| 1280 | 330 µs | 336 µs | 777 µs | 352.8 KiB | 3,027 |
-| 2560 | 652 µs | 665 µs | 1.34 ms | 694.2 KiB | 1,533 |
-| 5120 | 1.46 ms | 1.54 ms | 2.88 ms | 1.3 MiB | 686 |
-| 10240 | 2.95 ms | 3.06 ms | 4.52 ms | 2.7 MiB | 339 |
+| 20 | 5.80 µs | 14.6 µs | 5.95 µs | 9.3 KiB | 172,430 |
+| 40 | 7.50 µs | 9.03 µs | 29.3 µs | 8.4 KiB | 133,252 |
+| 80 | 12.5 µs | 15.7 µs | 43.2 µs | 16.2 KiB | 79,749 |
+| 160 | 23.4 µs | 24.3 µs | 75.8 µs | 31.8 KiB | 42,787 |
+| 320 | 43.9 µs | 52.3 µs | 134 µs | 63.1 KiB | 22,776 |
+| 640 | 85.2 µs | 89.3 µs | 259 µs | 127.7 KiB | 11,741 |
+| 1280 | 440 µs | 460 µs | 1.22 ms | 340.8 KiB | 2,274 |
+| 2560 | 804 µs | 816 µs | 1.61 ms | 694.2 KiB | 1,244 |
+| 5120 | 1.73 ms | 1.76 ms | 3.40 ms | 1.3 MiB | 578 |
+| 10240 | 3.58 ms | 3.67 ms | 5.43 ms | 2.7 MiB | 280 |
 
 ##### Varying `valid-requirements`
 
@@ -346,16 +346,16 @@ How many requirement names are valid.
 
 | valid-requirements | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 3.20 µs | 3.28 µs | 13.2 µs | 4.5 KiB | 312,760 |
-| 40 | 3.40 µs | 3.57 µs | 14.3 µs | 4.5 KiB | 293,899 |
-| 80 | 3.88 µs | 4.01 µs | 15.6 µs | 4.5 KiB | 257,872 |
-| 160 | 4.55 µs | 4.73 µs | 17.3 µs | 4.5 KiB | 219,813 |
-| 320 | 6.28 µs | 6.54 µs | 22.0 µs | 4.5 KiB | 159,282 |
-| 640 | 9.70 µs | 10.1 µs | 31.3 µs | 4.5 KiB | 103,139 |
-| 1280 | 16.9 µs | 17.3 µs | 50.2 µs | 4.5 KiB | 59,066 |
-| 2560 | 30.3 µs | 38.1 µs | 85.0 µs | 4.5 KiB | 32,970 |
-| 5120 | 56.8 µs | 59.0 µs | 161 µs | 4.5 KiB | 17,593 |
-| 10240 | 111 µs | 114 µs | 308 µs | 4.5 KiB | 8,986 |
+| 20 | 4.40 µs | 4.59 µs | 13.9 µs | 4.5 KiB | 227,051 |
+| 40 | 4.77 µs | 4.96 µs | 15.0 µs | 4.5 KiB | 209,696 |
+| 80 | 5.57 µs | 5.81 µs | 22.5 µs | 4.5 KiB | 179,452 |
+| 160 | 6.53 µs | 7.25 µs | 24.9 µs | 4.5 KiB | 153,125 |
+| 320 | 8.89 µs | 9.32 µs | 32.4 µs | 4.5 KiB | 112,498 |
+| 640 | 13.3 µs | 14.0 µs | 45.1 µs | 4.5 KiB | 75,293 |
+| 1280 | 22.1 µs | 23.0 µs | 71.3 µs | 4.5 KiB | 45,244 |
+| 2560 | 40.4 µs | 41.6 µs | 126 µs | 4.5 KiB | 24,728 |
+| 5120 | 75.7 µs | 78.7 µs | 237 µs | 4.5 KiB | 13,216 |
+| 10240 | 152 µs | 166 µs | 488 µs | 4.5 KiB | 6,564 |
 
 ### `hashRequirementFields`
 
@@ -374,50 +374,50 @@ How many requirement names are valid.
 
 **In the end-to-end run:** Not part of the end-to-end operation, which reads and writes a registry.
 
-**Measured: O(n)** (exponent 0.99, 10 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.97, 10 sizes): ✅ matches.
 
 | entrys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 9.47 µs | 11.6 µs | 9.71 µs | 3.7 KiB | 105,624 |
-| 40 | 13.4 µs | 14.8 µs | 13.6 µs | 6.3 KiB | 74,419 |
-| 80 | 22.7 µs | 24.3 µs | 94.3 µs | 11.6 KiB | 43,990 |
-| 160 | 36.4 µs | 38.9 µs | 130 µs | 22.3 KiB | 27,443 |
-| 320 | 63.7 µs | 71.6 µs | 195 µs | 44.7 KiB | 15,697 |
-| 640 | 121 µs | 129 µs | 342 µs | 91.0 KiB | 8,280 |
-| 1280 | 236 µs | 245 µs | 678 µs | 191.5 KiB | 4,234 |
-| 2560 | 504 µs | 638 µs | 1.26 ms | 360.0 KiB | 1,982 |
-| 5120 | 1.02 ms | 1.12 ms | 2.38 ms | 685.2 KiB | 982 |
-| 10240 | 1.82 ms | 1.87 ms | 3.31 ms | 1.3 MiB | 549 |
+| 20 | 12.4 µs | 14.1 µs | 12.6 µs | 3.6 KiB | 80,811 |
+| 40 | 18.3 µs | 19.6 µs | 18.5 µs | 6.3 KiB | 54,769 |
+| 80 | 31.2 µs | 33.0 µs | 103 µs | 11.7 KiB | 32,092 |
+| 160 | 56.6 µs | 61.3 µs | 224 µs | 22.4 KiB | 17,673 |
+| 320 | 88.6 µs | 106 µs | 282 µs | 45.0 KiB | 11,292 |
+| 640 | 159 µs | 190 µs | 468 µs | 92.1 KiB | 6,279 |
+| 1280 | 299 µs | 318 µs | 819 µs | 191.5 KiB | 3,340 |
+| 2560 | 568 µs | 765 µs | 1.40 ms | 360.0 KiB | 1,760 |
+| 5120 | 1.28 ms | 1.33 ms | 2.89 ms | 685.3 KiB | 784 |
+| 10240 | 2.26 ms | 2.34 ms | 3.96 ms | 1.3 MiB | 443 |
 
 ## 3. What makes up one end-to-end operation
 
 Each function's measured cost is multiplied by how many times one end-to-end operation calls it. A function measured on its own includes everything it calls. So where one attributed function calls another, the nested time is subtracted from the caller (its _exclusive_ time). Every moment of the operation then belongs to at most one row. Shares are measured against the whole operation with the package, a figure measured directly. They are not measured against the _added_ time, which is the small difference of two noisy medians. They are estimates (each function was measured separately); the remainder is shown as _unattributed_.
 
-**At 640 entrys** (whole operation: 2.20 ms)
+**At 640 entrys** (whole operation: 2.79 ms)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `write-exception-registry` | 1 | 1.43 ms | 1.43 ms | 65% |
-| `load-exception-registry` | 1 | 501 µs | 501 µs | 23% |
+| `write-exception-registry` | 1 | 1.92 ms | 1.92 ms | 69% |
+| `load-exception-registry` | 1 | 681 µs | 681 µs | 24% |
 | `reconcile-exceptions` | 0 | 0 | 0 | 0.0% |
 | `resolve-exception-policy` | 0 | 0 | 0 | 0.0% |
 | `evaluate-exception-record` | 0 | 0 | 0 | 0.0% |
 | `validate-exception-policy-config` | 0 | 0 | 0 | 0.0% |
 | `hash-requirement-fields` | 0 | 0 | 0 | 0.0% |
-| _unattributed_ |  |  | 272 µs | 12% |
+| _unattributed_ |  |  | 184 µs | 6.6% |
 
-**At 10240 entrys** (whole operation: 37.4 ms)
+**At 10240 entrys** (whole operation: 46.8 ms)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `write-exception-registry` | 1 | 24.6 ms | 24.6 ms | 66% |
-| `load-exception-registry` | 1 | 6.03 ms | 6.03 ms | 16% |
+| `write-exception-registry` | 1 | 32.3 ms | 32.3 ms | 69% |
+| `load-exception-registry` | 1 | 7.56 ms | 7.56 ms | 16% |
 | `reconcile-exceptions` | 0 | 0 | 0 | 0.0% |
 | `resolve-exception-policy` | 0 | 0 | 0 | 0.0% |
 | `evaluate-exception-record` | 0 | 0 | 0 | 0.0% |
 | `validate-exception-policy-config` | 0 | 0 | 0 | 0.0% |
 | `hash-requirement-fields` | 0 | 0 | 0 | 0.0% |
-| _unattributed_ |  |  | 6.80 ms | 18% |
+| _unattributed_ |  |  | 7.02 ms | 15% |
 
 ## Cost model
 
@@ -425,9 +425,9 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 
 ## Environment and method
 
-- Run: `2026-11-17T20:34:48.005Z` → `2026-11-17T20:35:39.711Z` (52 s), ci: CI (run 44167179680)
-- Machine: AMD EPYC 9V74 80-Core Processor, 4 logical core(s) (2 physical), 15983 MB RAM, linux/x64, Node v24.22.2, GitHub Actions
-- Git: `a818d5635be77d2a10710078525555624f69cf5c` on `fix/round7-gaps`
+- Run: `2026-12-28T09:48:59.589Z` → `2026-12-28T09:50:01.814Z` (62 s), ci: CI (run 52265679829)
+- Machine: AMD EPYC 7763 64-Core Processor, 4 logical core(s) (2 physical), 15983 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
+- Git: `649cd67e5bb494505e675f121d134c1df66e4e66` on `dependabot/npm_and_yarn/dev-dependencies-63ba07f656`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10240 entrys: One entry of the main input a helper reads, writes or judges: an exception record, a finding, a rule of a policy config, a requirement field or a classification. Each function says which. 640 is a very large registry.
 
 **Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware, and how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
