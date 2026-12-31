@@ -4,18 +4,18 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **40 checks** per operation, routing the work through `repo-contract` adds **28.7 ms** per operation. Against a bare-minimum baseline, that is **70% of the baseline**. Overall, it grows O(log n) with workload size (measured exponent 0.28). At list prices that is on the order of **~$0.001 – $0.1 per million operations** of compute.
+For a typical workload of **40 checks** per operation, routing the work through `repo-contract` adds **39.2 ms** per operation. Against a bare-minimum baseline, that is **72% of the baseline**. Overall, it grows O(log n) with workload size (measured exponent 0.30). At list prices that is on the order of **~$0.001 – $0.1 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
 | Cost | Typical (40 checks) | Largest (640 checks) |
 | --- | --- | --- |
-| Added latency per operation | 28.7 ms | 118 ms |
-| Added latency, relative to baseline | 70% | 279% |
-| Added CPU time per operation | 138 µs | 0 |
+| Added latency per operation | 39.2 ms | 161 ms |
+| Added latency, relative to baseline | 72% | 295% |
+| Added CPU time per operation | 55.0 µs | 0 |
 | Added memory per operation (heap delta) | 0 B | 0 B |
-| Compute cost per 1M operations (order of magnitude) | ~$0.001 – $0.1 | ~$0 – $0.1 |
-| Single-core throughput ceiling of the overhead alone | 35 ops/s | 8 ops/s |
+| Compute cost per 1M operations (order of magnitude) | ~$0.001 – $0.1 | ~$0 – $1 |
+| Single-core throughput ceiling of the overhead alone | 25 ops/s | 6 ops/s |
 | Shipped code parsed at every cold start (gzip) | 46.0 KiB | 46.0 KiB |
 
 ## 1. End-to-end: the package's total impact
@@ -40,15 +40,15 @@ The baseline is an empty or minimal function, so it costs almost nothing. The _r
 
 | checks | Baseline | With package | Added | Added vs baseline | Added CPU | Est. $ / 1M ops |
 | --- | --- | --- | --- | --- | --- | --- |
-| 10 | 41.0 ms | 64.1 ms | 22.7 ms | 55% | 0 | $0 – $0.047 |
-| 20 | 40.1 ms | 68.6 ms | 28.8 ms | 72% | 0 | $0 – $0.060 |
-| 40 | 41.3 ms | 70.3 ms | 28.7 ms | 70% | 138 µs | $0.0016 – $0.060 |
-| 80 | 44.6 ms | 83.7 ms | 38.8 ms | 87% | 60.0 µs | $0.00067 – $0.081 |
-| 160 | 38.8 ms | 90.1 ms | 50.4 ms | 130% | 0 | $0 – $0.105 |
-| 320 | 40.7 ms | 114 ms | 75.6 ms | 186% | 141 µs | $0.0016 – $0.157 |
-| 640 | 42.5 ms | 160 ms | 118 ms | 279% | 0 | $0 – $0.247 |
+| 10 | 53.3 ms | 87.7 ms | 34.8 ms | 65% | 0 | $0 – $0.072 |
+| 20 | 54.7 ms | 92.3 ms | 38.8 ms | 71% | 50.0 µs | $0.00056 – $0.081 |
+| 40 | 54.5 ms | 92.4 ms | 39.2 ms | 72% | 55.0 µs | $0.00062 – $0.082 |
+| 80 | 55.1 ms | 100 ms | 45.7 ms | 83% | 142 µs | $0.0016 – $0.095 |
+| 160 | 54.6 ms | 118 ms | 63.8 ms | 117% | 43.0 µs | $0.00048 – $0.133 |
+| 320 | 54.5 ms | 148 ms | 93.8 ms | 172% | 759 µs | $0.0085 – $0.195 |
+| 640 | 54.6 ms | 215 ms | 161 ms | 295% | 0 | $0 – $0.335 |
 
-**How the total grows:** O(log n) (logarithmic), exponent 0.28 over 7 sizes.
+**How the total grows:** O(log n) (logarithmic), exponent 0.30 over 7 sizes.
 
 ## 2. Function by function
 
@@ -56,7 +56,7 @@ Every function the package exposes is measured on its own across the full size l
 
 | Function | Varies | Documented | Measured | Agreement | At 40 | At 640 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `A one-check run in a fresh process (import, config load, runRepoContract)` | check | O(n) | O(log n) | 🟡 close (neighbouring class) | 71.7 ms | 162 ms |
+| `A one-check run in a fresh process (import, config load, runRepoContract)` | check | O(n) | O(log n) | 🟡 close (neighbouring class) | 91.8 ms | 215 ms |
 
 ### A one-check run in a fresh process (import, config load, runRepoContract)
 
@@ -81,35 +81,35 @@ Every function the package exposes is measured on its own across the full size l
 
 **In the end-to-end run:** This is the end-to-end operation itself.
 
-**Measured: O(log n)** (exponent 0.29, 7 sizes): 🟡 close (neighbouring class).
+**Measured: O(log n)** (exponent 0.30, 7 sizes): 🟡 close (neighbouring class).
 
 | checks | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 10 | 64.5 ms | 66.2 ms | 2.98 ms | 33.8 KiB | 16 |
-| 20 | 68.2 ms | 87.9 ms | 3.74 ms | 34.1 KiB | 15 |
-| 40 | 71.7 ms | 72.9 ms | 2.90 ms | 33.8 KiB | 14 |
-| 80 | 77.6 ms | 89.9 ms | 3.14 ms | 33.8 KiB | 13 |
-| 160 | 88.5 ms | 89.9 ms | 3.17 ms | 33.8 KiB | 11 |
-| 320 | 113 ms | 115 ms | 3.26 ms | 33.8 KiB | 9 |
-| 640 | 162 ms | 165 ms | 3.41 ms | 33.8 KiB | 6 |
+| 10 | 83.5 ms | 88.0 ms | 4.02 ms | 33.8 KiB | 12 |
+| 20 | 88.3 ms | 90.3 ms | 4.17 ms | 34.1 KiB | 11 |
+| 40 | 91.8 ms | 94.4 ms | 4.31 ms | 33.8 KiB | 11 |
+| 80 | 102 ms | 103 ms | 4.12 ms | 33.8 KiB | 10 |
+| 160 | 116 ms | 119 ms | 4.34 ms | 33.8 KiB | 9 |
+| 320 | 149 ms | 152 ms | 4.12 ms | 33.8 KiB | 7 |
+| 640 | 215 ms | 217 ms | 4.04 ms | 33.8 KiB | 5 |
 
 ## 3. What makes up one end-to-end operation
 
 Each function's measured cost is multiplied by how many times one end-to-end operation calls it. A function measured on its own includes everything it calls. So where one attributed function calls another, the nested time is subtracted from the caller (its _exclusive_ time). Every moment of the operation then belongs to at most one row. Shares are measured against the whole operation with the package, a figure measured directly. They are not measured against the _added_ time, which is the small difference of two noisy medians. They are estimates (each function was measured separately); the remainder is shown as _unattributed_.
 
-**At 40 checks** (whole operation: 70.3 ms)
+**At 40 checks** (whole operation: 92.4 ms)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `one-check-run` | 1 | 71.7 ms | 71.7 ms | 102% |
-| _unattributed_ |  |  | 0 | 0.0% |
+| `one-check-run` | 1 | 91.8 ms | 91.8 ms | 99% |
+| _unattributed_ |  |  | 558 µs | 0.6% |
 
-**At 640 checks** (whole operation: 160 ms)
+**At 640 checks** (whole operation: 215 ms)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `one-check-run` | 1 | 162 ms | 162 ms | 101% |
-| _unattributed_ |  |  | 0 | 0.0% |
+| `one-check-run` | 1 | 215 ms | 215 ms | 100% |
+| _unattributed_ |  |  | 141 µs | 0.1% |
 
 ## Cost model
 
@@ -117,9 +117,9 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 
 ## Environment and method
 
-- Run: `2026-12-31T19:50:31.506Z` → `2026-12-31T19:50:41.512Z` (10 s), ci: CI (run 53026047098)
-- Machine: Intel(R) Xeon(R) 6973P-C, 4 logical core(s) (2 physical), 15982 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
-- Git: `23ee86f551440fb7d25131ffb32edba01e05fda3` on `feat/mutation-queue-lease`
+- Run: `2026-12-31T21:53:27.620Z` → `2026-12-31T21:53:40.768Z` (13 s), ci: CI (run 53041470117)
+- Machine: INTEL(R) XEON(R) PLATINUM 8573C, 4 logical core(s) (2 physical), 15982 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
+- Git: `43a3eaa003c81667a40295e5916d58cbf73a07de` on `feat/mutation-queue-lease`
 - Sizes: 10, 20, 40, 80, 160, 320, 640 checks: One check declared in the config. This repository declares around forty; the ladder reaches 640 to show how config loading grows. It stops there because every sample starts a fresh process.
 
 **Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware. They also show how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).

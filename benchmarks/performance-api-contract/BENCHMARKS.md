@@ -4,17 +4,17 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **160 exports** per operation, routing the work through `repo-contract` adds **1.16 s** per operation. Against a bare-minimum baseline, that is **591× the baseline**. Overall, it grows O(n) with workload size (measured exponent 1.03). At list prices that is on the order of **~$1 – $10 per million operations** of compute.
+For a typical workload of **160 exports** per operation, routing the work through `repo-contract` adds **1.48 s** per operation. Against a bare-minimum baseline, that is **596× the baseline**. Overall, it grows O(n) with workload size (measured exponent 1.03). At list prices that is on the order of **~$1 – $10 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
 | Cost | Typical (160 exports) | Largest (1280 exports) |
 | --- | --- | --- |
-| Added latency per operation | 1.16 s | 9.16 s |
-| Added latency, relative to baseline | 591× baseline | 930× baseline |
-| Added CPU time per operation | 2.01 s | 15.2 s |
-| Added memory per operation (heap delta) | 100.0 MiB | 441.5 MiB |
-| Compute cost per 1M operations (order of magnitude) | ~$1 – $10 | ~$100 |
+| Added latency per operation | 1.48 s | 11.7 s |
+| Added latency, relative to baseline | 596× baseline | 925× baseline |
+| Added CPU time per operation | 2.42 s | 18.4 s |
+| Added memory per operation (heap delta) | 101.0 MiB | 76.2 MiB |
+| Compute cost per 1M operations (order of magnitude) | ~$1 – $10 | ~$10 – $100 |
 | Single-core throughput ceiling of the overhead alone | 1 ops/s | 0 ops/s |
 
 ## 1. End-to-end: the package's total impact
@@ -40,13 +40,13 @@ The baseline is an empty or minimal function, so it costs almost nothing. The _r
 
 | exports | Baseline | With package | Added | Added vs baseline | Added CPU | Est. $ / 1M ops |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20 | 405 µs | 137 ms | 137 ms | 339× baseline | 218 ms | $0.285 – $2.45 |
-| 40 | 596 µs | 261 ms | 260 ms | 438× baseline | 428 ms | $0.542 – $4.81 |
-| 80 | 1.08 ms | 504 ms | 503 ms | 468× baseline | 818 ms | $1.50 – $9.19 |
-| 160 | 1.97 ms | 1.16 s | 1.16 s | 591× baseline | 2.01 s | $2.42 – $22.63 |
-| 320 | 3.40 ms | 2.20 s | 2.20 s | 649× baseline | 3.67 s | $16.78 – $41.25 |
-| 640 | 6.48 ms | 4.53 s | 4.52 s | 699× baseline | 7.52 s | $26.15 – $84.50 |
-| 1280 | 9.86 ms | 9.17 s | 9.16 s | 930× baseline | 15.2 s | $65.82 – $170.83 |
+| 20 | 511 µs | 168 ms | 167 ms | 329× baseline | 262 ms | $0.349 – $2.94 |
+| 40 | 702 µs | 333 ms | 332 ms | 474× baseline | 531 ms | $0.692 – $5.97 |
+| 80 | 1.20 ms | 644 ms | 642 ms | 534× baseline | 980 ms | $1.92 – $11.02 |
+| 160 | 2.49 ms | 1.48 s | 1.48 s | 596× baseline | 2.42 s | $3.09 – $27.19 |
+| 320 | 4.47 ms | 2.89 s | 2.89 s | 647× baseline | 4.72 s | $6.01 – $53.10 |
+| 640 | 7.08 ms | 5.77 s | 5.77 s | 816× baseline | 8.99 s | $37.91 – $101.05 |
+| 1280 | 12.6 ms | 11.7 s | 11.7 s | 925× baseline | 18.4 s | $24.29 – $207.29 |
 
 **How the total grows:** O(n) (linear), exponent 1.03 over 7 sizes.
 
@@ -56,9 +56,9 @@ Every function the package exposes is measured on its own across the full size l
 
 | Function | Varies | Documented | Measured | Agreement | At 160 | At 1280 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `loadApiModel (both API descriptions)` | export | O(n) | O(n) | ✅ matches | 26.2 ms | 136 ms |
-| `normalizeApiPackage` | export | O(n log n) | O(n) | 🟡 close (neighbouring class) | 882 µs | 5.62 ms |
-| `classifyContractChanges (with type-assignability probing)` | export | O(n) | O(n) | ✅ matches | 1.06 s | 8.57 s |
+| `loadApiModel (both API descriptions)` | export | O(n) | O(n) | ✅ matches | 34.9 ms | 177 ms |
+| `normalizeApiPackage` | export | O(n log n) | O(n) | 🟡 close (neighbouring class) | 1.23 ms | 7.37 ms |
+| `classifyContractChanges (with type-assignability probing)` | export | O(n) | O(n) | ✅ matches | 1.39 s | 11.5 s |
 
 ### loadApiModel (both API descriptions)
 
@@ -78,17 +78,17 @@ Every function the package exposes is measured on its own across the full size l
 
 **In the end-to-end run:** Once per API check, loading both the baseline and the current API description (this function loads both).
 
-**Measured: O(n)** (exponent 0.75, 7 sizes): ✅ matches.
+**Measured: O(n)** (exponent 0.73, 7 sizes): ✅ matches.
 
 | exports | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 5.93 ms | 7.39 ms | 23.2 ms | 1.6 MiB | 169 |
-| 40 | 10.8 ms | 11.7 ms | 41.8 ms | 2.9 MiB | 92 |
-| 80 | 16.7 ms | 18.3 ms | 54.1 ms | 5.5 MiB | 60 |
-| 160 | 26.2 ms | 27.9 ms | 67.5 ms | 10.5 MiB | 38 |
-| 320 | 40.4 ms | 47.8 ms | 83.8 ms | 20.0 MiB | 25 |
-| 640 | 72.0 ms | 79.0 ms | 142 ms | 38.6 MiB | 14 |
-| 1280 | 136 ms | 147 ms | 238 ms | 24.9 MiB | 7 |
+| 20 | 8.74 ms | 10.5 ms | 33.5 ms | 1.6 MiB | 114 |
+| 40 | 15.4 ms | 16.0 ms | 57.9 ms | 2.9 MiB | 65 |
+| 80 | 23.2 ms | 26.4 ms | 73.3 ms | 5.5 MiB | 43 |
+| 160 | 34.9 ms | 36.0 ms | 88.0 ms | 10.5 MiB | 29 |
+| 320 | 54.4 ms | 65.3 ms | 111 ms | 20.0 MiB | 18 |
+| 640 | 93.4 ms | 103 ms | 183 ms | 38.5 MiB | 11 |
+| 1280 | 177 ms | 187 ms | 302 ms | 24.8 MiB | 6 |
 
 ### normalizeApiPackage
 
@@ -108,17 +108,17 @@ Every function the package exposes is measured on its own across the full size l
 
 **In the end-to-end run:** Once per API check, normalizing both the baseline and the current model (this function normalizes both).
 
-**Measured: O(n)** (exponent 0.82, 7 sizes): 🟡 close (neighbouring class).
+**Measured: O(n)** (exponent 0.72, 7 sizes): 🟡 close (neighbouring class).
 
 | exports | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 240 µs | 275 µs | 491 µs | 65.2 KiB | 4,163 |
-| 40 | 388 µs | 448 µs | 957 µs | 127.1 KiB | 2,578 |
-| 80 | 613 µs | 806 µs | 1.35 ms | 247.4 KiB | 1,631 |
-| 160 | 882 µs | 1.36 ms | 2.20 ms | 492.1 KiB | 1,134 |
-| 320 | 1.60 ms | 2.57 ms | 4.63 ms | 986.4 KiB | 627 |
-| 640 | 3.00 ms | 6.03 ms | 11.1 ms | 1.8 MiB | 333 |
-| 1280 | 5.62 ms | 9.00 ms | 21.7 ms | 3.6 MiB | 178 |
+| 20 | 408 µs | 441 µs | 1.30 ms | 65.7 KiB | 2,451 |
+| 40 | 659 µs | 721 µs | 1.57 ms | 128.8 KiB | 1,517 |
+| 80 | 1.10 ms | 4.16 ms | 4.08 ms | 252.4 KiB | 912 |
+| 160 | 1.23 ms | 2.02 ms | 4.17 ms | 492.1 KiB | 813 |
+| 320 | 2.09 ms | 3.52 ms | 7.47 ms | 986.5 KiB | 478 |
+| 640 | 3.94 ms | 4.21 ms | 15.2 ms | 1.8 MiB | 254 |
+| 1280 | 7.37 ms | 8.39 ms | 29.1 ms | 3.6 MiB | 136 |
 
 ### classifyContractChanges (with type-assignability probing)
 
@@ -147,35 +147,35 @@ Every function the package exposes is measured on its own across the full size l
 
 | exports | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
-| 20 | 114 ms | 119 ms | 177 ms | 53.7 MiB | 9 |
-| 40 | 235 ms | 240 ms | 385 ms | 97.4 MiB | 4 |
-| 80 | 446 ms | 456 ms | 700 ms | 178.5 MiB | 2 |
-| 160 | 1.06 s | 1.12 s | 1.79 s | 84.3 MiB | 1 |
-| 320 | 2.06 s | 2.16 s | 3.32 s | 440.4 MiB | 0 |
-| 640 | 4.29 s | 4.35 s | 7.07 s | 226.0 MiB | 0 |
-| 1280 | 8.57 s | 8.62 s | 14.1 s | 359.8 MiB | 0 |
+| 20 | 147 ms | 155 ms | 218 ms | 53.7 MiB | 7 |
+| 40 | 311 ms | 314 ms | 481 ms | 97.4 MiB | 3 |
+| 80 | 614 ms | 619 ms | 925 ms | 178.4 MiB | 2 |
+| 160 | 1.39 s | 1.40 s | 2.21 s | 85.1 MiB | 1 |
+| 320 | 2.77 s | 2.78 s | 4.28 s | 414.3 MiB | 0 |
+| 640 | 5.66 s | 5.76 s | 8.93 s | 375.1 MiB | 0 |
+| 1280 | 11.5 s | 11.5 s | 18.0 s | 337.0 MiB | 0 |
 
 ## 3. What makes up one end-to-end operation
 
 Each function's measured cost is multiplied by how many times one end-to-end operation calls it. A function measured on its own includes everything it calls. So where one attributed function calls another, the nested time is subtracted from the caller (its _exclusive_ time). Every moment of the operation then belongs to at most one row. Shares are measured against the whole operation with the package, a figure measured directly. They are not measured against the _added_ time, which is the small difference of two noisy medians. They are estimates (each function was measured separately); the remainder is shown as _unattributed_.
 
-**At 160 exports** (whole operation: 1.16 s)
+**At 160 exports** (whole operation: 1.48 s)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `classify-contract-changes` | 1 | 1.06 s | 1.06 s | 91% |
-| `load-api-model` | 1 | 26.2 ms | 26.2 ms | 2.3% |
-| `normalize-api-package` | 1 | 882 µs | 882 µs | 0.1% |
-| _unattributed_ |  |  | 72.7 ms | 6.3% |
+| `classify-contract-changes` | 1 | 1.39 s | 1.39 s | 94% |
+| `load-api-model` | 1 | 34.9 ms | 34.9 ms | 2.4% |
+| `normalize-api-package` | 1 | 1.23 ms | 1.23 ms | 0.1% |
+| _unattributed_ |  |  | 54.1 ms | 3.6% |
 
-**At 1280 exports** (whole operation: 9.17 s)
+**At 1280 exports** (whole operation: 11.7 s)
 
 | Function | Calls / operation | Time if called that often | Exclusive time | Share of operation |
 | --- | --- | --- | --- | --- |
-| `classify-contract-changes` | 1 | 8.57 s | 8.57 s | 93% |
-| `load-api-model` | 1 | 136 ms | 136 ms | 1.5% |
-| `normalize-api-package` | 1 | 5.62 ms | 5.62 ms | 0.1% |
-| _unattributed_ |  |  | 455 ms | 5.0% |
+| `classify-contract-changes` | 1 | 11.5 s | 11.5 s | 98% |
+| `load-api-model` | 1 | 177 ms | 177 ms | 1.5% |
+| `normalize-api-package` | 1 | 7.37 ms | 7.37 ms | 0.1% |
+| _unattributed_ |  |  | 8.79 ms | 0.1% |
 
 ## Cost model
 
@@ -183,9 +183,9 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 
 ## Environment and method
 
-- Run: `2026-12-31T19:46:59.287Z` → `2026-12-31T19:49:56.481Z` (177 s), ci: CI (run 53026047098)
-- Machine: Intel(R) Xeon(R) 6973P-C, 4 logical core(s) (2 physical), 15982 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
-- Git: `23ee86f551440fb7d25131ffb32edba01e05fda3` on `feat/mutation-queue-lease`
+- Run: `2026-12-31T21:49:03.786Z` → `2026-12-31T21:52:48.228Z` (224 s), ci: CI (run 53041470117)
+- Machine: INTEL(R) XEON(R) PLATINUM 8573C, 4 logical core(s) (2 physical), 15982 MB RAM, linux/x64, Node v24.24.0, GitHub Actions
+- Git: `43a3eaa003c81667a40295e5916d58cbf73a07de` on `feat/mutation-queue-lease`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280 exports: One exported function in the package's public API. 160 is a mid-sized library's surface; the ladder reaches 1,280. It stops there, not at 10,240, because every size compiles a real synthetic TypeScript package and runs API Extractor over it. This takes minutes at the largest sizes.
 
 **Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware. They also show how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
