@@ -17,6 +17,9 @@ import { requireBuilt } from "../helpers/dist-built.js"
  * resolves or executes "repo-contract" itself. So these cases invoke the one packed `bin` from the
  * single shared install below, against disposable scratch directories.
  */
+/** The environment without GITHUB_ACTIONS, so a run prints in CI what it prints in a terminal. */
+const PLAIN_ENV = { ...process.env, GITHUB_ACTIONS: undefined }
+
 describe("consumer init (packed tarball)", () => {
   requireBuilt(["index.js"])
   let consumerDir: string
@@ -37,7 +40,7 @@ describe("consumer init (packed tarball)", () => {
   })
 
   function runInit(cwd: string, args: string[] = ["init"]) {
-    return spawnSync(binPath, args, { cwd, encoding: "utf8" })
+    return spawnSync(binPath, args, { cwd, encoding: "utf8", env: PLAIN_ENV })
   }
 
   function scratchDir(prefix: string): string {
@@ -142,7 +145,7 @@ describe("consumer init (packed tarball)", () => {
       // is that each produces a well-formed `[PASS]`/`[FAIL]` line with a rationale. The original
       // bug crashed instead, with an uncaught ERR_MODULE_NOT_FOUND or
       // InvalidRepoContractConfigError stack trace (asserted against below).
-      const runResult = runNpm(["run", "contract"], { cwd: dir })
+      const runResult = runNpm(["run", "contract"], { cwd: dir, env: PLAIN_ENV })
       expect(runResult.stderr).not.toContain("InvalidRepoContractConfigError")
       expect(runResult.stderr).not.toContain("Cannot find package")
       expect(runResult.stdout).toMatch(/\[(PASS|FAIL)\] typecheck:/)
@@ -180,7 +183,7 @@ describe("consumer init (packed tarball)", () => {
       expect(init.status, init.stderr).toBe(0)
       // The second run finds reports/ and its files from the first: Prettier must still skip them.
       for (const attempt of [1, 2]) {
-        const run = runNpm(["run", "contract"], { cwd: dir })
+        const run = runNpm(["run", "contract"], { cwd: dir, env: PLAIN_ENV })
         const stdout = run.stdout ?? ""
         const lines = stdout.split("\n").filter((line) => line.startsWith("["))
         expect(lines, `run ${String(attempt)}:\n${stdout}`).toEqual([
@@ -356,7 +359,11 @@ describe("consumer init (packed tarball)", () => {
       JSON.stringify({ name: "trial", version: "0.0.0" }),
     )
 
-    const result = spawnSync(binPath, ["run", "--tier", "basic"], { cwd: dir, encoding: "utf8" })
+    const result = spawnSync(binPath, ["run", "--tier", "basic"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: PLAIN_ENV,
+    })
     // None of the tier's tools is installed here, so the verdict fails, each check naming its fix.
     expect(result.status).toBe(1)
     for (const check of [
@@ -381,7 +388,11 @@ describe("consumer init (packed tarball)", () => {
     const dir = scratchDir("repo-contract-init-bad-command-")
     writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x" }))
 
-    const result = spawnSync(binPath, ["frobnicate"], { cwd: dir, encoding: "utf8" })
+    const result = spawnSync(binPath, ["frobnicate"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: PLAIN_ENV,
+    })
     expect(result.status).toBe(2)
     expect(result.stderr).toContain("unknown command 'frobnicate'")
     expect(result.stderr).toContain("repo-contract --help")

@@ -221,7 +221,7 @@ export function expand(key, pattern, files) {
         file.endsWith(after) &&
         file.length > before.length + after.length,
     )
-    .map((file) => key.replace("*", file.slice(before.length, file.length - after.length)))
+    .map((file) => key.replaceAll("*", () => file.slice(before.length, file.length - after.length)))
     .sort()
 }
 

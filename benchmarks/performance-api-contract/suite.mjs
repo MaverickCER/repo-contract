@@ -30,14 +30,14 @@ const [
   compatibilityClassifier,
   schemaVersionConsistency,
   typeAssignability,
-  apiExtractorModel,
+  apiContractCheck,
 ] = await Promise.all([
   import(path.join(engineBase, "extractor-adapter.ts")),
   import(path.join(engineBase, "model-normalizer.ts")),
   import(path.join(engineBase, "compatibility-classifier.ts")),
   import(path.join(engineBase, "schema-version-consistency.ts")),
   import(path.join(engineBase, "type-assignability.ts")),
-  import("@microsoft/api-extractor-model"),
+  import(path.join(engineBase, "check.ts")),
 ])
 
 /** Compiling and extracting a synthetic package is expensive, so each size is built once and shared. */
@@ -46,28 +46,6 @@ function createFixture(n) {
   if (!fixtureCache.has(n))
     fixtureCache.set(n, generateApiContractFixture(n, fixturesRoot, repoRoot))
   return fixtureCache.get(n)
-}
-
-/** Mirrors internal-package-contract's own check.ts `getExcerptForPosition` (not exported there). */
-function createExcerpt(item, position, parameterIndex) {
-  const { ApiParameterListMixin, ApiReturnTypeMixin, ApiPropertyItem, ApiVariable, ApiTypeAlias } =
-    apiExtractorModel
-  switch (position) {
-    case "parameter":
-      return ApiParameterListMixin.isBaseClassOf(item) && parameterIndex !== undefined
-        ? item.parameters[parameterIndex]?.parameterTypeExcerpt
-        : undefined
-    case "return":
-      return ApiReturnTypeMixin.isBaseClassOf(item) ? item.returnTypeExcerpt : undefined
-    case "property":
-      return item instanceof ApiPropertyItem ? item.propertyTypeExcerpt : undefined
-    case "variable":
-      return item instanceof ApiVariable ? item.variableTypeExcerpt : undefined
-    case "type-alias":
-      return item instanceof ApiTypeAlias ? item.typeExcerpt : undefined
-    default:
-      return undefined
-  }
 }
 
 async function loadPair(n) {
@@ -102,30 +80,18 @@ function classify(prepared) {
   const currentRefIndex = typeAssignability.buildReferenceIndex(currentPkg)
   const baselineItemIndex = typeAssignability.buildItemIndex(baselinePkg)
   const currentItemIndex = typeAssignability.buildItemIndex(currentPkg)
-  const resolveAssignability = (query) => {
-    const oldItem = baselineItemIndex.get(query.oldCanonicalReference)
-    const newItem = currentItemIndex.get(query.newCanonicalReference)
-    if (!oldItem || !newItem) return "unknown"
-    const oldExcerpt = createExcerpt(oldItem, query.position, query.parameterIndex)
-    const newExcerpt = createExcerpt(newItem, query.position, query.parameterIndex)
-    if (!oldExcerpt || !newExcerpt) return "unknown"
-    const freeTypeParameterNames = new Set([
-      ...typeAssignability.freeTypeParameterNamesFor(oldItem),
-      ...typeAssignability.freeTypeParameterNamesFor(newItem),
-    ])
-    return typeAssignability.checkAssignability(
+  const resolveAssignability = (query) =>
+    apiContractCheck.resolveAssignabilityQuery(
       {
         baselineDts,
         currentDts,
         baselineRefIndex,
         currentRefIndex,
-        oldExcerpt,
-        newExcerpt,
-        freeTypeParameterNames,
+        baselineItemIndex,
+        currentItemIndex,
       },
-      query.direction,
+      query,
     )
-  }
   const { changes } = compatibilityClassifier.classifyContractChanges(
     baselineNormalized,
     currentNormalized,

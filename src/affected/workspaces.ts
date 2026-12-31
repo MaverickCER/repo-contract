@@ -78,7 +78,10 @@ function pnpmPatterns(yaml: string): string[] {
  * @returns The glob without a leading `./` or a trailing `/`.
  */
 function normalize(pattern: string): string {
-  return pattern.replace(/^\.\//, "").replace(/\/+$/, "")
+  // Cut at the last segment that has text: a `/+$` pattern takes quadratic time on a long run of slashes.
+  const segments = pattern.replace(/^\.\//, "").split("/")
+  const last = segments.map((segment) => segment !== "").lastIndexOf(true)
+  return segments.slice(0, last + 1).join("/")
 }
 
 /**

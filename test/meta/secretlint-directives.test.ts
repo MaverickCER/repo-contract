@@ -77,7 +77,7 @@ function readDirectives(file: string, text: string, pattern: RegExp): Directive[
           ? ""
           : options
               .slice(cut + 2)
-              .replace(/(\*\/|-->)\s*$/, "")
+              .replace(/(\*\/|--!?>)\s*$/, "")
               .trim(),
     })
   }

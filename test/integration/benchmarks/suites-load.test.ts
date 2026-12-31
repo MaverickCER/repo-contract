@@ -10,6 +10,8 @@ import { assertScratchDir } from "../../helpers/scratch-dir.js"
 // The benchmark kit refuses to load a suite whose documentation breaks its rules (a sentence over 25 words, a missing
 // explanation). `npm run benchmark` then fails before it measures anything, and nothing else in the gate loads the
 // suites. This loads every suite the benchmark runner lists through the kit's own `--check`, which measures nothing.
+// `--check` calls no case, so a suite that calls a function its dependency renamed would still load. The quick suites
+// therefore also run every case once at the typical size.
 const root = fileURLToPath(new URL("../../..", import.meta.url))
 const benchmarks = path.join(root, "benchmarks")
 const require = createRequire(path.join(root, "package.json"))
@@ -38,6 +40,9 @@ function checkSuite(suite: string): { status: number | null; output: string } {
   return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
 
+/** Too slow to run here, at over a minute. Its cases call this package's own API, which the unit tests cover. */
+const SLOW_SUITES: ReadonlySet<string> = new Set(["performance-checks"])
+
 const probe = assertScratchDir(mkdtempSync(path.join(tmpdir(), "rc-suites-load-")))
 afterAll(() => {
   rmSync(probe, { recursive: true, force: true })
@@ -63,6 +68,24 @@ describe("the benchmark suites", () => {
         /Suite for repo-contract is valid: \d+ documented function\(s\), \d+ sizes\./,
       )
       expect(status).toBe(0)
+    },
+    TIMEOUT_MS,
+  )
+
+  it.each(listRunnerSuites().filter((name) => !SLOW_SUITES.has(name)))(
+    "runs every case of %s at the typical size",
+    (name) => {
+      const suite = path.join(benchmarks, name, "suite.mjs")
+      const out = path.join(probe, name)
+      const result = spawnSync(
+        process.execPath,
+        [tsx, runSuite, suite, "--quick", "--typical-only", "--out", out],
+        { cwd: root, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } },
+      )
+      const output = `${result.stdout}${result.stderr}`
+      expect(output).not.toContain("benchmark case(s) failed")
+      expect(output).toContain(`Wrote ${path.join(out, "results.json")}`)
+      expect(result.status).toBe(0)
     },
     TIMEOUT_MS,
   )

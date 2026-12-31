@@ -42,7 +42,7 @@ const CONTEXT = "https://openvex.dev/ns/v0.2.0"
  * @returns Its package URL, with the scope's `@` percent-encoded as the purl spec requires.
  */
 function npmPurl(name: string): string {
-  return `pkg:npm/${name.replace("@", "%40")}`
+  return `pkg:npm/${name.replaceAll("@", "%40")}`
 }
 
 /**

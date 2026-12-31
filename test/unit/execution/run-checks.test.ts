@@ -85,12 +85,12 @@ describe("runChecks", () => {
     const waitForFlag = [
       "const fs = require('node:fs')",
       "const started = Date.now()",
-      `const tick = () => fs.existsSync(${JSON.stringify(flag)}) || Date.now() - started > 10000`,
+      "const tick = () => fs.existsSync(process.argv[1]) || Date.now() - started > 10000",
       "  ? process.stdout.write('slow') : setTimeout(tick, 20)",
       "tick()",
     ].join("\n")
     const checks: CheckSchema = {
-      slow: { run: [process.execPath, "-e", waitForFlag], policy: okPolicy },
+      slow: { run: [process.execPath, "-e", waitForFlag, flag], policy: okPolicy },
       fast: { run: [process.execPath, "-e", "process.stdout.write('fast')"], policy: okPolicy },
     }
     const seen: [string, string][] = []

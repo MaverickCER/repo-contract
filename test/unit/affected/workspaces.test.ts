@@ -461,3 +461,13 @@ describe("renderWorkspaceSummary", () => {
     )
   })
 })
+
+describe("readWorkspaces on a hostile pattern", () => {
+  it("reads a pattern with a long run of slashes in linear time", () => {
+    // The bound is far above the milliseconds this takes. A quadratic scan of the run takes over a minute.
+    const started = performance.now()
+    const workspaces = [`${"/".repeat(200_000)}a`]
+    expect(layoutOf({ "package.json": JSON.stringify({ workspaces }) }).workspaces).toEqual([])
+    expect(performance.now() - started).toBeLessThan(5000)
+  })
+})
