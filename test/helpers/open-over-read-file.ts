@@ -13,3 +13,14 @@ export function openOver(read: (file: string, encoding?: string) => Promise<unkn
       close: () => Promise.resolve(),
     })
 }
+
+/**
+ * The `realpath` that goes with {@link openOver}. Windows has no no-follow flag, so there the code
+ * compares the opened file's real path with the expected one. These files are not links, so each path
+ * is its own real path.
+ * @param file - the path asked about.
+ * @returns the same path.
+ */
+export function realpathOver(file: string): Promise<string> {
+  return Promise.resolve(file)
+}

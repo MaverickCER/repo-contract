@@ -91,8 +91,8 @@ describe("tsconfig.declarations.json", () => {
     expect(status).toBe(0)
     const listed = output
       .split("\n")
-      .map((line) => line.trim())
-      // A declaration may import types from a .ts file, which the program then reads too; only
+      .map((line) => path.normalize(line.trim()))
+      // TypeScript prints forward slashes on every system. A declaration may import types from a .ts file, which the program then reads too; only
       // declaration files are compared.
       .filter((line) => line.startsWith(`${ROOT}${path.sep}`) && !line.includes("node_modules"))
       .filter((line) => /\.d\.m?ts$/.test(line))

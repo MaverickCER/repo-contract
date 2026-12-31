@@ -7,8 +7,8 @@ import { fakeCheckEvidence, fakeContext } from "../presets/fixtures.js"
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
 // The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
 vi.mock("node:fs/promises", async () => {
-  const { openOver } = await import("../../helpers/open-over-read-file.js")
-  return { readFile, open: openOver(readFile) }
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, open: openOver(readFile), realpath: realpathOver }
 })
 
 const WRAPPED_RESULT = { outcome: "fail", rationale: "publint found 2 problems." } as const

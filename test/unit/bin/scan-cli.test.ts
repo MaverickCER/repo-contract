@@ -1,3 +1,4 @@
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import * as ts from "typescript"
 import { parseScanArgs, runScanCommand } from "../../../bin/scan-command.mjs"
@@ -320,7 +321,7 @@ describe("runScanCommand", () => {
       }),
     )
     expect(code).toBe(0)
-    expect(dirs).toEqual(["/work/sub"])
+    expect(dirs).toEqual([path.resolve("/work/sub")])
     expect(JSON.parse(out.join(""))).toEqual({
       usedTs: true,
       sources: ["lib"],
@@ -380,7 +381,7 @@ describe("runScanCommand", () => {
       base({ argv: ["--cwd", "sub"], checkDirectory: (dir: string) => void seen.push(dir) }),
       spec({ scan: () => Promise.resolve({}) }),
     )
-    expect(seen).toEqual(["/work/sub"])
+    expect(seen).toEqual([path.resolve("/work/sub")])
   })
 
   it("exits 1 with an install hint when the project's TypeScript cannot be loaded", async () => {
@@ -394,7 +395,7 @@ describe("runScanCommand", () => {
     )
     expect(code).toBe(1)
     expect(err.join("")).toBe(
-      "repo-contract demo: could not load TypeScript from /work: Cannot find module 'typescript'\nInstall it with: npm install --save-dev typescript\n",
+      `repo-contract demo: could not load TypeScript from ${path.resolve("/work")}: Cannot find module 'typescript'\nInstall it with: npm install --save-dev typescript\n`,
     )
   })
 

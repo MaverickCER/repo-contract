@@ -9,8 +9,8 @@ import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
 const { readFile, stat } = vi.hoisted(() => ({ readFile: vi.fn(), stat: vi.fn() }))
 // The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
 vi.mock("node:fs/promises", async () => {
-  const { openOver } = await import("../../helpers/open-over-read-file.js")
-  return { readFile, stat, open: openOver(readFile) }
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, stat, open: openOver(readFile), realpath: realpathOver }
 })
 
 beforeEach(() => {

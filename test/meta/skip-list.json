@@ -310,6 +310,11 @@
     "condition": "process.platform === \"win32\""
   },
   {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "closes every handle it opened after a failure",
+    "condition": "process.platform === \"win32\""
+  },
+  {
     "file": "test/unit/helpers/no-follow.test.ts",
     "title": "refuses a link with ELOOP",
     "condition": "process.platform === \"win32\""
@@ -348,6 +353,16 @@
     "file": "test/unit/helpers/write-file-atomically.test.ts",
     "title": "rethrows the creation error itself when the directory refuses new files",
     "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/presets/github-actions.test.ts",
+    "title": "reads zizmor findings when it is on the path",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/presets/github-actions.test.ts",
+    "title": "fails when zizmor exits with an unexpected status",
+    "condition": "process.platform === \"win32\""
   },
   {
     "file": "test/unit/presets/shared/check-files.test.ts",

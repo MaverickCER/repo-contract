@@ -9,11 +9,11 @@ import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
 // The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
 vi.mock("node:fs/promises", async () => {
-  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
   // No report on disk: stat rejects as the file system does for a missing file, with an own ENOENT code.
   const stat = () =>
     Promise.reject(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))
-  return { readFile, stat, open: openOver(readFile) }
+  return { readFile, stat, open: openOver(readFile), realpath: realpathOver }
 })
 
 beforeEach(() => {

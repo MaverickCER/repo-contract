@@ -317,7 +317,8 @@ describe("createGithubActionsCheck scanner: companion tools", () => {
     expect((JSON.parse(spawned.stdout) as { ok: boolean }).ok).toBe(true)
   })
 
-  it("reads zizmor findings when it is on the path", () => {
+  // The stand-in is a shell script on PATH, which Windows cannot start by that name.
+  it.skipIf(process.platform === "win32")("reads zizmor findings when it is on the path", () => {
     counter += 1
     const bin = path.join(root, `bin-${String(counter)}`)
     mkdirSync(bin)
@@ -345,14 +346,17 @@ describe("createGithubActionsCheck scanner: companion tools", () => {
     ])
   })
 
-  it("fails when zizmor exits with an unexpected status", () => {
-    counter += 1
-    const bin = path.join(root, `bin-${String(counter)}`)
-    mkdirSync(bin)
-    writeFileSync(path.join(bin, "zizmor"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
-    const report = scan({ "ci.yml": CLEAN }, { zizmor: "auto" }, { PATH: bin })
-    expect(report).toEqual({ ok: false, error: "zizmor exited with status 1: (no output)" })
-  })
+  it.skipIf(process.platform === "win32")(
+    "fails when zizmor exits with an unexpected status",
+    () => {
+      counter += 1
+      const bin = path.join(root, `bin-${String(counter)}`)
+      mkdirSync(bin)
+      writeFileSync(path.join(bin, "zizmor"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
+      const report = scan({ "ci.yml": CLEAN }, { zizmor: "auto" }, { PATH: bin })
+      expect(report).toEqual({ ok: false, error: "zizmor exited with status 1: (no output)" })
+    },
+  )
 })
 
 describe("createGithubActionsCheck preset: options", () => {

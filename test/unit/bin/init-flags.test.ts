@@ -546,11 +546,11 @@ describe("init --ci", () => {
 
 describe("workflow templates", () => {
   const example = readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "../../../examples/ci/contract.yml"),
+    path.join(import.meta.dirname, "../../../examples/ci/contract.yml"),
     "utf8",
   )
   const ownCi = readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "../../../.github/workflows/ci.yml"),
+    path.join(import.meta.dirname, "../../../.github/workflows/ci.yml"),
     "utf8",
   )
   const pins = (text: string) =>

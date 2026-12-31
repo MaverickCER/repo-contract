@@ -10,12 +10,13 @@ import { fakeCheckEvidence, fakeContext } from "./fixtures.js"
  */
 const files = vi.hoisted(() => ({ text: "", mtimeMs: 0 }))
 vi.mock("node:fs/promises", async (original) => {
-  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
   const readFile = () => Promise.resolve(files.text)
   return {
     ...(await original<typeof FsPromises>()),
     readFile,
     open: openOver(readFile),
+    realpath: realpathOver,
     stat: () => Promise.resolve({ mtimeMs: files.mtimeMs }),
   }
 })

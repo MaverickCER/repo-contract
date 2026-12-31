@@ -35,7 +35,7 @@ import { requireBuilt } from "../helpers/dist-built.js"
  * README's checks block inside a config. Each is the generator's or the page's own text.
  */
 
-const REPO_ROOT = realpathSync(fileURLToPath(new URL("../../", import.meta.url)))
+const REPO_ROOT = realpathSync.native(fileURLToPath(new URL("../../", import.meta.url)))
 const TYPESCRIPT_FLOOR = "typescript@~5.8.0"
 const TYPES_NODE_FLOOR = "@types/node@22"
 const ENTRY_POINTS = [
@@ -92,7 +92,7 @@ function filesOutside(consumerDir: string, project = "tsconfig.json"): string[] 
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.startsWith("/") || /^[A-Za-z]:[\\/]/.test(line))
-    .map((file) => realpathSync(file))
+    .map((file) => realpathSync.native(file))
     .filter((file) => !file.startsWith(consumerDir + path.sep))
 }
 
@@ -181,8 +181,9 @@ describe("consumer types (packed tarball)", () => {
 
   beforeAll(() => {
     const fixture = createConsumerFixture("repo-contract-consumer-types-")
-    // On macOS the temp folder is a link (/var -> /private/var): compare real paths only.
-    consumerDir = realpathSync(fixture.consumerDir)
+    // On macOS the temp folder is a link (/var -> /private/var), and on Windows its name can be the short form
+    // (RUNNER~1), which only the native call expands: compare native real paths only.
+    consumerDir = realpathSync.native(fixture.consumerDir)
     tarballPath = fixture.tarballPath
     installOrThrow(consumerDir, [tarballPath, TYPESCRIPT_FLOOR])
     writeTsconfig({
@@ -232,7 +233,7 @@ describe("consumer types (packed tarball)", () => {
 
   it("catches a leak: typeRoots pointed at the repo loads the repo's @types/node", () => {
     expect(filesOutside(consumerDir, "tsconfig.leak.json")).toContain(
-      realpathSync(path.join(REPO_ROOT, "node_modules", "@types", "node", "index.d.ts")),
+      realpathSync.native(path.join(REPO_ROOT, "node_modules", "@types", "node", "index.d.ts")),
     )
   }, 120_000)
 

@@ -20,6 +20,30 @@ import { requireBuilt } from "../helpers/dist-built.js"
 /** The environment without GITHUB_ACTIONS, so a run prints in CI what it prints in a terminal. */
 const PLAIN_ENV = { ...process.env, GITHUB_ACTIONS: undefined }
 
+/**
+ * Follows GUIDE.md "Supplying spawn and env" for Windows, where Node starts no `.cmd` shim: installs cross-spawn and
+ * passes it in the generated config in place of Node's own `spawn`.
+ * @param dir - The project `init` wrote to.
+ */
+function useCrossSpawn(dir: string): void {
+  const installed = runNpm(["install", "--save-dev", "cross-spawn@8"], { cwd: dir })
+  expect(installed.status, installed.stderr ?? "").toBe(0)
+  const file = path.join(dir, "repo-contract.config.mts")
+  const generated = readFileSync(file, "utf8")
+  const config = generated
+    .replace(
+      'import { spawn } from "node:child_process"',
+      'import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn"',
+    )
+    .replace("\n  spawn,\n", "\n  spawn: crossSpawn,\n  killProcessTree: crossSpawnSync,\n")
+  expect(config).not.toContain("node:child_process")
+  expect(config).toContain("spawn: crossSpawn,")
+  writeFileSync(file, config)
+}
+
+/** GUIDE.md's step for this system between `init` and the first run. macOS and Linux run what `init` wrote as it is. */
+const applySpawnStep = process.platform === "win32" ? useCrossSpawn : (): void => undefined
+
 describe("consumer init (packed tarball)", () => {
   requireBuilt(["index.js"])
   let consumerDir: string
@@ -181,6 +205,7 @@ describe("consumer init (packed tarball)", () => {
       expect(installed.status).toBe(0)
       const init = runInit(dir, ["init", "--preset", "basic", "--install"])
       expect(init.status, init.stderr).toBe(0)
+      applySpawnStep(dir)
       // The second run finds reports/ and its files from the first: Prettier must still skip them.
       for (const attempt of [1, 2]) {
         const run = runNpm(["run", "contract"], { cwd: dir, env: PLAIN_ENV })

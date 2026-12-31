@@ -17,8 +17,8 @@ const { readFile, lstat } = vi.hoisted(() => ({
   lstat: () => Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
 }))
 vi.mock("node:fs/promises", async () => {
-  const { openOver } = await import("../../helpers/open-over-read-file.js")
-  return { readFile, lstat, open: openOver(readFile) }
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, lstat, open: openOver(readFile), realpath: realpathOver }
 })
 
 const REPORT = "reports/mutation/mutation.json"

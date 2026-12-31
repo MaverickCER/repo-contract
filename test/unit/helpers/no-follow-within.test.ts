@@ -85,7 +85,10 @@ describe("readRegularFileWithin", () => {
   it("rejects a regular file where a directory is expected", async () => {
     await writeFile(path.join(dir, "a"), "x")
     await expect(readRegularFileWithin(dir, "a/b.json")).rejects.toMatchObject({
-      code: expect.stringMatching(/^(ENOTDIR|ELOOP)$/) as string,
+      // Windows opens the whole path in one step and calls anything on the way that is no directory missing.
+      code: expect.stringMatching(
+        process.platform === "win32" ? /^ENOENT$/ : /^(ENOTDIR|ELOOP)$/,
+      ) as string,
     })
   })
 
@@ -182,14 +185,18 @@ describe("readRegularFileWithin", () => {
     await mkdir(path.join(dir, "a"))
     await writeFile(path.join(dir, "a", "c.json"), "{}")
     await readRegularFileWithin(dir, "a/c.json")
-    expect(race.closes.length).toBeGreaterThanOrEqual(3)
+    expect(race.closes.length).toBeGreaterThanOrEqual(process.platform === "win32" ? 1 : 3)
     for (const { close } of race.closes) expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it("closes every handle it opened after a failure", async () => {
-    await mkdir(path.join(dir, "a"))
-    await readRegularFileWithin(dir, "a/absent.json").catch(() => undefined)
-    expect(race.closes.length).toBeGreaterThanOrEqual(2)
-    for (const { close } of race.closes) expect(close).toHaveBeenCalledTimes(1)
-  })
+  // On Windows the only open is the one that fails, so there is no handle to close.
+  it.skipIf(process.platform === "win32")(
+    "closes every handle it opened after a failure",
+    async () => {
+      await mkdir(path.join(dir, "a"))
+      await readRegularFileWithin(dir, "a/absent.json").catch(() => undefined)
+      expect(race.closes.length).toBeGreaterThanOrEqual(2)
+      for (const { close } of race.closes) expect(close).toHaveBeenCalledTimes(1)
+    },
+  )
 })

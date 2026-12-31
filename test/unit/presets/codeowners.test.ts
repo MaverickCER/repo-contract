@@ -229,7 +229,8 @@ describe("codeowners preset: the real script", () => {
       {
         CODEOWNERS: "/CODEOWNERS @a\n/my\\ file.txt @a\n/a\\*b.txt @a",
         "my file.txt": "",
-        "a*b.txt": "",
+        // Windows allows no `*` in a file name; the file the pattern must not match exists everywhere.
+        ...(process.platform === "win32" ? {} : { "a*b.txt": "" }),
         "axb.txt": "",
       },
       coverage,

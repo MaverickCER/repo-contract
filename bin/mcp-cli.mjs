@@ -7,6 +7,7 @@
 // reads the environment itself; the entry point supplies `exec`.
 
 import { randomBytes } from "node:crypto"
+import path from "node:path"
 import { checkDirectory } from "./cli-options.mjs"
 
 /** The modern protocol revisions this server serves statelessly, per request. */
@@ -445,7 +446,7 @@ export async function runMcp(input) {
     )
     return 2
   }
-  const cwd = parsed.cwd === undefined ? input.cwd : resolveFrom(input.cwd, parsed.cwd)
+  const cwd = parsed.cwd === undefined ? input.cwd : path.resolve(input.cwd, parsed.cwd)
   const directoryProblem = await (input.checkDirectory ?? checkDirectory)(cwd)
   if (directoryProblem !== undefined) {
     input.stderr(`repo-contract mcp: ${directoryProblem}\n`)
@@ -607,14 +608,4 @@ export async function runMcp(input) {
   for (const controller of running.values()) controller.abort()
   await Promise.all(pending)
   return 0
-}
-
-/**
- * @param {string} base - An absolute folder.
- * @param {string} dir - A folder, absolute or relative to `base`.
- * @returns {string} `dir` resolved against `base`. Never throws.
- */
-function resolveFrom(base, dir) {
-  if (dir.startsWith("/") || /^[A-Za-z]:[\\/]/.test(dir)) return dir
-  return `${base.replace(/[\\/]+$/, "")}/${dir}`
 }

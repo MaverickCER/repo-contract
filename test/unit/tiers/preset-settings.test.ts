@@ -17,11 +17,11 @@ const { readFile, lstat } = vi.hoisted(() => ({
   lstat: () => Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
 }))
 vi.mock("node:fs/promises", async () => {
-  const { openOver } = await import("../../helpers/open-over-read-file.js")
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
   // No report on disk: stat rejects as the file system does for a missing file, with an own ENOENT code.
   const stat = () =>
     Promise.reject(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))
-  return { readFile, lstat, stat, open: openOver(readFile) }
+  return { readFile, lstat, stat, open: openOver(readFile), realpath: realpathOver }
 })
 
 beforeEach(() => {
