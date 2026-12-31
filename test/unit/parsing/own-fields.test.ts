@@ -126,6 +126,21 @@ describe("parseOwnJson", () => {
     expect(Array.isArray(value.a.b)).toBe(true)
     expect(parseOwnJson("3")).toBe(3)
   })
+
+  it("keeps an own __proto__ key as data, not as a prototype", () => {
+    const value = parseOwnJson('{"__proto__":{"a":1}}') as object
+    expect(Object.getPrototypeOf(value)).toBeNull()
+    expect(Object.keys(value)).toEqual(["__proto__"])
+  })
+
+  it("reads null, inside a list and an object too", () => {
+    expect(parseOwnJson("null")).toBeNull()
+    expect(JSON.stringify(parseOwnJson('{"a":null,"b":[null]}'))).toBe('{"a":null,"b":[null]}')
+  })
+
+  it("refuses text that is not JSON", () => {
+    expect(() => parseOwnJson("{")).toThrow(SyntaxError)
+  })
 })
 
 describe("ownEntry", () => {

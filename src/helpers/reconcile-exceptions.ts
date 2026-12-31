@@ -143,29 +143,24 @@ export function reconcileExceptions<TFinding, TRecord extends { readonly id: str
  * Rebuilds one record with a canonical key order: `id`, `version`, `justification`, then every
  * other own key in code-unit order. Records are flat (scalars and scalar arrays). A nested
  * metadata object would keep its inner keys in insertion order until this function is extended.
- * Keys are copied with `Object.defineProperty`, so an own `"__proto__"` key survives as a plain
- * data property. The setter would drop it, and the prototype is never mutated.
+ * The new object has no prototype, so an own `"__proto__"` key survives as a plain data property.
+ * With one, the setter would drop it.
  * @param record - The record to reorder.
  * @param record.id - Its id, written first.
  * @returns A new object with the same entries in canonical key order.
  */
 function canonicalRecord(record: { readonly id: string }): Record<string, unknown> {
-  // Typed as `unknown` values: a record typed with an interface still holds any JSON value.
-  const entries: readonly (readonly [string, unknown])[] = Object.entries(record)
-  const values = new Map(entries)
   const ordered: Record<string, unknown> = {
     id: record.id,
     version: undefined,
     justification: undefined,
   }
+  // With no prototype there is no `__proto__` setter, so that key is stored like any other.
+  Object.setPrototypeOf(ordered, null)
+  // Typed as `unknown` values: a record typed with an interface still holds any JSON value.
+  const values: Readonly<Record<string, unknown>> = { ...record }
   // A key named above keeps its place and gets its value here. JSON leaves out one that has none.
-  for (const key of [...values.keys()].sort()) {
-    // `Object.defineProperty`, not `ordered[key] = ...`, so an own `"__proto__"` key is stored as
-    // a plain enumerable data property instead of being swallowed by the prototype setter. The
-    // resulting object is only serialized and discarded, so leaving `writable`/`configurable` at
-    // their `false` defaults is fine.
-    Object.defineProperty(ordered, key, { value: values.get(key), enumerable: true })
-  }
+  for (const key of Object.keys(record).sort()) ordered[key] = values[key]
   return ordered
 }
 
