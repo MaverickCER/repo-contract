@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { gitSpawnEnv } from "./git-env.js"
+import { createGitSpawnEnv } from "./git-env.js"
 
 const execFileAsync = promisify(execFile)
 
@@ -39,7 +39,7 @@ interface RawDiffFile {
  *   `"unknown"` when it fails.
  * @param args - Arguments to pass to the `git` executable.
  * @param cwd - Directory to run the command in. It is authoritative regardless of the calling
- * process's ambient git context. `gitSpawnEnv()` (see git-env.ts) strips any inherited
+ * process's ambient git context. `createGitSpawnEnv()` (see git-env.ts) strips any inherited
  * `GIT_DIR`/`GIT_WORK_TREE`, which would otherwise override `cwd`-based repository resolution
  * entirely. Git sets `GIT_DIR` when it invokes a hook from a worktree of a bare repository,
  * which is this repository's pre-push setup.
@@ -49,7 +49,7 @@ export async function runGit(args: readonly string[], cwd: string): Promise<stri
   try {
     const { stdout } = await execFileAsync("git", args as string[], {
       cwd,
-      env: gitSpawnEnv(),
+      env: createGitSpawnEnv(),
       maxBuffer: 512 * 1024 * 1024,
     })
     return stdout
@@ -106,14 +106,14 @@ export function parseNumstatCounts(line: string): {
   readonly linesRemoved: number
 } {
   const [addedRaw, removedRaw] = line.split("\t")
-  return { linesAdded: toCount(addedRaw), linesRemoved: toCount(removedRaw) }
+  return { linesAdded: parseCount(addedRaw), linesRemoved: parseCount(removedRaw) }
 }
 
 /**
  * @param raw - one numstat count column: a base-10 integer, `-` for a binary file, or `undefined` for a malformed line.
  * @returns the parsed count, or `0` for `-`, an absent column, or anything that doesn't parse to a finite number.
  */
-function toCount(raw: string | undefined): number {
+function parseCount(raw: string | undefined): number {
   if (raw === "-" || raw === undefined) return 0
   const value = Number(raw)
   return Number.isFinite(value) ? value : 0

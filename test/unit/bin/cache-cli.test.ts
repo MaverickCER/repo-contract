@@ -26,8 +26,8 @@ function memoryStore(): CacheStore & { files: Map<string, string> } {
 
 const KEYS = ["1", "2", "3"].map((digit) => digit.repeat(64))
 
-async function seed(store: CacheStore, now: () => Date): Promise<void> {
-  const cache = createCache({ store, mode: "read-write", now })
+async function seed(store: CacheStore, getNow: () => number): Promise<void> {
+  const cache = createCache({ store, mode: "read-write", getNow })
   await cache.store({ check: "tests", key: KEYS[0]!, inputs: {}, value: 1, durationMs: 1 })
   await cache.store({ check: "lint", key: KEYS[1]!, inputs: {}, value: 1, durationMs: 1 })
 }
@@ -36,7 +36,7 @@ async function invoke(
   argv: string[],
   options: {
     store?: ReturnType<typeof memoryStore>
-    now?: () => Date
+    getNow?: () => number
     files?: Record<string, string>
   } = {},
 ): Promise<{
@@ -64,7 +64,7 @@ async function invoke(
       return store
     },
     readFile: (file: string) => Promise.resolve(options.files?.[file]),
-    now: options.now ?? (() => new Date("2026-11-10T00:00:00.000Z")),
+    getNow: options.getNow ?? (() => Date.parse("2026-11-10T00:00:00.000Z")),
   })
   return { code, stdout: out.join(""), stderr: err.join(""), dirs, store }
 }
@@ -203,7 +203,7 @@ describe("runCache", () => {
 
     it("lists entries, size, unreadable entries and each check", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date("2026-11-01T00:00:00.000Z"))
+      await seed(store, () => Date.parse("2026-11-01T00:00:00.000Z"))
       store.files.set("index/lint/bad.json", "junk")
       const result = await invoke(["stats"], { store })
       expect(result.code).toBe(0)
@@ -236,7 +236,7 @@ describe("runCache", () => {
 
     it("prints a versioned JSON document", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date("2026-11-01T00:00:00.000Z"))
+      await seed(store, () => Date.parse("2026-11-01T00:00:00.000Z"))
       const result = await invoke(["stats", "--json"], { store })
       const report = JSON.parse(result.stdout) as Record<string, unknown>
       expect(report).toMatchObject({
@@ -252,7 +252,7 @@ describe("runCache", () => {
   describe("clear", () => {
     it("removes everything and says how many", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date())
+      await seed(store, () => Date.now())
       expect(await invoke(["clear"], { store })).toMatchObject({
         code: 0,
         stdout: "Removed 2 entries\n",
@@ -276,7 +276,7 @@ describe("runCache", () => {
 
     it("prints JSON", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date())
+      await seed(store, () => Date.now())
       expect(JSON.parse((await invoke(["clear", "--json"], { store })).stdout)).toEqual({
         schemaVersion: 1,
         removed: 2,
@@ -287,11 +287,11 @@ describe("runCache", () => {
   describe("prune", () => {
     it("removes entries older than --max-age and keeps newer ones", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date("2026-11-01T00:00:00.000Z"))
+      await seed(store, () => Date.parse("2026-11-01T00:00:00.000Z"))
       await createCache({
         store,
         mode: "read-write",
-        now: () => new Date("2026-11-09T00:00:00.000Z"),
+        getNow: () => Date.parse("2026-11-09T00:00:00.000Z"),
       }).store({ check: "tests", key: KEYS[2]!, inputs: {}, value: 1, durationMs: 1 })
       const result = await invoke(["prune", "--max-age", "7d"], { store })
       expect(result).toMatchObject({ code: 0, stdout: "Removed 2 entries\n" })
@@ -300,7 +300,7 @@ describe("runCache", () => {
 
     it("keeps only the newest --max-entries", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date("2026-11-01T00:00:00.000Z"))
+      await seed(store, () => Date.parse("2026-11-01T00:00:00.000Z"))
       expect((await invoke(["prune", "--max-entries", "1"], { store })).stdout).toBe(
         "Removed 1 entry\n",
       )
@@ -308,7 +308,7 @@ describe("runCache", () => {
 
     it("removes unreadable entries even without a limit", async () => {
       const store = memoryStore()
-      await seed(store, () => new Date("2026-11-01T00:00:00.000Z"))
+      await seed(store, () => Date.parse("2026-11-01T00:00:00.000Z"))
       store.files.set("index/lint/bad.json", "junk")
       expect((await invoke(["prune"], { store })).stdout).toBe("Removed 1 entry\n")
       expect(store.files.size).toBe(2)
@@ -340,7 +340,7 @@ describe("runCache", () => {
         remove: () => Promise.resolve(),
         list: () => Promise.reject(new Error("EACCES: permission denied")),
       }),
-      now: () => new Date(),
+      getNow: () => Date.now(),
     })
     expect(code).toBe(1)
     expect(out).toEqual([])
@@ -362,7 +362,7 @@ describe("runCache", () => {
         const thrown: unknown = "boom"
         throw thrown
       },
-      now: () => new Date(),
+      getNow: () => Date.now(),
     })
     expect(code).toBe(1)
     expect(err.join("")).toBe("repo-contract cache: failed: boom\n")
@@ -376,7 +376,7 @@ describe("cache why", () => {
     const cache = createCache({
       store,
       mode: "read-write",
-      now: () => new Date("2026-11-09T00:00:00.000Z"),
+      getNow: () => Date.parse("2026-11-09T00:00:00.000Z"),
     })
     return cache
       .store({ check: "tests", key: KEY, inputs, value: 1, durationMs: 1 })

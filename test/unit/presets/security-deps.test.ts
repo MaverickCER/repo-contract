@@ -1,5 +1,9 @@
+import { existsSync } from "node:fs"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { securityDeps } from "../../../src/presets/security-deps.js"
+import { createSecurityDepsCheck } from "../../../src/presets/security-deps.js"
 import { fakeContext, fakeCheckEvidence } from "./fixtures.js"
 
 function withVulns(
@@ -20,37 +24,68 @@ function withVulns(
   }
 }
 
-describe("securityDeps preset", () => {
+describe("createSecurityDepsCheck preset", () => {
+  it("writes its registry under the check's cwd, where npm audit ran", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "rc-security-deps-cwd-"))
+    const registry = ".repo-contract/exceptions/rc-cwd-probe.json"
+    try {
+      const result = await createSecurityDepsCheck({ registry }).policy(
+        fakeContext(
+          fakeCheckEvidence({
+            cwd: dir,
+            output: { format: "json", success: true, value: withVulns({}) },
+          }),
+        ),
+      )
+      expect(result.outcome).toBe("pass")
+      expect(JSON.parse(await readFile(path.join(dir, registry), "utf8"))).toEqual({
+        exceptions: [],
+      })
+      expect(existsSync(registry)).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it("shells out to npm audit --omit=dev --json", () => {
-    expect(securityDeps().run).toEqual(["npm", "audit", "--omit=dev", "--json"])
+    expect(createSecurityDepsCheck().run).toEqual([
+      "npm",
+      "audit",
+      "--omit=dev",
+      "--offline=false",
+      "--json",
+    ])
   })
 
   it("fails when output could not be parsed as JSON", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "bad" } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "npm audit output could not be parsed as JSON.",
     })
   })
 
   it("fails when output is entirely absent (not just success: false)", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(fakeCheckEvidence({ output: undefined })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "npm audit output could not be parsed as JSON.",
     })
   })
 
   it("fails when metadata.vulnerabilities is missing", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: {} } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "npm audit produced no vulnerability summary.",
     })
   })
@@ -62,18 +97,19 @@ describe("securityDeps preset", () => {
   ])(
     "fails with the invalid-report-data rationale (never throws) when the parsed value is %s",
     async (_label, value) => {
-      const result = await securityDeps().policy(
+      const result = await createSecurityDepsCheck().policy(
         fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value } })),
       )
       expect(result).toEqual({
         outcome: "fail",
+        fix: expect.anything() as unknown,
         rationale: "npm audit produced invalid JSON report data.",
       })
     },
   )
 
   it("passes with the exact rationale when every severity count is 0", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(
         fakeCheckEvidence({ output: { format: "json", success: true, value: withVulns({}) } }),
       ),
@@ -86,7 +122,7 @@ describe("securityDeps preset", () => {
   })
 
   it("fails (not passes) when a severity count is missing from the summary: NaN must not read as 0", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -104,7 +140,7 @@ describe("securityDeps preset", () => {
   })
 
   it("fails when npm audit itself timed out rather than misreporting it as a parse failure", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null, output: undefined })),
     )
     expect(result.outcome).toBe("fail")
@@ -112,7 +148,7 @@ describe("securityDeps preset", () => {
   })
 
   it("warns when only info-severity findings remain", async () => {
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: { format: "json", success: true, value: withVulns({ info: 3 }) },
@@ -127,7 +163,7 @@ describe("securityDeps preset", () => {
     // Distinct, non-overlapping magnitudes: any single severity's count
     // being dropped, double-counted, or subtracted instead of added would
     // produce a total other than 15.
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -159,7 +195,7 @@ describe("securityDeps preset", () => {
         "alpha-pkg": { severity: "low", isDirect: true, range: ">=1.0.0", fixAvailable: true },
       },
     }
-    const result = await securityDeps().policy(
+    const result = await createSecurityDepsCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
 
@@ -172,5 +208,94 @@ describe("securityDeps preset", () => {
         "- zeta-pkg: unknown (direct); no automatic fix available",
       ].join("\n"),
     )
+  })
+
+  const SEVERITIES = ["info", "low", "moderate", "high", "critical"] as const
+  it.each(SEVERITIES)(
+    'fails (not passes) when the "%s" count is missing from the summary',
+    async (severity) => {
+      const summary = Object.fromEntries(
+        SEVERITIES.filter((other) => other !== severity).map((other) => [other, 0]),
+      )
+      const result = await createSecurityDepsCheck().policy(
+        fakeContext(
+          fakeCheckEvidence({
+            output: {
+              format: "json",
+              success: true,
+              value: { metadata: { vulnerabilities: summary } },
+            },
+          }),
+        ),
+      )
+      expect(result).toEqual({
+        outcome: "fail",
+        fix: expect.anything() as unknown,
+        rationale: `npm audit's vulnerability summary is missing a numeric "${severity}" count, so the report could not be evaluated.`,
+      })
+    },
+  )
+
+  it("fails (not passes) when a count is NaN: a number that is not finite is not a count", async () => {
+    const result = await createSecurityDepsCheck().policy(
+      fakeContext(
+        fakeCheckEvidence({
+          output: { format: "json", success: true, value: withVulns({ high: Number.NaN }) },
+        }),
+      ),
+    )
+    expect(result.outcome).toBe("fail")
+    expect(result.rationale).toContain('numeric "high" count')
+  })
+
+  it("prints unknown for a severity that is not a string, and no range for an empty one", async () => {
+    const report = {
+      metadata: { vulnerabilities: { info: 0, low: 1, moderate: 0, high: 0, critical: 0 } },
+      vulnerabilities: {
+        "odd-pkg": { severity: 5, isDirect: false, range: "", fixAvailable: false },
+      },
+    }
+    const result = await createSecurityDepsCheck().policy(
+      fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
+    )
+    expect(result.rationale).toBe(
+      [
+        "npm audit found 1 runtime vulnerability(ies):",
+        "- odd-pkg: unknown (transitive); no automatic fix available",
+      ].join("\n"),
+    )
+  })
+
+  it("does not count a string advisory list as advisories: exit 1 on a clean summary still fails", async () => {
+    const result = await createSecurityDepsCheck().policy(
+      fakeContext(
+        fakeCheckEvidence({
+          exitCode: 1,
+          output: {
+            format: "json",
+            success: true,
+            value: { ...withVulns({}), vulnerabilities: "xy" },
+          },
+        }),
+      ),
+    )
+    expect(result.outcome).toBe("fail")
+    expect(result.rationale).toContain("npm audit exited 1 though its report reads clean")
+  })
+
+  it("fails cleanly (never throws) when metadata.vulnerabilities is null and npm audit exited 1", async () => {
+    const result = await createSecurityDepsCheck().policy(
+      fakeContext(
+        fakeCheckEvidence({
+          exitCode: 1,
+          output: { format: "json", success: true, value: { metadata: { vulnerabilities: null } } },
+        }),
+      ),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      fix: expect.anything() as unknown,
+      rationale: "npm audit produced no vulnerability summary.",
+    })
   })
 })

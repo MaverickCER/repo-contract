@@ -1,6 +1,6 @@
 # Day-one walkthrough: rolling out a new shared requirement
 
-[`../boilerplate`](../boilerplate) shows the wiring: a project depends on
+[`../boilerplate`](../boilerplate/README.md) shows the wiring: a project depends on
 `internal-boilerplate-contract`, inherits `Format` / `Types` / `Lint`, and adds
 nothing. This package shows the step after that: the organization introduces a
 **new** shared requirement across every repository at once.
@@ -29,14 +29,14 @@ contract package; it is **not** exported by `repo-contract`.
 
 ## What [`repo-contract.config.ts`](https://github.com/MaverickCER/repo-contract/blob/main/examples/day-one-walkthrough/repo-contract.config.ts) contains
 
-- **`Types`**: the inherited baseline, the real `typecheck` preset
+- **`Types`**: the inherited baseline, the real `createTypecheckCheck()` preset
   (`tsc --noEmit`), unchanged.
 - **`CoverageFloor`**: a requirement rolled out long ago (`enforcedFrom` in the
   past). This repository satisfies it, so it `pass`es. A repository that did
-  _not_ would now `fail`, because the date has passed.
-- **`MutationFloor`**: a requirement being rolled out now. This repository does
+  _not_ would `fail`, because the date has passed.
+- **`MutationFloor`**: a requirement being rolled out. This repository does
   not satisfy it yet, so it `warn`s with a countdown and a specific instruction,
-  and the overall verdict still `pass`es.
+  and the overall verdict `pass`es.
 
 The two `evaluate` callbacks are hard-coded here so the walkthrough's output is
 deterministic. In a real repository they would read `coverage/coverage-summary.json`
@@ -82,7 +82,7 @@ nobody until the date arrives.
 ## See also
 
 - [`../README.md`](../README.md): the layered organizational governance model.
-- [`../exceptions-walkthrough`](../exceptions-walkthrough): the companion
+- [`../exceptions-walkthrough`](../exceptions-walkthrough/README.md): the companion
   advanced example. It shows a governed, justified exception to an otherwise-blocking
   finding, built on `repo-contract/helpers`.
-- [ADR 0010](../../specs/decisions/0010-review-driven-contracts-and-shared-internal-system-contracts.md).
+- [Review-driven contract growth](../../specs/exceptions.md#review-driven-contract-growth).

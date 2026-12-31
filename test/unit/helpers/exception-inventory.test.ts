@@ -11,11 +11,12 @@ import {
 } from "../../../src/helpers/index.js"
 
 // readdir's order is the file system's; one test hands back names out of order through this.
-const { readdir } = vi.hoisted(() => ({ readdir: vi.fn() }))
+const { readdir, lstat } = vi.hoisted(() => ({ readdir: vi.fn(), lstat: vi.fn() }))
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
   readdir.mockImplementation(actual.readdir)
-  return { ...actual, readdir }
+  lstat.mockImplementation(actual.lstat)
+  return { ...actual, readdir, lstat }
 })
 
 const now = new Date("2026-11-16T12:00:00Z")
@@ -246,6 +247,37 @@ describe("readExceptionRegistries", () => {
     } finally {
       await rm(outside, { recursive: true, force: true })
     }
+  })
+
+  it("readExceptionRegistries lists a file that lstat reports as not regular as skipped, without reading it", async () => {
+    await writeFile(path.join(dir, "odd.json"), JSON.stringify({ exceptions: [full] }))
+    lstat.mockResolvedValueOnce({ isSymbolicLink: () => false, isFile: () => false })
+    expect(await readExceptionRegistries(dir)).toEqual({
+      registries: [],
+      errors: [{ name: "odd", error: "skipped: not a regular file" }],
+    })
+  })
+
+  it.skipIf(process.platform === "win32")(
+    "readExceptionRegistries lists a link swapped in after the lstat as skipped",
+    async () => {
+      await writeFile(path.join(dir, "real.txt"), JSON.stringify({ exceptions: [full] }))
+      await symlink(path.join(dir, "real.txt"), path.join(dir, "swapped.json"))
+      lstat.mockResolvedValueOnce({ isSymbolicLink: () => false, isFile: () => true })
+      expect(await readExceptionRegistries(dir)).toEqual({
+        registries: [],
+        errors: [{ name: "swapped", error: "skipped: a symbolic link, which is never followed" }],
+      })
+    },
+  )
+
+  it("readExceptionRegistries lists a directory swapped in after the lstat as not a regular file", async () => {
+    await mkdir(path.join(dir, "swapped.json"))
+    lstat.mockResolvedValueOnce({ isSymbolicLink: () => false, isFile: () => true })
+    expect(await readExceptionRegistries(dir)).toEqual({
+      registries: [],
+      errors: [{ name: "swapped", error: "skipped: not a regular file" }],
+    })
   })
 
   it("readExceptionRegistries keeps a registry's bytes out of every reason", async () => {

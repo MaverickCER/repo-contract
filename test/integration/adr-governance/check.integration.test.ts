@@ -4,7 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { runAdrGovernanceCheck } from "../../../scripts/adr-governance/check.js"
-import { isolatedGitEnv } from "../../helpers/isolated-git-env.js"
+import { createIsolatedGitEnv } from "../../helpers/isolated-git-env.js"
+import { assertScratchDir } from "../../helpers/scratch-dir.js"
 
 /**
  * The complete path through to evidence. It uses a scratch git repository and a `git diff` against
@@ -16,7 +17,7 @@ import { isolatedGitEnv } from "../../helpers/isolated-git-env.js"
 let root: string
 
 function git(...args: string[]): string {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", env: isolatedGitEnv(root) })
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", env: createIsolatedGitEnv(root) })
 }
 
 function commitAll(message: string): void {
@@ -26,6 +27,7 @@ function commitAll(message: string): void {
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "repo-contract-adr-governance-integration-"))
+  assertScratchDir(root)
   git("init", "-q")
   git("config", "user.email", "test@example.com")
   git("config", "user.name", "Test")

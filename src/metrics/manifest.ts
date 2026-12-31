@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import type { Verdict } from "./record.js"
-import { required } from "./required.js"
+import { required } from "../parsing/required.js"
 
 /** What a manifest states about a release, whichever form it is in. */
 interface ManifestFacts {
@@ -28,6 +28,7 @@ interface ManifestFacts {
 
 /** What a release's full run is built from. */
 export interface ManifestInput extends ManifestFacts {
+  /** Each check's id, verdict and evidence; only the evidence's hash is kept. */
   readonly checks: readonly {
     readonly id: string
     readonly verdict: Verdict
@@ -42,7 +43,9 @@ export interface ManifestInput extends ManifestFacts {
  * recompute it, so sign or attest the manifest to make tampering detectable.
  */
 export interface EvidenceManifest extends ManifestFacts {
+  /** The manifest format; always `1`. */
   readonly schemaVersion: 1
+  /** Each check's id, verdict and the SHA-256 of its evidence. */
   readonly checks: readonly {
     readonly id: string
     readonly verdict: Verdict
@@ -54,11 +57,13 @@ export interface EvidenceManifest extends ManifestFacts {
 
 /** What checking a manifest found. */
 export interface ManifestVerification {
+  /** True when no problem was found. */
   readonly ok: boolean
+  /** One message per problem; empty when `ok` is true. */
   readonly problems: readonly string[]
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const getIsRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 /**
@@ -67,7 +72,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * @returns The value, with an object's keys put in sorted order.
  */
 function sortKeys(_key: string, value: unknown): unknown {
-  return isRecord(value)
+  return getIsRecord(value)
     ? Object.fromEntries(
         Object.keys(value)
           .sort()
@@ -101,6 +106,21 @@ const sameDigest = (found: unknown, expected: string): boolean =>
  * @param input - The run's facts.
  * @returns The manifest.
  * @throws {Error} If the run was not a full, cache-bypassing one, or a check id repeats.
+ * @example
+ * ```ts
+ * import { buildEvidenceManifest } from "repo-contract/metrics"
+ *
+ * const manifest = buildEvidenceManifest({
+ *   package: { name: "my-lib", version: "1.4.0" },
+ *   createdAt: new Date().toISOString(),
+ *   scope: "full",
+ *   cache: "bypassed",
+ *   inputHash: "<digest of the run's inputs>",
+ *   tools: { node: process.version },
+ *   subject: { commit: "4d2a9e1", ref: "refs/tags/v1.4.0" },
+ *   checks: [{ id: "lint", verdict: "pass", evidence: { exitCode: 0 } }],
+ * })
+ * ```
  */
 export function buildEvidenceManifest(input: ManifestInput): EvidenceManifest {
   const scope: string = input.scope
@@ -151,12 +171,22 @@ export function buildEvidenceManifest(input: ManifestInput): EvidenceManifest {
  * @param value - The manifest, as parsed JSON.
  * @param evidence - Optionally, the evidence of some checks by id, to check against their hashes.
  * @returns Whether it holds, and every problem found.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { verifyEvidenceManifest } from "repo-contract/metrics"
+ *
+ * const result = verifyEvidenceManifest(JSON.parse(readFileSync("evidence/manifest.json", "utf8")))
+ * if (!result.ok) throw new Error(result.problems.join("\n"))
+ * ```
+ * @remarks
+ * Never throws for a manifest read from JSON. Every problem found comes back in `problems`.
  */
 export function verifyEvidenceManifest(
   value: unknown,
   evidence: Readonly<Record<string, unknown>> = {},
 ): ManifestVerification {
-  if (!isRecord(value)) return { ok: false, problems: ["The manifest is not an object."] }
+  if (!getIsRecord(value)) return { ok: false, problems: ["The manifest is not an object."] }
   if (value.schemaVersion !== 1) {
     return {
       ok: false,
@@ -172,10 +202,15 @@ export function verifyEvidenceManifest(
   if (value.scope !== "full") problems.push("The manifest does not describe a full-scope run.")
   if (value.cache !== "bypassed")
     problems.push("The manifest does not describe a cache-bypassing run.")
-  const checks = value.checks as readonly Record<string, unknown>[]
-  for (const check of checks) {
+  const listed: readonly unknown[] = value.checks
+  for (const [index, check] of listed.entries()) {
+    if (!getIsRecord(check)) {
+      problems.push(`Check ${String(index)} is not an object.`)
+      continue
+    }
     if (check.verdict === "fail") problems.push(`Check ${String(check.id)} failed.`)
   }
+  const checks = listed.filter(getIsRecord)
   for (const [id, content] of Object.entries(evidence)) {
     const recorded = checks.find((check) => check.id === id)
     if (recorded === undefined) problems.push(`The manifest has no check ${id}.`)

@@ -9,6 +9,11 @@ import type {
   SuppressionFinding,
   SuppressionGovernanceEvidence,
 } from "../../../scripts/suppression-governance/evidence-types.js"
+import {
+  evaluateFinding,
+  formatOffender,
+  isSuppressionEvidence,
+} from "../../../src/presets/rules/suppression-governance-evidence.js"
 import type { SuppressionPolicyConfig } from "../../../scripts/suppression-governance/policy-config.js"
 import { suppressionPolicy } from "../../../scripts/suppression-governance/policy-config.js"
 
@@ -81,6 +86,92 @@ describe("evaluateSuppressionGovernancePolicy", () => {
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("failed to load")
     expect(result.rationale).toContain("must be a positive integer")
+  })
+
+  it("lists every registry error on its own line, and adds nothing when there is none", () => {
+    expect(
+      evaluateSuppressionGovernancePolicy({
+        evidence: { ok: false, error: "It failed.", registryValidationErrors: ["one", "two"] },
+      }).rationale,
+    ).toBe("It failed.\n- one\n- two")
+    expect(
+      evaluateSuppressionGovernancePolicy({ evidence: { ok: false, error: "It failed." } })
+        .rationale,
+    ).toBe("It failed.")
+  })
+
+  it("fails on a record that does not hold up when checked again, live or stale", () => {
+    const bad = finding()
+    const badRecord = record(bad, { line: 0 })
+    const live = evaluateSuppressionGovernancePolicy({
+      evidence: evidenceFor([{ finding: bad, record: badRecord }]),
+    })
+    const stale = evaluateSuppressionGovernancePolicy({
+      evidence: evidenceFor([], { stale: [badRecord, badRecord] }),
+    })
+    for (const result of [live, stale]) {
+      expect(result.outcome).toBe("fail")
+      const [heading, ...errors] = result.rationale.split("\n")
+      expect(heading).toBe(
+        "Suppression-governance evidence failed independent registry validation:",
+      )
+      expect(errors.length).toBeGreaterThan(0)
+      for (const error of errors) expect(error).toMatch(/^- exceptions\[\d\]/)
+    }
+  })
+
+  it("lists each mistake in the policy on its own line", () => {
+    const policyConfig: SuppressionPolicyConfig = {
+      eslint: { rules: { "*": { mode: "forbidden" } } },
+      stryker: { rules: { "*": { mode: "forbidden" } } },
+    }
+    const lines = evaluateSuppressionGovernancePolicy({
+      evidence: evidenceFor([]),
+      policyConfig,
+    }).rationale.split("\n")
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toBe("suppressionPolicy is misconfigured:")
+    expect(lines[1]).toMatch(/^- .*eslint/)
+    expect(lines[2]).toMatch(/^- .*stryker/)
+  })
+
+  it("names every rule, the place and the text of an offender, and mentions no stub when none was made", () => {
+    const f = finding({ rule: ["no-console", "no-debugger"] })
+    const result = evaluateSuppressionGovernancePolicy({
+      evidence: evidenceFor([{ finding: f, record: record(f, FULLY_JUSTIFIED) }]),
+      policyConfig: { eslint: { default: { mode: "forbidden" } } },
+    })
+    expect(result.rationale).toBe(
+      [
+        "1 suppression(s) tracked (0 newly scaffolded, 0 stale); 1 forbidden or under-justified.",
+        '- src/example.ts:42 [eslint: no-console, no-debugger] "eslint-disable-next-line no-console": forbidden by policy.',
+      ].join("\n"),
+    )
+  })
+
+  it("calls a finding with no record, or with no rule, unmatched, and says so", () => {
+    const f = finding()
+    const noRule = { ...f, rule: [] }
+    expect(evaluateFinding(f, undefined, suppressionPolicy)).toEqual({
+      finding: f,
+      verdict: "unmatched",
+      missing: [],
+    })
+    expect(evaluateFinding(noRule, record(f, FULLY_JUSTIFIED), suppressionPolicy)).toEqual({
+      finding: noRule,
+      verdict: "unmatched",
+      missing: [],
+    })
+    expect(formatOffender({ finding: f, verdict: "unmatched", missing: [] })).toBe(
+      'src/example.ts:42 [eslint: no-console] "eslint-disable-next-line no-console": no reconciled exception record (registry integrity failure).',
+    )
+  })
+
+  it("accepts only evidence that says ok or not ok", () => {
+    const evidence = evidenceFor([])
+    expect(isSuppressionEvidence(evidence)).toBe(true)
+    expect(isSuppressionEvidence({ ...evidence, ok: "yes" })).toBe(false)
+    expect(isSuppressionEvidence({ ...evidence, ok: undefined })).toBe(false)
   })
 
   it("passes with a summary rationale when there are no suppressions", () => {
@@ -302,7 +393,22 @@ describe("evaluateSuppressionGovernancePolicy", () => {
       }
       const result = evaluateSuppressionGovernancePolicy({ evidence })
       expect(result.outcome).toBe("fail")
-      expect(result.rationale).toContain("bijection")
+      expect(result.rationale).toBe(
+        [
+          "Suppression-governance evidence broke the findings <-> activeExceptions bijection:",
+          `- finding ${JSON.stringify(f.id)} has no active exception record.`,
+        ].join("\n"),
+      )
+    })
+
+    it("fails when two findings share an id", () => {
+      const pair = justifiedPair()
+      const result = evaluateSuppressionGovernancePolicy({ evidence: evidenceFor([pair, pair]) })
+      expect(result).toEqual({
+        outcome: "fail",
+        rationale:
+          "Suppression-governance evidence broke the findings <-> activeExceptions bijection:\n- evidence.findings contains duplicate ids.",
+      })
     })
 
     it("fails when an active exception matches no finding", () => {
@@ -317,7 +423,12 @@ describe("evaluateSuppressionGovernancePolicy", () => {
       }
       const result = evaluateSuppressionGovernancePolicy({ evidence })
       expect(result.outcome).toBe("fail")
-      expect(result.rationale).toContain("bijection")
+      expect(result.rationale).toBe(
+        [
+          "Suppression-governance evidence broke the findings <-> activeExceptions bijection:",
+          `- active exception ${JSON.stringify(f.id)} matches no finding (should be stale, not active).`,
+        ].join("\n"),
+      )
     })
   })
 

@@ -4,7 +4,7 @@ import { parseAgentStream } from "../../../scripts/coderabbitai/review.js"
 /**
  * Fixtures are the real `coderabbit review --agent` event stream shapes, captured directly from a
  * live, authenticated CLI during implementation (see
- * `specs/decisions/0014-coderabbit-as-a-surfaced-check.md`): a clean 0-findings run, and a run
+ * `specs/exceptions.md`): a clean 0-findings run, and a run
  * with real `finding` events (severity/fileName/codegenInstructions, no line, no category, no
  * native id).
  */
@@ -56,7 +56,7 @@ describe("parseAgentStream", () => {
       severity: "major",
       summary: "Do the thing at line 3.",
     })
-    expect(result.findings[0]?.id).toMatch(/^coderabbit:src\/example\.ts:major:[0-9a-f]{12}$/)
+    expect(result.findings[0]?.id).toMatch(/^coderabbit:src\/example\.ts:major:[0-9a-f]{64}$/)
   })
 
   it("maps an unrecognized severity value to 'unknown' (not an error)", () => {

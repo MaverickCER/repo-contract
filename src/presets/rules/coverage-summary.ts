@@ -1,11 +1,18 @@
 import type { PolicyResult } from "../../types.js"
 import { shownValue } from "./option-checks.js"
+import { getIsObject } from "../../parsing/get-is-object.js"
+import { getIsOneOf } from "../../parsing/get-is-one-of.js"
+import { ownEntry } from "../../parsing/own-fields.js"
 
 /** Minimum coverage per metric, in percent. A metric left out is not judged. */
 export interface CoverageThresholds {
+  /** The minimum percentage of lines covered; a metric left out is not judged. */
   readonly lines?: number
+  /** The minimum percentage of statements covered; a metric left out is not judged. */
   readonly statements?: number
+  /** The minimum percentage of functions covered; a metric left out is not judged. */
   readonly functions?: number
+  /** The minimum percentage of branches covered; a metric left out is not judged. */
   readonly branches?: number
 }
 
@@ -18,12 +25,11 @@ const METRICS = ["lines", "statements", "functions", "branches"] as const
  * @returns the percentage.
  */
 function percentage(total: Readonly<Record<string, unknown>>, metric: string): number | undefined {
-  // `Object.hasOwn` keeps a metric named like an Object.prototype member from reading the prototype.
-  const entry = Object.hasOwn(total, metric) ? total[metric] : undefined
-  const pct: unknown =
-    typeof entry === "object" && entry !== null ? (entry as { pct?: unknown }).pct : undefined
-  // `Number.isFinite` is false for anything that is not a number, so it needs no type guard.
-  return Number.isFinite(pct) ? (pct as number) : undefined
+  // Own fields only, so a metric or a `pct` named like an Object.prototype member never reads the prototype.
+  const entry = ownEntry(total, metric)
+  const pct = getIsObject(entry) ? ownEntry(entry, "pct") : undefined
+  // `Number.isFinite` is false for every non-number, so `Number()` below only reads a finite number, unchanged.
+  return Number.isFinite(pct) ? Number(pct) : undefined
 }
 
 /**
@@ -36,12 +42,7 @@ function nothingInstrumented(total: Readonly<Record<string, unknown>>): boolean 
   const entries = Object.values(total)
   return (
     entries.length > 0 &&
-    entries.every(
-      (entry) =>
-        typeof entry === "object" &&
-        entry !== null &&
-        (entry as { pct?: unknown }).pct === "Unknown",
-    )
+    entries.every((entry) => getIsObject(entry) && ownEntry(entry, "pct") === "Unknown")
   )
 }
 
@@ -62,14 +63,10 @@ export function evaluateCoverageSummary(
     return threshold === undefined ? [] : [{ metric, threshold }]
   })
 
-  const total: unknown =
-    typeof summary === "object" && summary !== null
-      ? (summary as { total?: unknown }).total
-      : undefined
-  if (typeof total !== "object" || total === null) {
+  const metrics = getIsObject(summary) ? ownEntry(summary, "total") : undefined
+  if (!getIsObject(metrics)) {
     return { outcome: "fail", rationale: "Coverage: the summary has no `total` section." }
   }
-  const metrics = total as Readonly<Record<string, unknown>>
 
   if (nothingInstrumented(metrics)) {
     return {
@@ -120,12 +117,12 @@ export function evaluateCoverageSummary(
  */
 export function checkCoverageThresholds(thresholds: unknown): CoverageThresholds {
   if (typeof thresholds !== "object" || thresholds === null || Array.isArray(thresholds)) {
-    throw new RangeError("coverage: thresholds must be an object keyed by metric.")
+    throw new RangeError("createCoverageCheck: thresholds must be an object keyed by metric.")
   }
   for (const [metric, threshold] of Object.entries(thresholds)) {
-    if (!(METRICS as readonly string[]).includes(metric)) {
+    if (!getIsOneOf(METRICS, metric)) {
       throw new RangeError(
-        `coverage: thresholds has no metric "${metric}". The metrics are lines, statements, functions and branches.`,
+        `createCoverageCheck: thresholds has no metric "${metric}". The metrics are lines, statements, functions and branches.`,
       )
     }
     // A metric set to `undefined` is not judged, as when it is left out.
@@ -134,7 +131,7 @@ export function checkCoverageThresholds(thresholds: unknown): CoverageThresholds
       !(typeof threshold === "number" && threshold >= 0 && threshold <= 100)
     ) {
       throw new RangeError(
-        `coverage: thresholds.${metric} must be a number from 0 to 100, got ${shownValue(threshold)}.`,
+        `createCoverageCheck: thresholds.${metric} must be a number from 0 to 100, got ${shownValue(threshold)}.`,
       )
     }
   }

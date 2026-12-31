@@ -13,39 +13,63 @@ import { fakeCheckEvidence, fakeContext } from "./fixtures.js"
  * re-exports.
  */
 describe("presets barrel (src/presets/index.ts)", () => {
-  const plainObjectPresets: Record<string, CheckDefinitionConfig> = {
-    format: presets.format,
-    typecheck: presets.typecheck,
-    test: presets.test,
-    e2e: presets.e2e,
-    securitySecrets: presets.securitySecrets,
-    license: presets.license,
-    publint: presets.publint,
-    bundledDependencies: presets.bundledDependencies,
-  }
+  // Every preset is a factory. These eight take no options; the rest take an options object.
+  const NO_OPTIONS = new Set([
+    "createSocketCheck",
+    "createBundledDependenciesCheck",
+    "createE2eCheck",
+    "createFormatCheck",
+    "createLicenseCheck",
+    "createPublintCheck",
+    "createSecuritySecretsCheck",
+    "createTestCheck",
+    "createTypecheckCheck",
+  ])
 
   const factoryPresets: Record<string, () => CheckDefinitionConfig> = {
-    aiReview: () => presets.aiReview({ agent: ["agent"] }),
-    lint: () => presets.lint(),
-    deadCode: () => presets.deadCode(),
-    duplication: () => presets.duplication(),
-    stylelint: () => presets.stylelint(),
-    markdownlint: () => presets.markdownlint(),
-    brokenLinks: () => presets.brokenLinks(),
-    distNoUrls: () => presets.distNoUrls(),
-    commitlint: () => presets.commitlint(),
-    quickStart: () => presets.quickStart(),
-    sbom: () => presets.sbom(),
-    arethetypeswrong: () => presets.arethetypeswrong(),
-    securityDeps: () => presets.securityDeps(),
-    coverage: () => presets.coverage(),
-    crap: () => presets.crap(),
-    mutation: () => presets.mutation(),
-    npmScript: () => presets.npmScript({ script: "build" }),
+    createFormatCheck: () => presets.createFormatCheck(),
+    createTypecheckCheck: () => presets.createTypecheckCheck(),
+    createTestCheck: () => presets.createTestCheck(),
+    createE2eCheck: () => presets.createE2eCheck(),
+    createSecuritySecretsCheck: () => presets.createSecuritySecretsCheck(),
+    createLicenseCheck: () => presets.createLicenseCheck(),
+    createPublintCheck: () => presets.createPublintCheck(),
+    createBundledDependenciesCheck: () => presets.createBundledDependenciesCheck(),
+    createAiReviewCheck: () => presets.createAiReviewCheck({ agent: ["agent"] }),
+    createLintCheck: () => presets.createLintCheck(),
+    createDeadCodeCheck: () => presets.createDeadCodeCheck(),
+    createDuplicationCheck: () => presets.createDuplicationCheck(),
+    createStylelintCheck: () => presets.createStylelintCheck(),
+    createMarkdownlintCheck: () => presets.createMarkdownlintCheck(),
+    createCspellCheck: () => presets.createCspellCheck(),
+    createBrokenLinksCheck: () => presets.createBrokenLinksCheck(),
+    createDistNoUrlsCheck: () => presets.createDistNoUrlsCheck(),
+    createCommitlintCheck: () => presets.createCommitlintCheck(),
+    createQuickStartCheck: () => presets.createQuickStartCheck(),
+    createSbomCheck: () => presets.createSbomCheck(),
+    createArethetypeswrongCheck: () => presets.createArethetypeswrongCheck(),
+    createSecurityDepsCheck: () => presets.createSecurityDepsCheck(),
+    createCoverageCheck: () => presets.createCoverageCheck(),
+    createCrapCheck: () => presets.createCrapCheck(),
+    createMutationCheck: () => presets.createMutationCheck(),
+    createNpmScriptCheck: () => presets.createNpmScriptCheck({ script: "build" }),
+    createAdrGovernanceCheck: () => presets.createAdrGovernanceCheck(),
+    createChangesetCheck: () => presets.createChangesetCheck(),
+    createCodeownersCheck: () => presets.createCodeownersCheck(),
+    createCommandCheck: () => presets.createCommandCheck({ id: "x", run: ["x"] }),
+    createEditorconfigCheck: () => presets.createEditorconfigCheck(),
+    createEnginesCheck: () => presets.createEnginesCheck(),
+    createGithubActionsCheck: () => presets.createGithubActionsCheck(),
+    createLockfileCheck: () => presets.createLockfileCheck(),
+    createOpenssfScorecardCheck: () => presets.createOpenssfScorecardCheck(),
+    createSocketCheck: () => presets.createSocketCheck(),
+    createSizeCheck: () => presets.createSizeCheck(),
+    createSecurityNetworkCheck: () => presets.createSecurityNetworkCheck(),
+    createSuppressionGovernanceCheck: () => presets.createSuppressionGovernanceCheck(),
   }
 
   it("exports exactly the documented preset names", () => {
-    const names = Object.keys({ ...plainObjectPresets, ...factoryPresets }).sort()
+    const names = Object.keys(factoryPresets).sort()
     expect(Object.keys(presets).sort()).toEqual(names)
   })
 
@@ -60,18 +84,18 @@ describe("presets barrel (src/presets/index.ts)", () => {
     expect(factories.map(([name]) => name).sort()).toEqual(Object.keys(factoryPresets).sort())
   })
 
-  it.each(factories)("%s(null) throws a TypeError naming the preset", (name, factory) => {
-    expect(() => factory(null)).toThrow(
-      new TypeError(`${name}: options must be an object, got null.`),
-    )
+  it("exports only factories", () => {
+    expect(factories.length).toBe(Object.keys(presets).length)
   })
 
-  it("exports every plain-object preset as a { run, policy } shape", () => {
-    for (const [name, preset] of Object.entries(plainObjectPresets)) {
-      expect(typeof preset.run === "string" || Array.isArray(preset.run), name).toBe(true)
-      expect(typeof preset.policy, name).toBe("function")
-    }
-  })
+  it.each(factories.filter(([name]) => !NO_OPTIONS.has(name)))(
+    "%s(null) throws a TypeError naming the preset",
+    (name, factory) => {
+      expect(() => factory(null)).toThrow(
+        new TypeError(`${name}: options must be an object, got null.`),
+      )
+    },
+  )
 
   it("exports every factory preset as a function returning a { run, policy } shape when called with defaults", () => {
     for (const [name, factory] of Object.entries(factoryPresets)) {
@@ -92,7 +116,7 @@ describe("presets barrel (src/presets/index.ts)", () => {
         // Spread a preset and override `run` (the documented escape hatch)
         // and `policy`: exactly the pattern the README documents.
         ok: {
-          ...presets.format,
+          ...presets.createFormatCheck(),
           run: [process.execPath, "-e", "process.exit(0)"],
           policy: ({ result }) =>
             result.exitCode === 0
@@ -111,22 +135,23 @@ describe("presets barrel (src/presets/index.ts)", () => {
   })
 
   it.each([
-    ["format", presets.format, "prettier"],
-    ["typecheck", presets.typecheck, "typescript"],
-    ["lint", presets.lint(), "eslint"],
-    ["test", presets.test, "vitest"],
-    ["e2e", presets.e2e, "@playwright/test"],
-    ["license", presets.license, "licensee"],
-    ["publint", presets.publint, "publint"],
-    ["arethetypeswrong", presets.arethetypeswrong(), "@arethetypeswrong/cli"],
-    ["deadCode", presets.deadCode(), "knip"],
-    ["duplication", presets.duplication(), "jscpd"],
-    ["stylelint", presets.stylelint(), "stylelint"],
-    ["markdownlint", presets.markdownlint(), "markdownlint-cli2"],
-    ["brokenLinks", presets.brokenLinks(), "linkinator"],
-    ["commitlint", presets.commitlint(), "@commitlint/cli"],
-    ["securitySecrets", presets.securitySecrets, "secretlint"],
-    ["quickStart", presets.quickStart(), "repo-contract"],
+    ["format", presets.createFormatCheck(), "prettier"],
+    ["typecheck", presets.createTypecheckCheck(), "typescript"],
+    ["lint", presets.createLintCheck(), "eslint"],
+    ["test", presets.createTestCheck(), "vitest"],
+    ["e2e", presets.createE2eCheck(), "@playwright/test"],
+    ["license", presets.createLicenseCheck(), "licensee"],
+    ["publint", presets.createPublintCheck(), "publint"],
+    ["arethetypeswrong", presets.createArethetypeswrongCheck(), "@arethetypeswrong/cli"],
+    ["deadCode", presets.createDeadCodeCheck(), "knip"],
+    ["duplication", presets.createDuplicationCheck(), "jscpd"],
+    ["stylelint", presets.createStylelintCheck(), "stylelint"],
+    ["markdownlint", presets.createMarkdownlintCheck(), "markdownlint-cli2"],
+    ["cspell", presets.createCspellCheck(), "cspell"],
+    ["brokenLinks", presets.createBrokenLinksCheck(), "linkinator"],
+    ["commitlint", presets.createCommitlintCheck(), "@commitlint/cli"],
+    ["securitySecrets", presets.createSecuritySecretsCheck(), "secretlint"],
+    ["quickStart", presets.createQuickStartCheck(), "repo-contract"],
   ] as const)(
     "%s reports an actionable missing-dependency failure through a real ENOENT spawn, not just fabricated evidence",
     async (_name, preset, packageName) => {
@@ -155,10 +180,9 @@ describe("presets barrel (src/presets/index.ts)", () => {
   // that as a clean `fail` verdict. These tables drive both checks over every
   // preset the barrel exports, so a new preset is covered the moment it is
   // added to the maps above.
-  const ALL_PRESETS: readonly { name: string; config: CheckDefinitionConfig }[] = [
-    ...Object.entries(plainObjectPresets).map(([name, config]) => ({ name, config })),
-    ...Object.entries(factoryPresets).map(([name, factory]) => ({ name, config: factory() })),
-  ]
+  const ALL_PRESETS: readonly { name: string; config: CheckDefinitionConfig }[] = Object.entries(
+    factoryPresets,
+  ).map(([name, factory]) => ({ name, config: factory() }))
 
   function expectWellFormedFail(result: PolicyResult): void {
     expect(["pass", "warn", "fail"]).toContain(result.outcome)
@@ -241,11 +265,11 @@ describe("presets barrel (src/presets/index.ts)", () => {
     })
   })
 
-  it("securityDeps has no missing-dependency check: it shells out to npm itself, which cannot be missing in this environment", async () => {
+  it("createSecurityDepsCheck has no missing-dependency check: it shells out to npm itself, which cannot be missing in this environment", async () => {
     const config = defineRepoContract({
       checks: {
         missing: {
-          ...presets.securityDeps(),
+          ...presets.createSecurityDepsCheck(),
           run: ["definitely-not-a-real-binary-repo-contract-preset-test"],
         },
       },

@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { runMutation } from "../../../bin/mutation-cli.mjs"
 import * as affected from "../../../src/affected/index.js"
 import * as helpers from "../../../src/helpers/index.js"
-import { mutation } from "../../../src/presets/mutation.js"
+import { createMutationCheck } from "../../../src/presets/mutation.js"
 import type { MutationRunReport } from "../../../src/presets/rules/mutation-verdict.js"
 import { fakeCheckEvidence, fakeContext } from "../../unit/presets/fixtures.js"
 
@@ -70,15 +70,15 @@ describe("repo-contract mutation run against real Stryker", () => {
       affected,
       helpers,
       stryker,
-      git: () => Promise.resolve(undefined),
-      now: () => new Date(),
+      runGit: () => Promise.resolve(undefined),
+      getNow: () => Date.now(),
     })
     const run = JSON.parse(stdout) as MutationRunReport
     expect(run).toMatchObject({ state: "ran", report: "reports/mutation/mutation.json" })
     expect(code).toBe(run.exitCode)
 
     const judge = (minScore: number) =>
-      mutation({ minScore, registry: false }).policy(
+      createMutationCheck({ minScore, registry: false }).policy(
         fakeContext(
           fakeCheckEvidence({
             output: {

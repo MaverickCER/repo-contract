@@ -1,6 +1,6 @@
 /**
  * Hand-vendored from `@standard-schema/spec@1.1.0` (standardschema.dev), pinned
- * 2026-09-04. See specs/decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md
+ * 2026-09-04. See specs/execution.md
  * for why this is vendored rather than installed, and for the version-pin/re-diff process. Pure
  * type declarations, zero runtime code: assigning a Zod/Valibot/ArkType (etc.) schema to this
  * type costs nothing at runtime. Only `StandardSchemaV1` (validation) is vendored here. The

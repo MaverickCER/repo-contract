@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { distBuilt } from "../../helpers/dist-built.js"
+import { requireBuilt } from "../../helpers/dist-built.js"
 
 // README.md, GUIDE.md and the agent skill tell an agent to run `npm run --silent contract -- --json`
 // and say `--silent` keeps npm's banner out of the JSON. This runs that exact command through npm,
@@ -12,7 +12,6 @@ import { distBuilt } from "../../helpers/dist-built.js"
 const root = path.resolve(__dirname, "../../..")
 const bin = path.join(root, "bin", "repo-contract.mjs")
 const tsxCli = path.join(root, "node_modules", "tsx", "dist", "cli.mjs")
-const built = distBuilt(["index.js"])
 
 const scratch: string[] = []
 afterEach(() => {
@@ -71,7 +70,8 @@ const npmRun = (cwd: string, args: string[]) =>
     shell: process.platform === "win32",
   })
 
-describe.skipIf(!built)("npm run --silent contract -- --json", () => {
+describe("npm run --silent contract -- --json", () => {
+  requireBuilt(["index.js"])
   it("prints only the JSON object, so stdout parses whole", () => {
     const result = npmRun(project(), ["--silent", "contract", "--", "--json"])
     expect(result.status, result.stderr).toBe(0)

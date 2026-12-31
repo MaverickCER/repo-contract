@@ -4,9 +4,26 @@ import {
   InvalidRepoContractConfigError,
 } from "../errors.js"
 import type { OutputFormat, RepoContractConfig } from "../types.js"
+import { getIsObject } from "../parsing/get-is-object.js"
 import { tokenizeRunString } from "./tokenize-command.js"
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ["json", "text"]
+
+/** The names `Object.prototype` defines, listed here so a polluted prototype cannot add to or hide from the list. */
+const OBJECT_MEMBERS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "__defineGetter__",
+  "__defineSetter__",
+  "__lookupGetter__",
+  "__lookupSetter__",
+  "constructor",
+  "hasOwnProperty",
+  "isPrototypeOf",
+  "propertyIsEnumerable",
+  "toLocaleString",
+  "toString",
+  "valueOf",
+])
 
 /**
  * Validates a `RepoContractConfig` structurally and throws before any
@@ -26,24 +43,21 @@ export function validateRepoContractConfig(config: RepoContractConfig): void {
   // as redundant against a type that's assumed valid.
   const untrusted: unknown = config
 
-  if (untrusted === null || typeof untrusted !== "object") {
+  if (!getIsObject(untrusted)) {
     throw new InvalidRepoContractConfigError("config must be an object.")
   }
 
-  const { checks, concurrency, spawn, env, shell, killProcessTree } = untrusted as Record<
-    string,
-    unknown
-  >
+  const { checks, concurrency, spawn, env, shell, killProcessTree, redact, dedupe } = untrusted
 
-  if (checks === null || typeof checks !== "object" || Array.isArray(checks)) {
+  if (!getIsObject(checks) || Array.isArray(checks)) {
     throw new InvalidRepoContractConfigError(
       "checks must be an object mapping check id to check definition.",
     )
   }
 
   if (concurrency !== undefined) {
-    // `Number.isInteger` is false for every non-number value, so the cast below only runs for integers.
-    if (!Number.isInteger(concurrency) || (concurrency as number) < 1) {
+    // `Number.isInteger` is false for every non-number, so `Number()` below only reads an integer, unchanged.
+    if (!Number.isInteger(concurrency) || Number(concurrency) < 1) {
       throw new InvalidRepoContractConfigError(
         "concurrency must be a positive integer when provided.",
       )
@@ -51,7 +65,7 @@ export function validateRepoContractConfig(config: RepoContractConfig): void {
   }
 
   // The package never imports a process-spawning implementation itself (see
-  // specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+  // specs/capabilities.md).
   // So `spawn` is a required, consumer-supplied capability, not an optional
   // field with an internal fallback. Its absence is a config error, the same
   // as any other missing required field.
@@ -70,6 +84,9 @@ export function validateRepoContractConfig(config: RepoContractConfig): void {
     throw new InvalidRepoContractConfigError("shell must be a boolean when provided.")
   }
   const globalShell = shell === true
+  if (dedupe !== undefined && typeof dedupe !== "boolean") {
+    throw new InvalidRepoContractConfigError("dedupe must be a boolean when provided.")
+  }
 
   // Optional, unlike spawn/env: omitting it is a documented choice. Windows then kills only a
   // timed-out or aborted check's immediate process, not its descendant tree. See
@@ -78,28 +95,34 @@ export function validateRepoContractConfig(config: RepoContractConfig): void {
     throw new InvalidRepoContractConfigError("killProcessTree must be a function when provided.")
   }
 
-  for (const [checkId, check] of Object.entries(checks)) {
-    validateCheckDefinition(checkId, check, globalShell)
-  }
+  validateRedact(redact)
 
-  validateDependencyGraph(checks as Record<string, { dependsOn?: readonly string[] }>)
+  // Each check is validated in key order, and its parsed `dependsOn` kept for the graph, which enumerates in the same
+  // order as `checks`. A check id naming an Object.prototype member is refused before it can reach the graph.
+  const graph = Object.fromEntries(
+    Object.entries(checks).map(([checkId, check]) => [
+      checkId,
+      validateCheckDefinition(checkId, check, globalShell),
+    ]),
+  )
+  validateDependencyGraph(graph)
 }
 
 /**
  * Validates that `env` (`RepoContractConfig.env`, required) maps every key to a string or
- * `undefined`, as `NodeJS.ProcessEnv` does. `validateEnv` below differs: it validates the
+ * `undefined`, as its type `Readonly<Record<string, string | undefined>>` allows. `validateEnv` below differs: it validates the
  * per-check `env` field against a stricter string-only `Record<string, string>`.
  * `undefined` is accepted here because `buildEnv` filters it out. It is a legitimate value, not
  * a type escape hatch.
  * @param env - the config's raw `env` field to validate.
  */
 function validateConfigEnv(env: unknown): void {
-  if (env === null || typeof env !== "object" || Array.isArray(env)) {
+  if (!getIsObject(env) || Array.isArray(env)) {
     throw new InvalidRepoContractConfigError(
       "env must be an object mapping variable name to value.",
     )
   }
-  for (const [key, value] of Object.entries(env as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(env)) {
     if (typeof value !== "string" && value !== undefined) {
       throw new InvalidRepoContractConfigError(`env["${key}"] must be a string or undefined.`)
     }
@@ -115,8 +138,13 @@ function validateConfigEnv(env: unknown): void {
  * @param checkId - identifies which check is being validated, used in thrown error messages.
  * @param check - the check definition to validate.
  * @param globalShell - the run-wide `shell` default (`config.shell ?? false`, already validated), used when this check doesn't set its `shell`.
+ * @returns the check's validated `dependsOn`, for the dependency graph.
  */
-function validateCheckDefinition(checkId: string, check: unknown, globalShell: boolean): void {
+function validateCheckDefinition(
+  checkId: string,
+  check: unknown,
+  globalShell: boolean,
+): { dependsOn: readonly string[] | undefined } {
   // An integer-like key ("0", "42", ...) is enumerated by `Object.keys` in
   // ascending numeric order ahead of every other key, regardless of insertion
   // order. So `validateDependencyGraph`'s `ids`/`indexById` (and the runtime
@@ -130,22 +158,33 @@ function validateCheckDefinition(checkId: string, check: unknown, globalShell: b
     )
   }
 
-  if (check === null || typeof check !== "object") {
+  // Evidence and verdicts are records keyed by check id, so "__proto__" would set a prototype and "toString" would
+  // shadow a method code may call. Such an id is refused, as `--checks toString` already finds no check.
+  if (OBJECT_MEMBERS.has(checkId)) {
+    throw new InvalidCheckConfigError(
+      checkId,
+      "check id must not name a member of Object.prototype, such as toString or __proto__. Rename the check.",
+    )
+  }
+
+  if (!getIsObject(check)) {
     throw new InvalidCheckConfigError(checkId, "check definition must be an object.")
   }
 
-  const fields = check as Record<string, unknown>
+  const fields = check
   const usesShell = validateShell(checkId, fields.shell, globalShell)
   validateRun(checkId, fields.run, usesShell)
   validateCwd(checkId, fields.cwd)
+  validatePrepare(checkId, fields.prepare)
   validateEnv(checkId, fields.env)
   validateInheritEnv(checkId, fields.inheritEnv)
   validateTimeoutMs(checkId, fields.timeoutMs)
   validateOutput(checkId, fields.output)
-  validateDependsOn(checkId, fields.dependsOn)
+  const dependsOn = validateDependsOn(checkId, fields.dependsOn)
   validateIsolated(checkId, fields.isolated)
   validateExpensive(checkId, fields.expensive)
   validatePolicy(checkId, fields.policy)
+  return { dependsOn }
 }
 
 /**
@@ -176,7 +215,8 @@ function validateRun(checkId: string, run: unknown, usesShell: boolean): void {
   if (typeof run === "string") {
     validateStringRun(checkId, run, usesShell)
   } else {
-    validateArrayRun(checkId, run as unknown[], usesShell)
+    const items: readonly unknown[] = run
+    validateArrayRun(checkId, items, usesShell)
   }
 }
 
@@ -195,8 +235,8 @@ function validateStringRun(checkId: string, run: string, usesShell: boolean): vo
     // executable is `""`. That would otherwise fail later as an opaque spawn error, not as a
     // synchronous config error like every other structurally-broken `run`.
     // `tokenizeRunString` throws on any input that would produce no tokens, so there is always a first one.
-    const [executable] = tokenizeRunString(run, checkId) as readonly [string, ...string[]]
-    if (executable.trim().length === 0) {
+    const [executable] = tokenizeRunString(run, checkId)
+    if (String(executable).trim() === "") {
       throw new InvalidCheckConfigError(
         checkId,
         "run string's first token (the executable) is empty or contains only whitespace.",
@@ -228,13 +268,14 @@ function validateArrayRun(checkId: string, items: readonly unknown[], usesShell:
   if (items.length === 0) {
     throw new InvalidCheckConfigError(checkId, "run array must not be empty.")
   }
-  if (items.some((item) => typeof item !== "string")) {
+  if (!items.every((item): item is string => typeof item === "string")) {
     throw new InvalidCheckConfigError(checkId, "run array must contain only strings.")
   }
   // The first element is the executable. An empty or whitespace-only value there would fail
   // later as an opaque spawn error. Rejecting it here matches every other structurally-broken
   // `run`.
-  if ((items[0] as string).trim().length === 0) {
+  const [executable] = items
+  if (String(executable).trim() === "") {
     throw new InvalidCheckConfigError(
       checkId,
       "run array's first element (the executable) is empty or contains only whitespace.",
@@ -250,6 +291,17 @@ function validateArrayRun(checkId: string, items: readonly unknown[], usesShell:
 function validateCwd(checkId: string, cwd: unknown): void {
   if (cwd !== undefined && typeof cwd !== "string") {
     throw new InvalidCheckConfigError(checkId, "cwd must be a string when provided.")
+  }
+}
+
+/**
+ * Validates that `prepare`, if provided, is a function.
+ * @param checkId - identifies which check is being validated, used in thrown error messages.
+ * @param prepare - the check's raw `prepare` field to validate.
+ */
+function validatePrepare(checkId: string, prepare: unknown): void {
+  if (prepare !== undefined && typeof prepare !== "function") {
+    throw new InvalidCheckConfigError(checkId, "prepare must be a function when provided.")
   }
 }
 
@@ -291,8 +343,8 @@ function validateInheritEnv(checkId: string, inheritEnv: unknown): void {
  */
 function validateTimeoutMs(checkId: string, timeoutMs: unknown): void {
   if (timeoutMs === undefined) return
-  // `Number.isFinite` is false for every non-number value, so the cast below only runs for numbers.
-  if (!Number.isFinite(timeoutMs) || (timeoutMs as number) <= 0) {
+  // `Number.isFinite` is false for every non-number, so `Number()` below only reads a finite number, unchanged.
+  if (!Number.isFinite(timeoutMs) || Number(timeoutMs) <= 0) {
     throw new InvalidCheckConfigError(checkId, "timeoutMs must be a positive number when provided.")
   }
 }
@@ -304,12 +356,12 @@ function validateTimeoutMs(checkId: string, timeoutMs: unknown): void {
  */
 function validateOutput(checkId: string, output: unknown): void {
   if (output === undefined) return
-  if (output === null || typeof output !== "object") {
+  if (!getIsObject(output)) {
     throw new InvalidCheckConfigError(checkId, "output must be an object when provided.")
   }
-  const { format, schema } = output as Record<string, unknown>
-  // `includes` compares strictly, so a non-string `format` never matches an entry of `OUTPUT_FORMATS`.
-  if (!OUTPUT_FORMATS.includes(format as OutputFormat)) {
+  const { format, schema } = output
+  // Compared strictly, so a non-string `format` never matches an entry of `OUTPUT_FORMATS`.
+  if (!OUTPUT_FORMATS.some((known) => known === format)) {
     throw new InvalidCheckConfigError(
       checkId,
       `output.format must be one of ${OUTPUT_FORMATS.map((f) => `"${f}"`).join(", ")}.`,
@@ -319,7 +371,7 @@ function validateOutput(checkId: string, output: unknown): void {
 }
 
 /**
- * Validates that `schema`, when provided, is at least *plausibly* a `StandardSchemaV1`-compliant
+ * Validates that `schema`, when provided, is at least *plausibly* a `StandardSchemaV1`-conforming
  * object (standardschema.dev). It checks only the three fields every
  * `StandardSchemaV1.Props` object must have (`version`, `vendor`, `validate`). `schema` is an
  * opaque, consumer-supplied object. The rest of its shape (e.g. the optional `types` field) is
@@ -337,23 +389,24 @@ function validateOutput(checkId: string, output: unknown): void {
  */
 function validateOutputSchema(checkId: string, schema: unknown): void {
   if (schema === undefined) return
-  // eslint-disable-next-line secure-coding/no-improper-type-validation -- The `schema === null` short-circuit excludes null. An array has no "~standard" property, so the check below rejects it.
-  if (schema === null || (typeof schema !== "object" && typeof schema !== "function")) {
+  // An array is an object here; it has no "~standard" property, so the check below rejects it.
+  if (!getIsObject(schema) && typeof schema !== "function") {
     throw new InvalidCheckConfigError(
       checkId,
       "output.schema must be a Standard Schema-compliant object or function when provided (see standardschema.dev).",
     )
   }
 
-  const standard = (schema as Record<PropertyKey, unknown>)["~standard"]
-  if (standard === null || typeof standard !== "object") {
+  // `schema` is an object or a function here; both carry "~standard" as a property.
+  const standard: unknown = Reflect.get(schema, "~standard")
+  if (!getIsObject(standard)) {
     throw new InvalidCheckConfigError(
       checkId,
       'output.schema must have a "~standard" property (see standardschema.dev).',
     )
   }
 
-  const { version, vendor, validate } = standard as Record<string, unknown>
+  const { version, vendor, validate } = standard
   if (version !== 1) {
     throw new InvalidCheckConfigError(checkId, 'output.schema["~standard"].version must be 1.')
   }
@@ -389,10 +442,11 @@ function validatePolicy(checkId: string, policy: unknown): void {
  * clearer message. It also fails in this per-check pass instead of a second one.
  * @param checkId - identifies which check is being validated, used in thrown error messages and to detect self-dependency.
  * @param dependsOn - the check's raw `dependsOn` field to validate.
+ * @returns the validated list, or `undefined` when the check has none.
  */
-function validateDependsOn(checkId: string, dependsOn: unknown): void {
-  if (dependsOn === undefined) return
-  if (!Array.isArray(dependsOn) || dependsOn.some((id) => typeof id !== "string")) {
+function validateDependsOn(checkId: string, dependsOn: unknown): readonly string[] | undefined {
+  if (dependsOn === undefined) return undefined
+  if (!Array.isArray(dependsOn) || !dependsOn.every((id): id is string => typeof id === "string")) {
     throw new InvalidCheckConfigError(
       checkId,
       "dependsOn must be an array of check ids (strings) when provided.",
@@ -401,6 +455,7 @@ function validateDependsOn(checkId: string, dependsOn: unknown): void {
   if (dependsOn.includes(checkId)) {
     throw new InvalidCheckConfigError(checkId, "dependsOn must not include the check's own id.")
   }
+  return dependsOn
 }
 
 /**
@@ -454,6 +509,43 @@ export function validateDependencyGraph(
       if (depIndex >= index) {
         throw new DependencyDeclaredLaterError(id, depId)
       }
+    }
+  }
+}
+
+/**
+ * Validates `RepoContractConfig.redact`: absent, `false`, or settings whose `getIsSecretName` is a function and whose
+ * `values` is an array of strings.
+ * @param redact - the config's raw `redact` field.
+ */
+function validateRedact(redact: unknown): void {
+  if (redact === undefined || redact === false) return
+  if (!getIsObject(redact) || Array.isArray(redact)) {
+    const kind = Array.isArray(redact) ? "array" : redact === true ? "true" : typeof redact
+    throw new InvalidRepoContractConfigError(
+      `redact must be false or an object with getIsSecretName and values, got ${kind}.`,
+    )
+  }
+  const { getIsSecretName, values, hex, emails } = redact
+  if (getIsSecretName !== undefined && typeof getIsSecretName !== "function") {
+    throw new InvalidRepoContractConfigError(
+      "redact.getIsSecretName must be a function that takes a variable name and returns true for a secret.",
+    )
+  }
+  if (
+    values !== undefined &&
+    (!Array.isArray(values) || values.some((value) => typeof value !== "string"))
+  ) {
+    throw new InvalidRepoContractConfigError("redact.values must be an array of strings.")
+  }
+  for (const [name, value] of [
+    ["hex", hex],
+    ["emails", emails],
+  ] as const) {
+    if (value !== undefined && typeof value !== "boolean") {
+      throw new InvalidRepoContractConfigError(
+        `redact.${name} must be true or false, got ${typeof value}.`,
+      )
     }
   }
 }

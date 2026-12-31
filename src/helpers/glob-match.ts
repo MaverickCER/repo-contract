@@ -1,9 +1,10 @@
 /**
  * A small, dependency-free glob matcher: the replacement for the `minimatch` runtime dependency
- * (see specs/decisions/0017-own-glob-matcher-replaces-minimatch.md). Pure string logic: it reads no
+ * (see specs/capabilities.md). Pure string logic: it reads no
  * environment variable, touches no filesystem, imports nothing, and builds no `RegExp` from its
- * input. A pattern is tokenized and matched by a position-set simulation. Its cost is polynomial
- * in the sizes of the pattern and the value, so no pattern can cause catastrophic backtracking.
+ * input. A pattern is tokenized and matched by a position-set simulation that passes once over the
+ * value per token: its cost is the pattern's size times the value's, so no pattern can cause
+ * catastrophic backtracking.
  *
  * Supported syntax (what exception-policy category keys use, e.g. `"security/*"`):
  * - `*`   any run of characters except `/`
@@ -30,11 +31,6 @@ const MAX_PATTERN_LENGTH = 1000
 
 /** Upper bound on the alternatives one pattern's brace groups may expand to. */
 const MAX_EXPANSIONS = 1024
-
-/** One `x-y` range inside a class body (a lone or trailing `-` is a literal dash). */
-const CLASS_RANGE = /[\s\S]-[\s\S]/g
-
-const TOKEN = /\\(.)|\*\*\/|\*\*|\*|\?|\[([^\]]+)\]|[\s\S]/g
 
 /**
  * Finds the innermost expandable brace group: the first one, scanning closing braces left to right,
@@ -69,9 +65,10 @@ function findCommaGroup(
 function expandBraces(pattern: string): readonly string[] {
   const pending = [pattern]
   const done: string[] = []
-  const finished = Array.from({ length: MAX_EXPANSIONS }).some(() => {
+  // At most MAX_EXPANSIONS patterns are taken off `pending`, and `pending` must be seen empty within them.
+  for (let taken = 0; taken < MAX_EXPANSIONS; taken += 1) {
     const next = pending.pop()
-    if (next === undefined) return true
+    if (next === undefined) return done
     if (next.length > MAX_PATTERN_LENGTH) {
       throw new Error(`Glob pattern is longer than ${String(MAX_PATTERN_LENGTH)} characters.`)
     }
@@ -83,14 +80,8 @@ function expandBraces(pattern: string): readonly string[] {
       const tail = next.slice(group.end + 1)
       pending.push(...group.alternatives.map((alternative) => `${head}${alternative}${tail}`))
     }
-    return false
-  })
-  if (!finished) {
-    throw new Error(
-      `Glob pattern ${JSON.stringify(pattern)} expands to too many brace alternatives.`,
-    )
   }
-  return done
+  throw new Error(`Glob pattern ${JSON.stringify(pattern)} expands to too many brace alternatives.`)
 }
 
 /**
@@ -99,7 +90,10 @@ function expandBraces(pattern: string): readonly string[] {
  * @returns its tokens, in order.
  */
 function tokenize(pattern: string): readonly Token[] {
-  return [...pattern.matchAll(TOKEN)].map((match): Token => {
+  // Built per call, not once at load: a regex built at import is compiled before any test runs, so a mutation
+  // test of it could never take effect.
+  const tokenPattern = /\\(.)|\*\*\/|\*\*|\*|\?|\[([^\]]+)\]|[\s\S]/g
+  return [...pattern.matchAll(tokenPattern)].map((match): Token => {
     const token = match[0]
     const escaped = match[1]
     const members = match[2]
@@ -130,8 +124,10 @@ function tokenize(pattern: string): readonly Token[] {
  * @returns `true` when the class contains `char`.
  */
 function classContains(char: string, members: string): boolean {
-  const ranges = members.match(CLASS_RANGE) ?? []
-  const singles = members.replace(CLASS_RANGE, "")
+  // One `x-y` range (a lone or trailing `-` is a literal dash), built per call for the reason tokenize gives.
+  const classRange = /[\s\S]-[\s\S]/g
+  const ranges = members.match(classRange) ?? []
+  const singles = members.replace(classRange, "")
   return (
     ranges.some((range) => range.charAt(0) <= char && char <= range.charAt(2)) ||
     singles.includes(char)
@@ -139,48 +135,57 @@ function classContains(char: string, members: string): boolean {
 }
 
 /**
- * Whether one token can consume exactly `value.slice(from, to)`.
- * @param piece - the token.
- * @param value - the value being matched.
- * @param from - where the token starts.
- * @param to - where the token would end.
- * @returns `true` when the token matches that span.
+ * Whether a one-character token accepts `char`.
+ * @param piece - a literal, `?` or class token.
+ * @param char - the character under test.
+ * @returns `true` when the token consumes that character.
  */
-function canGo(piece: Token, value: string, from: number, to: number): boolean {
-  const char = value.charAt(from)
+function acceptsChar(
+  piece: Extract<Token, { readonly kind: "literal" | "one" | "class" }>,
+  char: string,
+): boolean {
   switch (piece.kind) {
     case "literal":
-      return to === from + 1 && char === piece.char
+      return char === piece.char
     case "one":
-      return to === from + 1 && char !== "/"
+      return char !== "/"
     case "class":
-      return to === from + 1 && char !== "/" && classContains(char, piece.members) !== piece.negated
-    case "star":
-      return to >= from && !value.slice(from, to).includes("/")
-    case "globstar":
-      return to >= from
-    case "globstar-slash":
-      return to >= from && (to === from || value.charAt(to - 1) === "/")
+      return char !== "/" && classContains(char, piece.members) !== piece.negated
   }
 }
 
 /**
- * Advances the set of reachable value positions across one token.
+ * Advances the set of reachable value positions across one token, in one pass over the value.
+ * `reached[to]` is true when some reachable `from <= to` lets the token consume `value.slice(from, to)`:
+ * a one-character token moves each position by one; `*` extends a position forward until it consumes
+ * a `/`; `**` extends it to the end; a whole `**` + `/` segment stays put or ends just after any `/`
+ * at or beyond a reachable position.
  * @param piece - the token to consume.
  * @param value - the value being matched.
- * @param current - which positions are reachable before the token.
- * @param positions - `0..value.length`, precomputed once per match.
+ * @param current - which positions (`0..value.length`) are reachable before the token.
  * @returns which positions are reachable after the token.
  */
-function step(
-  piece: Token,
-  value: string,
-  current: readonly boolean[],
-  positions: readonly number[],
-): boolean[] {
-  return positions.map((to) =>
-    positions.some((from) => current[from] && canGo(piece, value, from, to)),
-  )
+function step(piece: Token, value: string, current: readonly boolean[]): boolean[] {
+  let carried = false
+  return current.map((here, to) => {
+    const before = value.charAt(to - 1)
+    // Whether a reachable position lies before this one, as far as the token lets it extend.
+    const extended = carried
+    if (piece.kind === "star") {
+      carried = here || (extended && before !== "/")
+      return carried
+    }
+    if (piece.kind === "globstar") {
+      carried = here || extended
+      return carried
+    }
+    if (piece.kind === "globstar-slash") {
+      carried = here || extended
+      return here || (extended && before === "/")
+    }
+    // At `to` 0, `current[-1]` is undefined, so nothing is reached there.
+    return current[to - 1] === true && acceptsChar(piece, before)
+  })
 }
 
 /**
@@ -194,10 +199,9 @@ function step(
  */
 export function globMatch(value: string, pattern: string): boolean {
   const alternatives = expandBraces(pattern).map(tokenize)
-  const positions = Array.from({ length: value.length + 1 }, (_, index) => index)
   return alternatives.some((tokens) => {
-    const start = positions.map((position) => position === 0)
-    const end = tokens.reduce((current, token) => step(token, value, current, positions), start)
+    const start = Array.from({ length: value.length + 1 }, (_, position) => position === 0)
+    const end = tokens.reduce((current, token) => step(token, value, current), start)
     return end[value.length] === true
   })
 }

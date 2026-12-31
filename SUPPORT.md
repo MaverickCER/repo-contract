@@ -5,7 +5,7 @@ request a change.
 
 ## Before opening a Discussion or Issue
 
-Check the [troubleshooting table](GUIDE.md#troubleshooting), the README and the generated [API report](docs/api-report/index/README.md) first; most
+Check the [troubleshooting table](GUIDE.md#troubleshooting), the README and the [API reference](https://maverickcer.github.io/repo-contract/api/) first; most
 "how do I configure X" questions are answered there, precisely. Then search existing GitHub Discussions and Issues; a duplicate report doesn't
 move anything forward faster.
 
@@ -21,8 +21,10 @@ Open a **GitHub Issue**. The fastest path to a fix is a minimal reproduction: a 
 `repo-contract.config.ts` that exhibits the problem, plus:
 
 - The version of `repo-contract`
-- Your runtime (Node.js, Bun, or Deno) and its version, and your OS; see the
+- Your Node.js version and your OS; see the
   [guide's runtime support section](GUIDE.md#runtime-support) for what's tested
+- For a type error, your `typescript` and `@types/node` versions: type-checking code that imports
+  `repo-contract` needs `@types/node` 22 or later, an optional peer dependency
 - Expected vs. actual behavior
 - Any relevant config, evidence, or log output
 

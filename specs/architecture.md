@@ -1,8 +1,8 @@
 # repo-contract architecture
 
 Canonical current-state description of how repo-contract is built and what its architecture
-ensures. `specs/decisions/` holds the reasoning trail (the ADRs). This document is the destination
-those decisions arrived at, not the argument for them. For the product overview and integration
+requires. `specs/decisions/` holds the tradeoffs (the ADRs). This document and the other files in
+`specs/` hold the rules the code must follow. For the product overview and integration
 guidance, see [README.md](../README.md) and [GUIDE.md](../GUIDE.md).
 
 - [Purpose](#purpose)
@@ -16,7 +16,7 @@ guidance, see [README.md](../README.md) and [GUIDE.md](../GUIDE.md).
 - [Type-system boundaries](#type-system-boundaries)
 - [Module layout](#module-layout)
 - [Self-hosting](#self-hosting)
-- [Architectural decisions](#architectural-decisions)
+- [Rules by subject](#rules-by-subject)
 - [Related documentation](#related-documentation)
 
 ## Purpose
@@ -40,7 +40,7 @@ tool execution   -> what actually happened
 ```
 
 The tool determines what happened. Evidence records it. A policy decides whether it is
-acceptable. The caller still owns the final decision about what to do with the verdict.
+acceptable. The caller owns the final decision about what to do with the verdict.
 
 ## The pipeline
 
@@ -93,11 +93,10 @@ policy: ({ result, evidence }) => {
 ```
 
 The referenced check has already reached a terminal state. Reading it is never a race, because
-nothing is still in flight by the time any policy runs. An interleaved "run this check's policy as
+nothing is in flight by the time any policy runs. An interleaved "run this check's policy as
 soon as it individually finishes" design was considered. It was rejected specifically because it
-would break this invariant. See
-[ADR 0001](decisions/0001-execution-and-policy-are-a-strict-sequential-contract.md). This is the
-single most load-bearing architectural invariant in the package.
+would break this invariant. See [execution.md](execution.md#phasing). This is the single most
+load-bearing architectural invariant in the package.
 
 ### Evidence is factual; policy is interpretive; the consumer judges
 
@@ -111,7 +110,7 @@ for the full treatment.
 
 Every configured check ends with a well-formed `CheckEvidence` entry carrying a terminal
 [`status`](#status-classification). Every configured check's policy is invoked exactly once per
-run. That includes checks that never spawned because the run was aborted while they were still
+run. That includes checks that never spawned because the run was aborted while they were
 queued. See [Status classification](#status-classification).
 
 ### Consumer callbacks cannot corrupt the run
@@ -135,7 +134,7 @@ only the process repo-contract spawned directly. See [Process-tree cleanup](#pro
 
 Nothing in `src/**` opens a socket. A check enforces that mechanically (an ESLint rule plus an
 independent, ESLint-free repository check); it is not merely documented. See
-[ADR 0007](decisions/0007-no-network-surface.md) and [SECURITY.md](../SECURITY.md).
+[capabilities.md](capabilities.md#no-network-surface) and [SECURITY.md](../SECURITY.md).
 
 ### The public API is seven curated barrels and five tool entry files
 
@@ -158,13 +157,12 @@ Checks with no scheduling constraint run through `execution/concurrency-pool.ts`
 `runWithConcurrency`. Declaration order in the `checks` object is the required topological order,
 not cosmetic. A check is launched in declaration order and runs concurrently with whatever is
 declared around it, bounded by `concurrency`. The exception is where `dependsOn` or `isolated`
-says otherwise. See
-[ADR 0002](decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md).
+says otherwise. See [execution.md](execution.md#scheduling).
 
 ### `dependsOn`
 
 A check's `dependsOn: readonly string[]` names other check ids that must reach a terminal status
-before this check's own process is spawned. It controls execution ordering only and is never a
+ahead of the check's own process being spawned. It controls execution ordering only and is never a
 policy-outcome gate. Whether a dependency's _policy_ passed is never consulted to decide whether a
 dependent spawns. Every named id must be declared _earlier_ in the `checks` object than the check
 declaring `dependsOn` on it. A forward reference throws `DependencyDeclaredLaterError`
@@ -175,12 +173,11 @@ This lives entirely inside the execution phase. It changes _when within that pha
 process spawns, and nothing about the phase boundary itself. When any check declares a non-empty
 `dependsOn` or `isolated: true`, `run-checks.ts` schedules a graph via
 `execution/dependency-scheduler.ts`'s `runWithConcurrencyGraph`. That function is a reactive,
-dependency-respecting sibling of the flat `runWithConcurrency`. The default fully-disconnected
-graph takes the same `runWithConcurrency` path as before this feature existed. A dependent's
+dependency-respecting sibling of the flat `runWithConcurrency`. A fully-disconnected
+graph takes the flat `runWithConcurrency` path. A dependent's
 policy reads its dependencies' evidence via `ctx.dependencies`. That is a convenience view derived
-from the already-assembled `Evidence`, not new persisted data. See
-[ADR 0002](decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md), including why
-this required no changes to policy evaluation itself.
+from the already-assembled `Evidence`, not new persisted data. Policy evaluation itself needs no
+change. See [execution.md](execution.md#scheduling).
 
 ### `isolated`
 
@@ -202,8 +199,7 @@ isolated barrier.
 
 A common use of this positional barrier: declare every file-writing check first, then one
 `isolated: true` "build" check, then every read/report-only check. The readers wait for the build
-with zero per-check `dependsOn` wiring, purely from where they are declared. See
-[ADR 0002](decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md).
+with zero per-check `dependsOn` wiring, purely from where they are declared. See [execution.md](execution.md#scheduling).
 
 ### Status classification
 
@@ -217,11 +213,11 @@ Each check's terminal `status` is derived with this priority, in `spawn-check.ts
    `"signaled"` below.
 4. the process exited via a signal repo-contract did not request → `"signaled"`
 5. spawning itself failed, no pid was ever obtained → `"spawn_error"`
-6. otherwise → `"completed"` (the exit code may still be non-zero; that is for the policy to
+6. otherwise → `"completed"` (the exit code may be non-zero; that is for the policy to
    interpret, never this package; see
-   [ADR 0001](decisions/0001-execution-and-policy-are-a-strict-sequential-contract.md))
+   [execution.md](execution.md#phasing))
 
-A check still queued behind the concurrency limit when the run is aborted never spawns. It still
+A check queued behind the concurrency limit when the run is aborted never spawns. It
 receives a well-formed `status: "aborted"` evidence entry. As a result, every configured check's
 policy is invoked exactly once, for every run, regardless of whether that check ever actually ran.
 
@@ -232,12 +228,11 @@ policy is invoked exactly once, for every run, regardless of whether that check 
 have finished delivering their final buffered data. Resolving on `"exit"` risks silently
 truncating `stdout`/`stderr` for a process that writes a lot of output right before exiting.
 
-This was not hypothetical. It was caught during implementation against `secretlint`'s own CLI. Its
+The failure is real. `secretlint`'s own CLI shows it. Its
 `bin/secretlint.js` calls `console.log(largeJsonString)` immediately followed by
 `process.exit(exitStatus)` with no flush wait. That reliably truncated captured stdout at ~64KB.
-`"close"` fires only after every stdio stream has ended, and it still carries the same
-`(code, signal)` pair `"exit"` does. See
-[ADR 0008](decisions/0008-self-hosting-tool-and-dependency-choices.md).
+`"close"` fires only after every stdio stream has ended, and it carries the same
+`(code, signal)` pair `"exit"` does. See [execution.md](execution.md#output-capture).
 
 ### Process-tree cleanup
 
@@ -251,8 +246,7 @@ process is spawned with `detached: true` specifically to become a process-group 
 Windows, process groups do not work the same way. There it shells out to `taskkill /pid <pid> /t /f`
 instead, the same technique `tree-kill` uses internally. A consumer targeting Windows can supply
 `killProcessTree` (a synchronous spawner). The taskkill call itself is then routed the same way as
-their `spawn`. See
-[ADR 0003](decisions/0003-cross-platform-command-execution-and-process-cleanup.md).
+their `spawn`. See [execution.md](execution.md#process-cleanup).
 
 ## Evidence, policy rationale, and consumer judgment
 
@@ -269,11 +263,11 @@ deliberately keeps them from collapsing into one:
   requirements. `rationale` is mandatory. It must carry enough actionable detail that a consumer
   never has to rerun a command or re-parse raw output to understand why. That detail means
   specific file/line locations, rule ids, test names and counts. `"warn"` exists specifically so a
-  policy that is technically satisfied can still flag a condition worth a closer look. It is not a
+  policy that is technically satisfied can flag a condition worth a closer look. It is not a
   weaker `"fail"`; it never fails `Verdict.passed` (see `run-policies.ts`).
 - **Consumer judgment** answers what to ultimately decide, given the evidence and the policy
   interpretation. The policy's `outcome` is not the final word. `runRepoContract()`'s caller (a CI
-  script, a human reviewer, an AI agent) still makes the final call. That call is informed by both
+  script, a human reviewer, an AI agent) makes the final call. That call is informed by both
   `evidence.checks[id]` and `verdict.checks[id]` together. This is exactly why both stay available
   on the returned object rather than one being derived away.
 
@@ -297,11 +291,11 @@ Format conversion beyond that is deliberately not a core concern of this package
 `OutputFormat`'s own doc comment (src/types.ts). A check whose tool emits another format converts
 it in its own `run` step or reads it directly in its `policy` function.
 
-`output.schema` (any [Standard Schema](https://standardschema.dev)) can additionally validate and
+`output.schema` (any [Standard Schema](https://standardschema.dev), read 2026-12-23) can additionally validate and
 reshape the parsed value. A schema _returning_ failure issues becomes an ordinary
 parser-error-shaped result. A schema that itself _throws_ rejects the run with
 `StandardSchemaValidateThrewError`. See
-[ADR 0012](decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md).
+[execution.md](execution.md#output-validation-with-standard-schema).
 
 ## Policy phase
 
@@ -316,9 +310,7 @@ is the only outcome that fails the run.
 `rationale`, nothing else. It is never an `Error`, a class instance, or a tool-specific report
 shape. That lets it be persisted, transmitted between processes, and aggregated across the
 parallel checks. A human or an AI can consume it directly without any package-specific
-deserialization step. See
-[ADR 0001](decisions/0001-execution-and-policy-are-a-strict-sequential-contract.md), including
-why `outcome`/`rationale` replaced an earlier `true | string` return type.
+deserialization step. See [execution.md](execution.md#the-verdict-contract).
 
 ### Policy failure isolation
 
@@ -347,7 +339,7 @@ actionable error subclass instead of the generic `PolicyThrewError`, chosen by
 - reading `result.output.value` on a check whose requested parse actually failed
   (`PolicyReadFailedParseValueError`)
 
-Both still extend `RepoContractError` directly and preserve the original `TypeError` via `cause`.
+Both extend `RepoContractError` directly and preserve the original `TypeError` via `cause`.
 
 One policy failing this way never stops any other check's policy from running. `run-policies.ts`
 isolates each invocation independently inside a `Promise.all`. If more than one policy fails this
@@ -374,9 +366,7 @@ authority, verified against the published tarball by the `AmbientCapabilities` c
 and Linux, Node's native `child_process.spawn` is sufficient. A consumer targeting Windows
 supplies a compatible implementation such as `cross-spawn` (and optionally `killProcessTree` for
 process-tree cleanup). `shell` is a separate, independent opt-in and does not follow from the
-spawner choice. See
-[ADR 0011](decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md)
-and [SECURITY.md](../SECURITY.md).
+spawner choice. See [capabilities.md](capabilities.md) and [SECURITY.md](../SECURITY.md).
 
 ## Command execution
 
@@ -391,25 +381,24 @@ separately-escaped element, so those characters create no injection behavior.
 
 An array `run` bypasses tokenization entirely and is used as argv verbatim. `shell: true` hands
 the string to the platform shell as-is and must never be constructed from untrusted input. See
-[ADR 0003](decisions/0003-cross-platform-command-execution-and-process-cleanup.md) for why an
-earlier, broader rejection list was wrong. See [SECURITY.md](../SECURITY.md) for the full threat
-model.
+[execution.md](execution.md#command-tokenization) and [SECURITY.md](../SECURITY.md) for the full
+threat model.
 
 ## Type-system boundaries
 
-`CheckDefinition` is deliberately **not** generic over its `output.format`. An earlier design
-attempted to carry each check's own literal format through to that same check's `policy`
-parameter type. With it, `output: { format: "text" }` would type `result.output.value` as
-`string`, not `unknown`. This does not reliably work in TypeScript for a `Record` of
-heterogeneous generic entries once a callback property (`policy`) is also present. That was
-confirmed via isolated repro during implementation, not assumed. `result.output.value` is
-`unknown` for every format; a policy author narrows or casts it themselves.
+`CheckDefinition` is deliberately **not** generic over its `output.format`. Carrying each check's
+own literal format through to that same check's `policy` parameter type would type
+`output: { format: "text" }` as `result.output.value: string`, not `unknown`. That does not work
+reliably in TypeScript for a `Record` of heterogeneous generic entries once a callback property
+(`policy`) is also present. An isolated reproduction confirmed it, and `const` type parameters and
+other generic-inference techniques did not close the gap. `result.output.value` is `unknown` for
+every format; a policy author narrows or casts it themselves.
 
 The genuinely valuable part of the type system is unaffected. `evidence.checks` /
 `verdict.checks` are keyed and typed per configured check id. As a result,
 `evidence.checks.mutation` autocompletes and `evidence.checks.doesNotExist` is a compile error.
 That does not depend on per-check generic parameters. See
-[ADR 0001](decisions/0001-execution-and-policy-are-a-strict-sequential-contract.md).
+[execution.md](execution.md#the-verdict-contract).
 
 ## Module layout
 
@@ -458,11 +447,11 @@ src/
   metrics/
     index.ts                 fifth curated barrel -- repo-contract/metrics (Experimental)
     record.ts, summary.ts    run records, their log format, summarizeRuns()
-    maturity.ts              pillarCoverage() and maturityLevel()
+    maturity.ts              getPillarCoverage() and getMaturityLevel()
     manifest.ts              buildEvidenceManifest() / verifyEvidenceManifest()
   tiers/
     index.ts                 sixth curated barrel -- repo-contract/tiers (Experimental)
-    catalog.ts, tiers.ts     each tier's checks, order and defaults; basic() to strict()
+    catalog.ts, tiers.ts     each tier's checks, order and defaults; createBasicTier() to createStrictTier()
     explain.ts, loosening.ts explainTier() / renderExplain() and the loosening rules
   tool-config/
     index.ts                 seventh curated barrel -- repo-contract/config (Experimental)
@@ -473,40 +462,35 @@ Nothing outside `src/index.ts`'s explicit re-export list is part of the public A
 whether a given file happens to `export` a symbol. It is a curated barrel, not an automatic one.
 
 `src/presets/index.ts` is a second, independent curated barrel, published under its own
-`./presets` subpath (see
-[ADR 0004](decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md)). Presets
+`./presets` subpath (see [surface.md](surface.md#presets)). Presets
 are never re-exported from the root barrel, and the root barrel is never re-exported from presets.
 
 `src/helpers/index.ts` is a third such barrel, published under `./helpers` (see
-[ADR 0013](decisions/0013-reusable-exception-policy-helper.md)). It is a generic, reusable
+[exceptions.md](exceptions.md#the-policy-primitive)). It is a generic, reusable
 exception-policy primitive that decides nothing and matches nothing on its own. It never
 re-exports from, or is re-exported by, either of the other two.
 
-`src/affected/index.ts` and `src/metrics/index.ts` (0.12.0, Experimental) are the fourth and fifth
-barrels, published under `./affected` and `./metrics`. See
-[ADR 0021](decisions/0021-affected-scope-is-a-pure-analysis-that-only-ever-widens.md) and
-[ADR 0022](decisions/0022-a-full-run-is-cold-and-a-cache-replays-only-identical-inputs.md). Both
+`src/affected/index.ts` and `src/metrics/index.ts` (Experimental) are the fourth and fifth
+barrels, published under `./affected` and `./metrics`. See [caching.md](caching.md). Both
 are pure libraries whose inputs (the compiler API, git output, the store, the environment) are
 passed in, and neither imports the engine.
 
 `src/tiers/index.ts` (Experimental) is built from the presets and publishes under `./tiers`. Each
 tier returns `checks` plus metadata that `explainTier` reads back. See
-[ADR 0025](decisions/0025-four-tiers-each-a-general-rule.md). `src/tool-config/index.ts` and its
+[surface.md](surface.md#tiers). `src/tool-config/index.ts` and its
 five tool entry files publish under `./config` and `./config/<tool>`. They import neither the engine
 nor the tools they configure.
 
-`scripts/schema-types.ts` exists solely as a target for `ts-json-schema-generator` (see
-[ADR 0008](decisions/0008-self-hosting-tool-and-dependency-choices.md)); it is not part of the
+`scripts/schema-types.ts` exists solely as a target for `ts-json-schema-generator` (see [tooling.md](tooling.md#tool-choices)); it is not part of the
 runtime.
 
 `bin/` is a fourth top-level module, a sibling of `src/`, not a layer within it. It is published
-as this package's one executable surface (`repo-contract init`, see
-[ADR 0004](decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md)'s
-2026-09-09 amendment). It is the first hand-written, unbundled top-level JS this package has ever
-published: not compiled by tsup and not routed through `src/index.ts`. `init` imports only
-`node:fs`/`node:path` and writes files. The `affected`, `cache`, `doctor`, `metrics` and
-`merge-mutation` commands added in 0.12.0 import the built `dist/affected.js` and
-`dist/metrics.js` barrels. They also spawn `git` through `node:child_process`. `quick-start`
+as this package's one executable surface (see [surface.md](surface.md#the-command-line)). It is
+hand-written, unbundled top-level JS: not compiled by tsup and not routed through `src/index.ts`.
+`init` reads and writes local files. With `--install` it runs the package manager that the lockfile
+names. The `affected`, `cache`, `doctor`, `metrics` and
+`merge-mutation` commands import the built `dist/affected.js` and
+`dist/metrics.js` barrels. `affected` and `doctor` also spawn `git` through `node:child_process`. `quick-start`
 spawns `npm pack` and a shell for the README's marked commands. `npm-script` spawns one
 `npm run`, and `mutation run` spawns Stryker. None of them executes the pipeline above.
 
@@ -518,12 +502,9 @@ itself. It has one check per verification category in
 policy. `repo-contract.config.ts`'s own `checks` record is the authoritative, current list of
 check ids. An enumeration here would only drift as checks are added or renamed.
 
-See `CONTRIBUTING.md` for how to run it.
-[ADR 0008](decisions/0008-self-hosting-tool-and-dependency-choices.md) covers how the CRAP and
-secret-scanning tools were selected.
-[ADR 0005](decisions/0005-independent-verification-boundaries-coverage-is-a-union.md) covers how
-the Vitest-based categories' independent execution boundaries and aggregate coverage are
-structured.
+See `CONTRIBUTING.md` for how to run it. [tooling.md](tooling.md) covers how the tools were
+selected, and how the Vitest-based categories' independent execution boundaries and aggregate
+coverage are structured.
 
 `specs/verification-taxonomy.md` is the canonical reference for _what each verification category
 establishes_. That covers unit / integration / property / e2e / architecture, plus how they relate
@@ -531,21 +512,19 @@ to the static-analysis / coverage / mutation / dependency-analysis / API-compati
 This document covers how the package itself is built. That one covers what the repository
 verifies and why each category is distinct.
 
-## Architectural decisions
+## Rules by subject
 
 The ADRs in [`specs/decisions/`](https://github.com/MaverickCER/repo-contract/tree/main/specs/decisions)
-carry the reasoning behind the constraints above. The ones this document leans on directly:
+explain the tradeoffs. The rules the code must follow are in `specs/`:
 
-- [ADR 0001: Execution and policy are a strict sequential contract](decisions/0001-execution-and-policy-are-a-strict-sequential-contract.md)
-- [ADR 0002: `dependsOn` and `isolated` are two scheduling primitives](decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md)
-- [ADR 0003: Cross-platform command execution and process cleanup](decisions/0003-cross-platform-command-execution-and-process-cleanup.md)
-- [ADR 0004: Public surface stays narrow; no CLI](decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md)
-- [ADR 0005: Independent verification boundaries; coverage is a union](decisions/0005-independent-verification-boundaries-coverage-is-a-union.md)
-- [ADR 0007: No network surface](decisions/0007-no-network-surface.md)
-- [ADR 0008: Self-hosting tool and dependency choices](decisions/0008-self-hosting-tool-and-dependency-choices.md)
-- [ADR 0011: Process spawning and environment access are consumer-supplied capabilities](decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md)
-- [ADR 0012: Hand-vendored Standard Schema support for optional output validation](decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md)
-- [ADR 0013: Reusable exception-policy helper](decisions/0013-reusable-exception-policy-helper.md)
+- [execution.md](execution.md): phasing, the verdict contract, scheduling, hooks, output validation, tokenization,
+  process cleanup, runtimes
+- [capabilities.md](capabilities.md): consumer-supplied capabilities, the no-network property, dependencies
+- [exceptions.md](exceptions.md): the registry model, suppression governance, preset-command review, review-driven
+  contract growth
+- [caching.md](caching.md): affected scope, the result cache, fail-fast, shards
+- [surface.md](surface.md): stability tiers, presets, tiers, the command line
+- [tooling.md](tooling.md): self-hosting, tool choices, local gates, the ecosystem
 
 ## Related documentation
 

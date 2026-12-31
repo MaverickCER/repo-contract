@@ -140,6 +140,27 @@ describe("verifyEvidenceManifest", () => {
     expect(result.problems).toContain("The manifest's digest does not match its content.")
   })
 
+  it.each([
+    ["null", null],
+    ["text", "lint"],
+  ])("reports a check entry that is %s as a problem instead of throwing", (_label, entry) => {
+    const built = buildEvidenceManifest(input)
+    const result = verifyEvidenceManifest({ ...built, checks: [...built.checks, entry] })
+    expect(result.ok).toBe(false)
+    expect(result.problems).toContain(`Check ${String(built.checks.length)} is not an object.`)
+  })
+
+  it("still finds a named check's evidence past an entry that is not an object", () => {
+    const built = buildEvidenceManifest(input)
+    const result = verifyEvidenceManifest(
+      { ...built, checks: [null, ...built.checks] },
+      { tests: input.checks[0]!.evidence },
+    )
+    expect(result.problems).toContain("Check 0 is not an object.")
+    expect(result.problems).not.toContain("The manifest has no check tests.")
+    expect(result.problems).not.toContain("The evidence for tests does not match the manifest.")
+  })
+
   it("rejects a manifest that records a failed check", () => {
     const failing = buildEvidenceManifest({
       ...input,

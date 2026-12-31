@@ -59,7 +59,7 @@ export function markdownlintArguments(options: {
   const { glob, globs, config } = options
   // With no globs, markdownlint-cli2 prints its help, lints nothing and exits 2.
   if (globs?.length === 0) {
-    throw new RangeError("markdownlint: globs must name at least one glob.")
+    throw new RangeError("createMarkdownlintCheck: globs must name at least one glob.")
   }
   return [...(config === undefined ? [] : ["--config", config]), ...(globs ?? [glob])]
 }

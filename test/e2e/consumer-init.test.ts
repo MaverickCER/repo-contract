@@ -1,19 +1,15 @@
 import { sync as spawnSync } from "cross-spawn"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runNpm } from "../../scripts/npm-pack.mjs"
-import {
-  createConsumerFixture,
-  distIsBuilt,
-  removeConsumerFixture,
-} from "../helpers/pack-consumer.js"
+import { createConsumerFixture, removeConsumerFixture } from "../helpers/pack-consumer.js"
+import { requireBuilt } from "../helpers/dist-built.js"
 
 /**
  * Release-acceptance test for `repo-contract init` (see
- * specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md's 2026-09-09
- * amendment): proves the scaffolding command works against the real published `bin` entry from a
+ * specs/surface.md#init): proves the scaffolding command works against the real published `bin` entry from a
  * genuine packed install, not just against bin/*.mjs run from repository-local paths.
  *
  * The state-permutation cases below don't need their own npm install. `init` only reads and
@@ -21,7 +17,35 @@ import {
  * resolves or executes "repo-contract" itself. So these cases invoke the one packed `bin` from the
  * single shared install below, against disposable scratch directories.
  */
-describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
+/** The environment without GITHUB_ACTIONS, so a run prints in CI what it prints in a terminal. */
+const PLAIN_ENV = { ...process.env, GITHUB_ACTIONS: undefined }
+
+/**
+ * Follows GUIDE.md "Supplying spawn and env" for Windows, where Node starts no `.cmd` shim: installs cross-spawn and
+ * passes it in the generated config in place of Node's own `spawn`.
+ * @param dir - The project `init` wrote to.
+ */
+function useCrossSpawn(dir: string): void {
+  const installed = runNpm(["install", "--save-dev", "cross-spawn@8"], { cwd: dir })
+  expect(installed.status, installed.stderr ?? "").toBe(0)
+  const file = path.join(dir, "repo-contract.config.mts")
+  const generated = readFileSync(file, "utf8")
+  const config = generated
+    .replace(
+      'import { spawn } from "node:child_process"',
+      'import { spawn as crossSpawn, spawnSync as crossSpawnSync } from "cross-spawn"',
+    )
+    .replace("\n  spawn,\n", "\n  spawn: crossSpawn,\n  killProcessTree: crossSpawnSync,\n")
+  expect(config).not.toContain("node:child_process")
+  expect(config).toContain("spawn: crossSpawn,")
+  writeFileSync(file, config)
+}
+
+/** GUIDE.md's step for this system between `init` and the first run. macOS and Linux run what `init` wrote as it is. */
+const applySpawnStep = process.platform === "win32" ? useCrossSpawn : (): void => undefined
+
+describe("consumer init (packed tarball)", () => {
+  requireBuilt(["index.js"])
   let consumerDir: string
   let binPath: string
 
@@ -40,7 +64,7 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
   })
 
   function runInit(cwd: string, args: string[] = ["init"]) {
-    return spawnSync(binPath, args, { cwd, encoding: "utf8" })
+    return spawnSync(binPath, args, { cwd, encoding: "utf8", env: PLAIN_ENV })
   }
 
   function scratchDir(prefix: string): string {
@@ -78,7 +102,16 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
     expect(result.stdout).toContain("npm run contract")
 
     const config = readFileSync(path.join(consumerDir, "repo-contract.config.mts"), "utf8")
-    expect(config).toContain("typecheck, bundledDependencies, securityDeps")
+    expect(config).toContain(
+      'import { createTypecheckCheck, createBundledDependenciesCheck, createSecurityDepsCheck } from "repo-contract/presets"',
+    )
+    expect(config).toContain(
+      [
+        "    typecheck: createTypecheckCheck(),",
+        "    bundledDependencies: createBundledDependenciesCheck(),",
+        "    securityDeps: createSecurityDepsCheck(),",
+      ].join("\n"),
+    )
 
     const runner = readFileSync(path.join(consumerDir, "scripts", "contract.mjs"), "utf8")
     expect(runner).toContain("runRepoContract")
@@ -105,10 +138,8 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
             name: "interop-fixture",
             version: "0.0.0",
             // Deliberately no "type": "module"; npm init's default output doesn't set it
-            // either, and that absence is exactly what regressed the original bug:
-            // repo-contract.config.mts (not .ts) exists to survive it regardless. See
-            // specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md's
-            // 2026-09-09 amendment.
+            // either. repo-contract.config.mts (not .ts) works without it. See
+            // specs/surface.md#init.
             devDependencies: { typescript: "^5.0.0", tsx: "^4.0.0" },
           },
           null,
@@ -138,7 +169,7 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
       // is that each produces a well-formed `[PASS]`/`[FAIL]` line with a rationale. The original
       // bug crashed instead, with an uncaught ERR_MODULE_NOT_FOUND or
       // InvalidRepoContractConfigError stack trace (asserted against below).
-      const runResult = runNpm(["run", "contract"], { cwd: dir })
+      const runResult = runNpm(["run", "contract"], { cwd: dir, env: PLAIN_ENV })
       expect(runResult.stderr).not.toContain("InvalidRepoContractConfigError")
       expect(runResult.stderr).not.toContain("Cannot find package")
       expect(runResult.stdout).toMatch(/\[(PASS|FAIL)\] typecheck:/)
@@ -148,6 +179,52 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
       removeConsumerFixture(dir)
     }
   }, 120_000)
+
+  // Measured 2026-12-24 at load average 25: install 27 s, init --install 103 s, each contract run
+  // 15 s, about 160 s in all; the timeout is three times that.
+  it("passes every basic check, twice, after init --preset basic --install in a project with one test", () => {
+    const { consumerDir: dir, tarballPath } = createConsumerFixture(
+      "repo-contract-consumer-init-basic-",
+    )
+    try {
+      writeFileSync(
+        path.join(dir, "package.json"),
+        `${JSON.stringify({ name: "basic-fixture", version: "0.0.0", private: true }, null, 2)}\n`,
+      )
+      mkdirSync(path.join(dir, "src"))
+      mkdirSync(path.join(dir, "test"))
+      writeFileSync(
+        path.join(dir, "src", "add.ts"),
+        "export function add(a: number, b: number): number {\n  return a + b\n}\n",
+      )
+      writeFileSync(
+        path.join(dir, "test", "add.test.ts"),
+        'import { expect, it } from "vitest"\nimport { add } from "../src/add.js"\n\nit("adds", () => {\n  expect(add(1, 2)).toBe(3)\n})\n',
+      )
+      const installed = runNpm(["install", "--save-dev", tarballPath, "tsx"], { cwd: dir })
+      expect(installed.status).toBe(0)
+      const init = runInit(dir, ["init", "--preset", "basic", "--install"])
+      expect(init.status, init.stderr).toBe(0)
+      applySpawnStep(dir)
+      // The second run finds reports/ and its files from the first: Prettier must still skip them.
+      for (const attempt of [1, 2]) {
+        const run = runNpm(["run", "contract"], { cwd: dir, env: PLAIN_ENV })
+        const stdout = run.stdout ?? ""
+        const lines = stdout.split("\n").filter((line) => line.startsWith("["))
+        expect(lines, `run ${String(attempt)}:\n${stdout}`).toEqual([
+          expect.stringMatching(/^\[PASS\] Format:/),
+          expect.stringMatching(/^\[PASS\] Lint:/),
+          expect.stringMatching(/^\[PASS\] Typecheck:/),
+          expect.stringMatching(/^\[PASS\] Tests:/),
+          expect.stringMatching(/^\[PASS\] SecuritySecrets:/),
+          expect.stringMatching(/^\[PASS\] SecurityDeps:/),
+        ])
+        expect(run.status).toBe(0)
+      }
+    } finally {
+      removeConsumerFixture(dir)
+    }
+  }, 480_000)
 
   it("is a clean no-op on a second run once everything is already in place", () => {
     const before = {
@@ -187,8 +264,8 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
     )
 
     const config = readFileSync(path.join(dir, "repo-contract.config.mts"), "utf8")
-    expect(config).toContain("import { securityDeps } from")
-    expect(config).toContain("securityDeps: securityDeps(),")
+    expect(config).toContain("import { createSecurityDepsCheck } from")
+    expect(config).toContain("securityDeps: createSecurityDepsCheck(),")
 
     rmSync(dir, { recursive: true, force: true })
   }, 20_000)
@@ -279,11 +356,68 @@ describe.skipIf(!distIsBuilt)("consumer init (packed tarball)", () => {
     rmSync(dir, { recursive: true, force: true })
   }, 20_000)
 
+  it("doctor --setup names the missing package.json init stops on, and the command that adds it", () => {
+    const dir = scratchDir("repo-contract-doctor-setup-")
+
+    const failed = runInit(dir)
+    expect(failed.stderr).toContain("Run `repo-contract doctor --setup`")
+    const result = spawnSync(binPath, ["doctor", "--setup", "--json"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    expect(result.status).toBe(0)
+    const report = JSON.parse(result.stdout) as {
+      mode: string
+      findings: { id: string; hint: string }[]
+    }
+    expect(report.mode).toBe("setup")
+    expect(report.findings.map((finding) => finding.id)).toEqual(["package-json-missing"])
+    expect(report.findings[0]?.hint).toContain("npm init -y")
+
+    rmSync(dir, { recursive: true, force: true })
+  }, 20_000)
+
+  it("run --tier basic runs the tier with no config file, and ends with the init command that keeps it", () => {
+    const dir = scratchDir("repo-contract-run-tier-")
+    writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: "trial", version: "0.0.0" }),
+    )
+
+    const result = spawnSync(binPath, ["run", "--tier", "basic"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: PLAIN_ENV,
+    })
+    // None of the tier's tools is installed here, so the verdict fails, each check naming its fix.
+    expect(result.status).toBe(1)
+    for (const check of [
+      "Format",
+      "Lint",
+      "Typecheck",
+      "Tests",
+      "SecuritySecrets",
+      "SecurityDeps",
+    ]) {
+      expect(result.stdout).toMatch(new RegExp(`^\\[[A-Z]+\\] ${check}: `, "m"))
+    }
+    expect(result.stderr).toContain(
+      "To keep this contract, run `npx repo-contract init --preset basic`.",
+    )
+    expect(existsSync(path.join(dir, "repo-contract.config.mts"))).toBe(false)
+
+    rmSync(dir, { recursive: true, force: true })
+  }, 60_000)
+
   it("prints usage and exits non-zero for any command other than init", () => {
     const dir = scratchDir("repo-contract-init-bad-command-")
     writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x" }))
 
-    const result = spawnSync(binPath, ["frobnicate"], { cwd: dir, encoding: "utf8" })
+    const result = spawnSync(binPath, ["frobnicate"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: PLAIN_ENV,
+    })
     expect(result.status).toBe(2)
     expect(result.stderr).toContain("unknown command 'frobnicate'")
     expect(result.stderr).toContain("repo-contract --help")

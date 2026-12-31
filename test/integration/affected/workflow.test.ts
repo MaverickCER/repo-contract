@@ -2,10 +2,12 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { requireBuilt } from "../../helpers/dist-built.js"
 import { createCache } from "../../../src/affected/index.js"
 import { createFileCacheStore } from "../../../src/helpers/index.js"
 import { createRunRecord, serializeRunRecord } from "../../../src/metrics/index.js"
+import { assertScratchDir } from "../../helpers/scratch-dir.js"
 
 // A pull request's life through the real command line: which tests the change needs, how the
 // mutation work splits across CI jobs, what `doctor` says about the repository, why a cache lookup
@@ -49,7 +51,10 @@ const lines = (text: string): string[] => text.split("\n").filter(Boolean)
 
 beforeAll(() => {
   repo = mkdtempSync(path.join(tmpdir(), "rc-workflow-"))
+  assertScratchDir(repo)
   git("init", "-q", "-b", "main")
+  // No global or system hook runs in this scratch repository: its commits test this code alone.
+  git("config", "core.hooksPath", "")
   git("config", "user.email", "t@example.com")
   git("config", "user.name", "t")
   git("config", "commit.gpgsign", "false")
@@ -62,6 +67,12 @@ beforeAll(() => {
   for (const [name, content] of Object.entries(base)) write(name, content)
   git("add", "-A")
   git("commit", "-q", "-m", "base")
+})
+
+// Each test starts from the pull request alone, whatever the one before it left.
+beforeEach(() => {
+  git("reset", "-q", "--hard")
+  git("clean", "-q", "-fdx", "-e", "node_modules")
   // The pull request: change what `double` does.
   write("src/math.ts", "export const double = (n: number) => n + n\n")
 })
@@ -71,6 +82,7 @@ afterAll(() => {
 })
 
 describe("a pull request, end to end", () => {
+  requireBuilt(["affected.js", "helpers.js", "metrics.js"])
   it("1. runs only the tests the change can reach, and says why", () => {
     const { status, stdout } = run(["affected", "--base", "HEAD", "--tests"])
     expect(status).toBe(0)
@@ -166,7 +178,6 @@ describe("a pull request, end to end", () => {
     const { stdout, stderr } = run(["affected", "--base", "HEAD", "--tests"])
     expect(stderr).toContain("running everything (global-trigger: package.json)")
     expect(lines(stdout)).toEqual(["test/both.test.ts", "test/math.test.ts", "test/text.test.ts"])
-    rmSync(path.join(repo, "package.json"))
   })
 
   it("6. doctor finds a shallow checkout and an unignored cache, and fixes only the safe one", () => {
@@ -188,7 +199,7 @@ describe("a pull request, end to end", () => {
     const cache = createCache({
       store: createFileCacheStore(path.join(repo, ".repo-contract", "cache")),
       mode: "read-write",
-      now: () => new Date(),
+      getNow: () => Date.now(),
     })
     await cache.store({
       check: "tests",

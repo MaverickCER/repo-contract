@@ -12,6 +12,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { CONFIG_LINES } from "../../helpers/generated-config-lines.js"
 import { afterEach, describe, expect, it } from "vitest"
 import { INIT_USAGE, parseInitArgs, renderInitReport, runInit } from "../../../bin/init-cli.mjs"
 import type { InitOutcome } from "../../../bin/init-cli.mjs"
@@ -30,14 +31,34 @@ import {
   buildConfigTemplate,
   buildTierConfigTemplate,
   CONTRACT_RUNNER_TEMPLATE,
+  TOOL_CONFIGS,
 } from "../../../bin/templates.mjs"
-import { tierChecks } from "../../../src/tiers/index.js"
+
+const DOCTOR_SETUP_HINT =
+  "Run `repo-contract doctor --setup` to list every setup problem and the command that fixes it."
+
+/** The minimal tool configs init writes for these presets, in TOOL_CONFIGS order. */
+const toolConfigs = (presets: readonly string[], created = true) =>
+  TOOL_CONFIGS.filter(({ preset }) => presets.includes(preset)).map(({ file }) => ({
+    path: file,
+    created,
+  }))
+const BASIC_TOOLS = ["format", "typecheck", "lint", "test", "securitySecrets"]
+const STRICT_TOOLS = [...BASIC_TOOLS, "deadCode"]
+import { getTierChecks } from "../../../src/tiers/index.js"
 
 const SCRIPT = "tsx scripts/contract.mjs"
 
 describe("parseInitArgs", () => {
   it("runs the flat init with no arguments", () => {
-    expect(parseInitArgs([])).toStrictEqual({ kind: "run", tier: undefined })
+    expect(parseInitArgs([])).toStrictEqual({
+      kind: "run",
+      tier: undefined,
+      install: false,
+      dryRun: false,
+      agents: false,
+      ci: "none",
+    })
   })
 
   it.each([[["--help"]], [["-h"]], [["--preset", "app", "-h"]], [["--bogus", "--help"]]])(
@@ -53,7 +74,14 @@ describe("parseInitArgs", () => {
     [["--preset", "library"], "library"],
     [["--preset=strict"], "strict"],
   ])("reads the tier from %j", (argv, tier) => {
-    expect(parseInitArgs(argv)).toStrictEqual({ kind: "run", tier })
+    expect(parseInitArgs(argv)).toStrictEqual({
+      kind: "run",
+      tier,
+      install: false,
+      dryRun: false,
+      agents: false,
+      ci: "none",
+    })
   })
 
   it.each([
@@ -85,6 +113,10 @@ const outcome = (overrides: Partial<InitOutcome> = {}): InitOutcome => ({
   headline: ["repo-contract initialized"],
   tier: undefined,
   rerun: "repo-contract init",
+  extraFiles: [],
+  installed: [],
+  manager: "npm",
+  runCommand: "npm run contract",
   ...overrides,
 })
 
@@ -137,8 +169,26 @@ describe("renderInitReport", () => {
         "",
         "Next:",
         "  npm run contract",
+        "  npx repo-contract explain",
+        "  https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
       ].join("\n"),
     )
+  })
+
+  it("lists what it installed, then a blank line, before the files", () => {
+    const text = renderInitReport(
+      outcome({ installed: ["tsx@^4.0.0", "repo-contract@^0.17.0"], manager: "pnpm" }),
+    )
+    expect(text.split("\n").slice(0, 8)).toEqual([
+      "repo-contract initialized",
+      "",
+      "Installed with pnpm:",
+      "  ✓ tsx@^4.0.0",
+      "  ✓ repo-contract@^0.17.0",
+      "",
+      "Created:",
+      "  ✓ repo-contract.config.mts",
+    ])
   })
 
   it("lists kept files, an unchanged script, and no left-out block when nothing was left out", () => {
@@ -159,6 +209,8 @@ describe("renderInitReport", () => {
         "",
         "Next:",
         "  npm run contract",
+        "  npx repo-contract explain",
+        "  https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
       ].join("\n"),
     )
   })
@@ -195,13 +247,14 @@ describe("renderInitReport", () => {
         "",
         "Tier app runs 2 checks: Format, Lint.",
         "",
-        "Not installed (add each as a devDependency, or turn its check off with app({ <Check>: false })):",
+        "Not installed (add each as a devDependency, or turn its check off with createAppTier({ <Check>: false })):",
         "  - Format needs prettier",
         "  - Lint needs eslint",
         "",
         "Next:",
-        "  npx repo-contract explain",
         "  npm run contract",
+        "  npx repo-contract explain",
+        "  https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
       ].join("\n"),
     )
   })
@@ -234,13 +287,14 @@ describe("renderInitReport", () => {
         "Next:",
         "  npm install --save-dev tsx",
         "  npx repo-contract init --preset=basic",
-        "  npx repo-contract explain",
         "  npm run contract",
+        "  npx repo-contract explain",
+        "  https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
       ].join("\n"),
     )
   })
 
-  it("leaves out explain after a flat init that lacks tsx", () => {
+  it("offers explain after a flat init that lacks tsx", () => {
     const text = renderInitReport(outcome({ scriptStatus: "tsx-missing" }))
     expect(text.slice(text.indexOf("Next:"))).toBe(
       [
@@ -248,6 +302,8 @@ describe("renderInitReport", () => {
         "  npm install --save-dev tsx",
         "  npx repo-contract init",
         "  npm run contract",
+        "  npx repo-contract explain",
+        "  https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
       ].join("\n"),
     )
   })
@@ -265,8 +321,9 @@ describe("renderInitReport", () => {
         'Added "scripts.contract" to package.json.',
         "",
         "Next:",
-        "  npx repo-contract explain",
         "  npm run contract",
+        "  npx repo-contract explain",
+        "  https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
       ].join("\n"),
     )
   })
@@ -291,18 +348,19 @@ function project(packageJson?: unknown): string {
 
 const read = (dir: string, file: string): string => readFileSync(path.join(dir, file), "utf8")
 
-const tiers = async () => ({ tierChecks })
+const tiers = async () => ({ getTierChecks })
 
 /** Runs init in `cwd` and collects what it printed. */
 async function init(cwd: string, argv: string[], loadTiers: () => Promise<unknown> = tiers) {
   const out: string[] = []
   const err: string[] = []
   const code = await runInit({
+    capabilityLines: CONFIG_LINES,
     argv,
     cwd,
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
-    loadTiers: loadTiers as () => Promise<{ tierChecks: (name: string) => readonly string[] }>,
+    loadTiers: loadTiers as () => Promise<{ getTierChecks: (name: string) => readonly string[] }>,
   })
   return { code, stdout: out.join(""), stderr: err.join("") }
 }
@@ -315,7 +373,26 @@ describe("runInit: arguments", () => {
       stdout: `${INIT_USAGE}\n`,
       stderr: "",
     })
-    expect(INIT_USAGE).toMatch(/^Usage: repo-contract init \[--preset <tier>\]\n/)
+    expect(INIT_USAGE).toMatch(/^Usage: repo-contract init \[--preset <tier>\] /)
+    expect(existsSync(path.join(dir, "repo-contract.config.mts"))).toBe(false)
+  })
+
+  it("prints the version it was given, or unknown, and writes nothing", async () => {
+    const dir = project({ name: "p" })
+    const run = (version: string | undefined) => {
+      const out: string[] = []
+      return runInit({
+        capabilityLines: CONFIG_LINES,
+        argv: ["--version"],
+        cwd: dir,
+        stdout: (text: string) => out.push(text),
+        stderr: () => undefined,
+        loadTiers: tiers as () => Promise<{ getTierChecks: (name: string) => readonly string[] }>,
+        ...(version === undefined ? {} : { version }),
+      }).then((code) => ({ code, stdout: out.join("") }))
+    }
+    expect(await run("1.2.3")).toStrictEqual({ code: 0, stdout: "1.2.3\n" })
+    expect(await run(undefined)).toStrictEqual({ code: 0, stdout: "unknown\n" })
     expect(existsSync(path.join(dir, "repo-contract.config.mts"))).toBe(false)
   })
 
@@ -341,10 +418,10 @@ describe("runInit: a flat config", () => {
     const result = await init(dir, [], () => Promise.reject(new Error("tiers loaded")))
     expect(result).toStrictEqual({
       code: 0,
-      stdout: `${renderInitReport(outcome({ detected, skipped }))}\n`,
+      stdout: `${renderInitReport(outcome({ detected, skipped, extraFiles: toolConfigs(["lint"]) }))}\n`,
       stderr: "",
     })
-    expect(read(dir, "repo-contract.config.mts")).toBe(buildConfigTemplate(detected))
+    expect(read(dir, "repo-contract.config.mts")).toBe(buildConfigTemplate(detected, CONFIG_LINES))
     expect(read(dir, "scripts/contract.mjs")).toBe(CONTRACT_RUNNER_TEMPLATE)
     expect(read(dir, "package.json")).toBe(patchContractScript(before, SCRIPT).text)
     expect(read(dir, "package.json")).toContain(`"contract": "${SCRIPT}"`)
@@ -366,6 +443,7 @@ describe("runInit: a flat config", () => {
           scriptStatus: "unchanged",
           detected,
           skipped,
+          extraFiles: toolConfigs(["lint"], false),
         }),
       )}\n`,
       stderr: "",
@@ -447,7 +525,7 @@ describe("runInit: --preset", () => {
   it("writes a config spreading the tier, and lists the tier's checks and missing tools", async () => {
     const manifest = { name: "p", devDependencies: { tsx: "^4.0.0", eslint: "^9.0.0" } }
     const dir = project(manifest)
-    const checks = tierChecks("strict")
+    const checks = getTierChecks("strict")
     expect(await init(dir, ["--preset", "strict"])).toStrictEqual({
       code: 0,
       stdout: `${renderInitReport(
@@ -456,18 +534,24 @@ describe("runInit: --preset", () => {
           headline: ["repo-contract initialized: tier strict"],
           tier: { name: "strict", checks, missing: missingTierTools(checks, manifest) },
           rerun: "repo-contract init --preset strict",
+          extraFiles: toolConfigs(STRICT_TOOLS),
         }),
       )}\n`,
       stderr: "",
     })
-    expect(read(dir, "repo-contract.config.mts")).toBe(buildTierConfigTemplate("strict"))
+    expect(read(dir, "repo-contract.config.mts")).toBe(
+      buildTierConfigTemplate("strict", CONFIG_LINES),
+    )
   })
 
   it("describes a kept config by the tier it spreads, not the one asked for", async () => {
     const manifest = { name: "p", devDependencies: { tsx: "^4.0.0" } }
     const dir = project(manifest)
-    writeFileSync(path.join(dir, "repo-contract.config.mts"), buildTierConfigTemplate("app"))
-    const checks = tierChecks("app")
+    writeFileSync(
+      path.join(dir, "repo-contract.config.mts"),
+      buildTierConfigTemplate("app", CONFIG_LINES),
+    )
+    const checks = getTierChecks("app")
     expect((await init(dir, ["--preset=strict"])).stdout).toBe(
       `${renderInitReport(
         outcome({
@@ -475,14 +559,15 @@ describe("runInit: --preset", () => {
           flat: false,
           headline: [
             "repo-contract init: kept the existing repo-contract.config.mts, which spreads tier app, not strict.",
-            "To move to strict, spread strict() in place of app(), or delete the file and run init again.",
+            "To move to strict, spread createStrictTier() in place of createAppTier(), or delete the file and run init again.",
           ],
           tier: { name: "app", checks, missing: missingTierTools(checks, manifest) },
           rerun: "repo-contract init --preset=strict",
+          extraFiles: toolConfigs(STRICT_TOOLS),
         }),
       )}\n`,
     )
-    expect(read(dir, "repo-contract.config.mts")).toBe(buildTierConfigTemplate("app"))
+    expect(read(dir, "repo-contract.config.mts")).toBe(buildTierConfigTemplate("app", CONFIG_LINES))
   })
 
   it("names no tier for a kept config that spreads none", async () => {
@@ -495,9 +580,10 @@ describe("runInit: --preset", () => {
           flat: false,
           headline: [
             "repo-contract init: kept the existing repo-contract.config.mts, which spreads no tier.",
-            "To use basic, spread basic() in it, or delete the file and run init again.",
+            "To use basic, spread createBasicTier() in it, or delete the file and run init again.",
           ],
           rerun: "repo-contract init --preset basic",
+          extraFiles: toolConfigs(BASIC_TOOLS),
         }),
       )}\n`,
     )
@@ -510,7 +596,7 @@ describe("runInit: --preset", () => {
     ).toStrictEqual({
       code: 1,
       stdout: "",
-      stderr: "repo-contract init failed: no dist/tiers.js\n",
+      stderr: `repo-contract init failed: no dist/tiers.js\n${DOCTOR_SETUP_HINT}\n`,
     })
     expect(existsSync(path.join(dir, "repo-contract.config.mts"))).toBe(false)
   })
@@ -528,7 +614,7 @@ describe("runInit: refusals before any write", () => {
     expect(await init(dir, [])).toStrictEqual({
       code: 1,
       stdout: "",
-      stderr: `repo-contract init failed: ${cause}\n`,
+      stderr: `repo-contract init failed: ${cause}\n${DOCTOR_SETUP_HINT}\n`,
     })
     expect(listing()).toEqual(before)
   }
@@ -539,6 +625,12 @@ describe("runInit: refusals before any write", () => {
       dir,
       `no package.json found at ${path.join(dir, "package.json")}. Run \`npm init\` first.`,
     )
+  })
+
+  it("refuses a package.json that is a directory, naming it as not a regular file", async () => {
+    const dir = project()
+    mkdirSync(path.join(dir, "package.json"))
+    await refused(dir, `${path.join(dir, "package.json")} is not a regular file.`)
   })
 
   it("refuses a package.json that is not JSON, quoting the parser", async () => {
@@ -608,7 +700,7 @@ describe("runInit: a write that fails", () => {
         expect(result.code).toBe(1)
         expect(result.stdout).toBe("")
         expect(result.stderr).toMatch(
-          /^repo-contract init failed: EACCES: permission denied, open '.*contract\.mjs'\n$/,
+          /^repo-contract init failed: EACCES: permission denied, open '.*contract\.mjs'\nRun `repo-contract doctor --setup` /,
         )
       } finally {
         chmodSync(path.join(dir, "scripts"), 0o700)

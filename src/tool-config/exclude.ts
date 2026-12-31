@@ -22,18 +22,31 @@ function assertPlainGlobs(globs: readonly string[]): void {
  * @param exclude - the package's own globs.
  * @returns the merged list, a new array on every call.
  * @throws {TypeError} on a blank glob or one that starts with `!`.
+ * @example
+ * ```ts
+ * import { mergeExcludeGlobs } from "repo-contract/config"
+ *
+ * const exclude = mergeExcludeGlobs(["src/generated/**"]) // the defaults plus yours
+ * ```
  */
-export function excludeGlobs(exclude: readonly string[] = []): readonly string[] {
+export function mergeExcludeGlobs(exclude: readonly string[] = []): readonly string[] {
   assertPlainGlobs(exclude)
   return [...new Set([...DEFAULT_EXCLUDE, ...exclude])]
 }
 
 /**
+ * Turns globs to leave out into the `!glob` form tools such as Stryker and knip read in an include list.
  * @param globs - globs to leave out.
  * @returns each glob prefixed with `!`, for Stryker's `mutate` and knip's `project`.
  * @throws {TypeError} on a blank glob or one that already starts with `!`.
+ * @example
+ * ```ts
+ * import { mergeExcludeGlobs, createExclusionGlobs } from "repo-contract/config"
+ *
+ * const project = ["src/**", ...createExclusionGlobs(mergeExcludeGlobs())]
+ * ```
  */
-export function negateGlobs(globs: readonly string[]): readonly string[] {
+export function createExclusionGlobs(globs: readonly string[]): readonly string[] {
   assertPlainGlobs(globs)
   return globs.map((glob) => `!${glob}`)
 }

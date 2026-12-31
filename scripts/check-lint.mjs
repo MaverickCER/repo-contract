@@ -61,6 +61,14 @@ const oxlint = await runJsonTool("oxlint", [
   // toolchain (see examples/README.md and eslint.config.js's `ignores`).
   // It is not this package's source, and is never linted here.
   "--ignore-pattern=examples",
+  // Copied fleet tools, each pinned by sha in a test: a fix here would break the pin. The same files are
+  // in eslint.config.js's `ignores`.
+  "--ignore-pattern=scripts/asvs-*",
+  "--ignore-pattern=test/helpers/polluted-prototype.ts",
+  "--ignore-pattern=test/helpers/prototype-writes.ts",
+  "--ignore-pattern=test/support/naming/check-verb-first.mjs",
+  "--ignore-pattern=test/support/peer-floors.cjs",
+  "--ignore-pattern=test/support/pollution-sites.cjs",
   ".",
 ])
 

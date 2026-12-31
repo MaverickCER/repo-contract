@@ -1,35 +1,44 @@
-import { readFileSync } from "node:fs"
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import { runDeadCodeCheck } from "../../../scripts/dead-code/check.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url))
-const runningInsideMutationSandbox = REPO_ROOT.split(path.sep).includes(".stryker-tmp")
 const REGISTRY_PATH = path.join(REPO_ROOT, ".repo-contract/exceptions/dead-code.json")
 
 /**
  * Runs `runDeadCodeCheck()` for real (no mocking of `cross-spawn` or the `knip` binary) against
  * this repository's source tree. This is the self-hosted path `checks/dead-code.ts` spawns in CI.
  * `scripts/dead-code/check.ts`'s doc comment explains why this repository does not use the
- * published `deadCode` preset. Real-behavior-over-mocking is this repository's house style (see
+ * published `createDeadCodeCheck()` preset. Real-behavior-over-mocking is this repository's house style (see
  * `test/integration/preset-commands/scan.integration.test.ts`).
  *
- * Unlike that sibling test, this one is NOT a pure read: `runDeadCodeCheck` always calls `mkdir`
- * and `writeExceptionRegistry` against the real committed registry (`scripts/dead-code/check.ts`'s
- * own reconcile-then-write flow has no dry-run mode). On a fully-governed tree
- * `writeExceptionRegistry`'s own bytes-equal-on-disk-means-no-op contract makes that write produce
- * no diff: asserted here directly, not assumed.
+ * `runDeadCodeCheck` always reconciles and writes its registry (the check has no dry-run mode), so
+ * the test hands it a copy of the committed registry in a temporary folder. The repository's own
+ * file is never written, whatever knip finds. On a fully-governed tree the copy comes back
+ * byte-identical: asserted here directly, not assumed.
  */
 describe("runDeadCodeCheck: full real path", () => {
-  it.runIf(!runningInsideMutationSandbox)(
+  const scratch: string[] = []
+  afterEach(() => {
+    for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it(
     "runs knip against this repository and its registry reconciles clean, writing nothing",
     async () => {
       const before = readFileSync(REGISTRY_PATH, "utf8")
+      const dir = mkdtempSync(path.join(tmpdir(), "rc-dead-code-"))
+      scratch.push(dir)
+      const copy = path.join(dir, "dead-code.json")
+      copyFileSync(REGISTRY_PATH, copy)
 
-      const evidence = await runDeadCodeCheck(REPO_ROOT)
+      const evidence = await runDeadCodeCheck(REPO_ROOT, { registryFile: copy })
 
-      expect(evidence.ok).toBe(true)
+      expect(evidence.ok ? undefined : evidence.error, "knip could not report").toBeUndefined()
       if (!evidence.ok) return
       expect(evidence.registryError).toBeUndefined()
 
@@ -38,14 +47,14 @@ describe("runDeadCodeCheck: full real path", () => {
       expect(evidence.scaffoldedIds).toEqual([])
       expect(evidence.staleExceptions).toEqual([])
 
-      for (const finding of evidence.findings) {
+      for (const finding of expectNonEmpty(evidence.findings, "evidence.findings")) {
         expect(evidence.activeExceptions[finding.id]?.justification.trim().length).toBeGreaterThan(
           0,
         )
       }
 
-      // The registry write did happen (writeExceptionRegistry always runs), but on this clean
-      // tree it produced byte-identical content: the committed file itself was never disturbed.
+      // The write went to the copy, and on this clean tree it produced byte-identical content.
+      expect(readFileSync(copy, "utf8")).toBe(before)
       expect(readFileSync(REGISTRY_PATH, "utf8")).toBe(before)
     },
     // Headroom above knip's 5-minute internal deadline, since knip walks the whole project graph.

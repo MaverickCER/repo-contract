@@ -76,6 +76,7 @@ describe("R7b npm-script report", () => {
   it("passes a missing script as not applicable with whenMissing skip", () => {
     expect(evaluateNpmScriptReport(report({ state: "missing", exitCode: null }), SKIP)).toEqual({
       outcome: "pass",
+      skipped: true,
       rationale: "Build: package.json has no `build` script, so this check does not apply.",
     })
   })
@@ -122,6 +123,7 @@ describe("R7b npm-script report", () => {
       evaluateNpmScriptReport(report({ state: "missing", exitCode: null }), { label: "Build" }),
     ).toEqual({
       outcome: "pass",
+      skipped: true,
       rationale: "Build: package.json has no `build` script, so this check does not apply.",
     })
   })

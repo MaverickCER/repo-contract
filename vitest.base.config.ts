@@ -85,6 +85,8 @@ export default defineConfig({
   test: {
     environment: "node",
     watch: false,
+    // Global git hooks never run in a test's scratch repository (the fleet's git isolation; see the file).
+    setupFiles: ["./test/helpers/git-isolation.setup.ts"],
     // The process-spawning tests need real process isolation, not worker
     // threads: `forks` is Vitest's default but pin it so a future default
     // flip can't silently change the isolation model these tests rely on.
@@ -94,5 +96,8 @@ export default defineConfig({
     testTimeout: 20_000,
     // Vitest 4 renamed `poolOptions.forks.maxForks` -> top-level `maxWorkers`.
     maxWorkers,
+    // A test that runs no assertion fails. A single row that skips its assertion is caught by
+    // test/unit/meta/vacuous-rows.test.ts instead, since this option sees only whole tests.
+    expect: { requireAssertions: true },
   },
 })

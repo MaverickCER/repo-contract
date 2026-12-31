@@ -4,21 +4,47 @@
 // through `file:` links (examples/package.json's workspaces). A package change that breaks a
 // README's main command then fails CI's `examples` job.
 //
-// Usage: node scripts/run-examples.mjs   (after `npm run build` at the root and `npm install` in examples/)
+// Usage: node scripts/run-examples.mjs [--install]   (after `npm run build` at the root)
+//   --install  first run `npm ci --no-audit --no-fund` in examples/, as CI's `examples` job does, so a
+//              stale examples/node_modules cannot hide a lockfile problem. Without it, examples/ must
+//              already be installed.
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { listUnrunWorkspaces } from "./examples-coverage.mjs"
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const examplesRoot = path.join(repoRoot, "examples")
+const args = process.argv.slice(2)
+const unknown = args.filter((arg) => arg !== "--install")
+if (unknown.length > 0) {
+  console.error(
+    `Unknown argument: ${unknown.join(" ")}. Usage: node scripts/run-examples.mjs [--install]`,
+  )
+  process.exit(2)
+}
+if (args.includes("--install")) {
+  const install = spawnSync("npm", ["ci", "--no-audit", "--no-fund"], {
+    cwd: examplesRoot,
+    stdio: "inherit",
+    // npm is npm.cmd on Windows, which only a shell starts. The arguments are fixed.
+    shell: process.platform === "win32",
+  })
+  if (install.status !== 0) {
+    console.error(
+      `npm ci in examples/ failed (${install.error?.message ?? `exit ${install.status}`}).`,
+    )
+    process.exit(1)
+  }
+}
 
 /**
  * The root README and GUIDE quote example output in `text` fences marked
  * `<!-- example-output: <workspace>/<script> ... -->`. Every non-blank line of such a fence joins
  * that command's `expect`, so the quote cannot drift from what the example prints.
  */
-function quotedExcerpts(document, excerpts) {
+function findQuotedExcerpts(document, excerpts) {
   let key
   let inFence = false
   for (const line of document.split("\n")) {
@@ -95,21 +121,38 @@ const EXAMPLES = [
     expect: ["test/both.test.ts", "test/math.test.ts"],
   },
   { workspace: "affected-scope", script: "typecheck", exit: 0, expect: [] },
+  {
+    workspace: "monorepo",
+    script: "walkthrough",
+    exit: 0,
+    expect: ["[PASS] @mono/web", "3 of 3 workspaces passed; 0 skipped."],
+  },
+  { workspace: "monorepo", script: "typecheck", exit: 0, expect: [] },
 ]
+
+const unrun = listUnrunWorkspaces(examplesRoot, [
+  ...new Set(EXAMPLES.map((example) => example.workspace)),
+])
+if (unrun.length > 0) {
+  console.error(
+    `No example command runs these examples workspaces, so CI would not notice them break: ${unrun.join(", ")}. Add a command for each to EXAMPLES, or depend on it from one that has one.`,
+  )
+  process.exit(1)
+}
 
 const excerpts = new Map()
 for (const document of ["README.md", "GUIDE.md"]) {
-  quotedExcerpts(readFileSync(path.join(repoRoot, document), "utf8"), excerpts)
+  findQuotedExcerpts(readFileSync(path.join(repoRoot, document), "utf8"), excerpts)
 }
-const keyOf = (example) =>
+const getKeyOf = (example) =>
   example.env === undefined ? `${example.workspace}/${example.script}` : undefined
 for (const key of excerpts.keys()) {
-  if (!EXAMPLES.some((example) => keyOf(example) === key)) {
+  if (!EXAMPLES.some((example) => getKeyOf(example) === key)) {
     console.error(`README.md or GUIDE.md quotes output of an unknown example command: ${key}`)
     process.exit(1)
   }
 }
-for (const example of EXAMPLES) example.expect.push(...(excerpts.get(keyOf(example)) ?? []))
+for (const example of EXAMPLES) example.expect.push(...(excerpts.get(getKeyOf(example)) ?? []))
 
 let failures = 0
 for (const example of EXAMPLES) {
@@ -118,6 +161,8 @@ for (const example of EXAMPLES) {
     cwd: examplesRoot,
     encoding: "utf8",
     env: { ...process.env, ...example.env, FORCE_COLOR: "0", NO_COLOR: "1" },
+    // npm is npm.cmd on Windows, which only a shell starts. The arguments are fixed above.
+    shell: process.platform === "win32",
   })
   const output = `${result.stdout}\n${result.stderr}`
   const problems = []

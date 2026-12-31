@@ -1,6 +1,9 @@
-import { plannedChecks, TIER_NAMES, tierChecks, tierSettings } from "./catalog.js"
+import { getPlannedChecks, TIER_NAMES, getTierChecks, getTierSettings } from "./catalog.js"
 import { compareSetting, LOOSENING_RULES } from "./loosening.js"
 import type { PlannedCheck, TierName, TierSettings } from "./types.js"
+import { getIsOneOf } from "../parsing/get-is-one-of.js"
+import { getIsStringList } from "../parsing/get-is-string-list.js"
+import { ownFields } from "../parsing/own-fields.js"
 
 /** What a config is compared against: a tier's defaults, or a stricter standard such as IPC's. */
 export interface ExplainBaseline {
@@ -8,20 +11,27 @@ export interface ExplainBaseline {
   readonly name: string
   /** The check ids the baseline turns on. */
   readonly checks: readonly string[]
+  /** The numeric settings the baseline holds. */
   readonly settings: TierSettings
+  /** The checks the baseline will turn on later. */
   readonly planned: readonly PlannedCheck[]
 }
 
 /** One setting looser than the baseline, or a baseline check turned off (`setting: "enabled"`). */
 export interface Loosening {
+  /** The id of the check. */
   readonly check: string
+  /** The setting that is looser, or `"enabled"` when the check was turned off. */
   readonly setting: string
+  /** The baseline's value. */
   readonly baseline: number | boolean | undefined
+  /** The config's value. */
   readonly value: number | boolean | undefined
 }
 
 /** One check in the config, as `explain` reports it. */
 export interface ExplainedCheck {
+  /** The check's id in the config. */
   readonly id: string
   /** `"tier"` when the baseline turns the check on; `"added"` when only the config does. */
   readonly source: "tier" | "added"
@@ -29,35 +39,61 @@ export interface ExplainedCheck {
   readonly enabled: boolean
   /** The numeric settings in force, as `explain` knows them from the tier metadata. */
   readonly settings: Readonly<Record<string, number>>
+  /** The settings of this check that are looser than the baseline's. */
   readonly loosened: readonly Loosening[]
+  /**
+   * For a config built by a `defineTier` standard, the layer that set this check: `"tier"`,
+   * `"standard"` or `"repository"`. Absent for a config built by a tier alone.
+   */
+  readonly setBy?: "tier" | "standard" | "repository"
 }
 
 /** What `explainTier` returns, and what `repo-contract explain --json` prints. */
 export interface TierExplanation {
+  /** The shape of this report; always `1`. */
   readonly schemaVersion: 1
   /** The tier the config was built from, or `undefined` when it carries no tier metadata. */
   readonly tier: TierName | undefined
+  /**
+   * The `defineTier` standard the config was built from, when it was.
+   * @defaultValue `undefined`: the config was not built by `defineTier`
+   */
+  readonly standard?: string
   /** The baseline's name, or `undefined` when there was nothing to compare against. */
   readonly baseline: string | undefined
+  /** Every check in the config, in config order. */
   readonly checks: readonly ExplainedCheck[]
   /** Baseline checks the config does not contain at all. */
   readonly missing: readonly string[]
   /** Every loosening, in check order. */
   readonly loosened: readonly Loosening[]
+  /** Checks the tier will turn on in a later release. */
   readonly planned: readonly PlannedCheck[]
 }
 
 /** The part of a config `explainTier` reads. A config built by a tier carries `tier`. */
 export interface ExplainableConfig {
+  /** The config's checks, keyed by id. */
   readonly checks: Readonly<Record<string, unknown>>
+  /**
+   * The tier metadata a tier function attached, read as `unknown` so any config can be passed.
+   * Absent by default, as in a hand-built config, whose checks `explainTier` compares only with the baseline it is given.
+   * @defaultValue `undefined`
+   */
   readonly tier?: unknown
 }
 
 /** Options for {@link renderExplain}. */
 export interface RenderExplainOptions {
-  /** `"text"` for a terminal (the default), `"markdown"` for a report or step summary. */
+  /**
+   * `"text"` for a terminal (the default), `"markdown"` for a report or step summary.
+   * @defaultValue `"text"`
+   */
   readonly format?: "text" | "markdown"
-  /** The heading over the loosened settings. Defaults to `"Loosened"`. */
+  /**
+   * The heading over the loosened settings. Defaults to `"Loosened"`.
+   * @defaultValue `"Loosened"`
+   */
   readonly heading?: string
 }
 
@@ -67,13 +103,17 @@ interface ReadMetadata {
   readonly checks: readonly string[]
   readonly off: readonly string[]
   readonly settings: Readonly<Record<string, unknown>>
+  readonly standard?: string
+  readonly setBy?: Readonly<Record<string, unknown>>
 }
+
+const LAYERS = ["tier", "standard", "repository"] as const
 
 /**
  * @param value - an untrusted object.
  * @returns whether it is a non-null object.
  */
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+function getIsObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null
 }
 
@@ -84,22 +124,38 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
  * @returns the metadata, or `undefined` when it is missing or malformed.
  */
 function readMetadata(tier: unknown): ReadMetadata | undefined {
-  if (!isObject(tier)) return undefined
+  if (!getIsObject(tier)) return undefined
   const { name, checks, off, settings } = tier
   if (
-    !TIER_NAMES.includes(name as TierName) ||
-    !Array.isArray(checks) ||
-    !Array.isArray(off) ||
-    !isObject(settings)
+    !getIsOneOf(TIER_NAMES, name) ||
+    !getIsStringList(checks) ||
+    !getIsStringList(off) ||
+    !getIsObject(settings)
   ) {
     return undefined
   }
+  const { standard, setBy } = tier
   return {
-    name: name as TierName,
-    checks: checks as readonly string[],
-    off: off as readonly string[],
+    name,
+    checks,
+    off,
     settings,
+    ...(typeof standard === "string" && getIsObject(setBy) ? { standard, setBy } : {}),
   }
+}
+
+/**
+ * @param metadata - the config's tier metadata.
+ * @param id - a check id.
+ * @returns the layer a standard recorded for the check, when it recorded a known one.
+ */
+function layerOf(
+  metadata: ReadMetadata | undefined,
+  id: string,
+): ExplainedCheck["setBy"] | undefined {
+  const value =
+    metadata?.setBy && Object.hasOwn(metadata.setBy, id) ? metadata.setBy[id] : undefined
+  return LAYERS.find((layer) => layer === value)
 }
 
 /**
@@ -113,7 +169,7 @@ function numericSettings(
 ): Readonly<Record<string, number>> {
   if (!metadata?.checks.includes(id)) return {}
   const group = Object.hasOwn(metadata.settings, id) ? metadata.settings[id] : undefined
-  if (!isObject(group)) return {}
+  if (!getIsObject(group)) return {}
   return Object.fromEntries(
     Object.entries(group).filter(
       (entry): entry is [string, number] => typeof entry[1] === "number",
@@ -140,9 +196,15 @@ function looserSettings(
   settings: Readonly<Record<string, number>>,
   baseline: ExplainBaseline,
 ): Loosening[] {
-  const baselineGroup = baseline.settings[id as keyof TierSettings] as
-    Readonly<Record<string, number | undefined>> | undefined
   return LOOSENING_RULES.filter((rule) => rule.check === id).flatMap((rule) => {
+    // A baseline a caller supplies from plain JavaScript may lack a check's group; only its own group counts, never
+    // one a polluted Object.prototype offers.
+    const baselineGroup: Readonly<Record<string, number | undefined>> | undefined = Object.hasOwn(
+      baseline.settings,
+      rule.check,
+    )
+      ? baseline.settings[rule.check]
+      : undefined
     const expected = baselineGroup?.[rule.setting]
     const value = settings[rule.setting]
     return compareSetting(rule.direction, expected, value) === "looser"
@@ -152,16 +214,26 @@ function looserSettings(
 }
 
 /**
+ * Builds the baseline `explainTier` compares a config against: the named tier's checks and settings as shipped.
  * @param name - a tier.
  * @returns that tier's defaults as a baseline.
+ * @example
+ * ```ts
+ * import { explainTier, createLibraryTier, getTierBaseline } from "repo-contract/tiers"
+ *
+ * // What a library-tier config lacks before it can move up to strict.
+ * const explanation = explainTier(createLibraryTier(), getTierBaseline("strict"))
+ * ```
  * @beta
+ * @remarks
+ * Never throws for a valid `TierName`.
  */
-export function tierBaseline(name: TierName): ExplainBaseline {
+export function getTierBaseline(name: TierName): ExplainBaseline {
   return {
     name,
-    checks: tierChecks(name),
-    settings: tierSettings(name),
-    planned: plannedChecks(name),
+    checks: getTierChecks(name),
+    settings: getTierSettings(name),
+    planned: getPlannedChecks(name),
   }
 }
 
@@ -173,14 +245,23 @@ export function tierBaseline(name: TierName): ExplainBaseline {
  * @param config - a config, usually one spread from a tier.
  * @param baseline - what to compare against; defaults to the config's own tier.
  * @returns the explanation.
+ * @example
+ * ```ts
+ * import { explainTier, createLibraryTier, renderExplain } from "repo-contract/tiers"
+ *
+ * // Prints the checks createLibraryTier() runs, with the lowered line floor listed as loosened.
+ * console.log(renderExplain(explainTier(createLibraryTier({ Coverage: { thresholds: { lines: 60 } } }))))
+ * ```
  * @beta
+ * @remarks
+ * Never throws. A config with no tier metadata is compared with the baseline you give it, or not at all.
  */
 export function explainTier(
   config: ExplainableConfig,
   baseline?: ExplainBaseline,
 ): TierExplanation {
   const metadata = readMetadata(config.tier)
-  const against = baseline ?? (metadata ? tierBaseline(metadata.name) : undefined)
+  const against = baseline ?? (metadata ? getTierBaseline(metadata.name) : undefined)
   const inBaseline = (id: string): boolean => against?.checks.includes(id) ?? false
 
   const checks = Object.keys(config.checks).map((id): ExplainedCheck => {
@@ -190,13 +271,22 @@ export function explainTier(
     if (against && inBaseline(id)) {
       loosened = enabled ? (metadata ? looserSettings(id, settings, against) : []) : [turnedOff(id)]
     }
-    return { id, source: inBaseline(id) ? "tier" : "added", enabled, settings, loosened }
+    const setBy = layerOf(metadata, id)
+    return {
+      id,
+      source: inBaseline(id) ? "tier" : "added",
+      enabled,
+      settings,
+      loosened,
+      ...(setBy === undefined ? {} : { setBy }),
+    }
   })
   const missing = (against?.checks ?? []).filter((id) => !Object.hasOwn(config.checks, id))
 
   return {
     schemaVersion: 1,
     tier: metadata?.name,
+    ...(metadata?.standard === undefined ? {} : { standard: metadata.standard }),
     baseline: against?.name,
     checks,
     missing,
@@ -224,6 +314,7 @@ function describeCheck(check: ExplainedCheck): string {
     check.enabled ? undefined : "off",
     check.source === "added" ? "added" : undefined,
     describeSettings(check.settings) || undefined,
+    check.setBy === undefined || check.setBy === "tier" ? undefined : `set by ${check.setBy}`,
   ]
     .filter((part) => part !== undefined)
     .join("; ")
@@ -254,10 +345,13 @@ function describeLoosening(
  * @returns one sentence naming the tier and the baseline.
  */
 function describeComparison(explanation: TierExplanation, code: (text: string) => string): string {
-  const { tier, baseline } = explanation
+  const { tier, standard, baseline } = explanation
   if (baseline === undefined) return "No tier metadata and no baseline, so nothing is compared."
   if (tier === undefined) {
     return `No tier metadata: checks are compared with ${code(baseline)}, settings are not.`
+  }
+  if (standard !== undefined) {
+    return `Standard ${code(standard)} on tier ${code(tier)}, compared with ${code(baseline)}.`
   }
   return `Tier ${code(tier)}, compared with ${code(baseline)}.`
 }
@@ -268,12 +362,21 @@ function describeComparison(explanation: TierExplanation, code: (text: string) =
  * @param explanation - what {@link explainTier} returned.
  * @param options - the format and heading.
  * @returns the text, ending in a newline.
+ * @example
+ * ```ts
+ * import { createAppTier, explainTier, renderExplain } from "repo-contract/tiers"
+ *
+ * const text = renderExplain(explainTier(createAppTier({ Coverage: false })), { format: "markdown" })
+ * ```
  * @beta
+ * @remarks
+ * Never throws; it only formats the explanation it is given.
  */
 export function renderExplain(
   explanation: TierExplanation,
   options: RenderExplainOptions = {},
 ): string {
+  options = ownFields(options)
   const { heading = "Loosened" } = options
   // Every format but markdown renders as text, so text needs no default of its own.
   const markdown = options.format === "markdown"

@@ -82,6 +82,45 @@ describe("checkTestBoundaries: true positive / true negative", () => {
     )
   })
 
+  it("accepts unit tests in the fleet's shared test/helpers and test/meta, and a unit include naming them", async () => {
+    await writeCorrectTree()
+    for (const dir of ["test/helpers", "test/meta"]) {
+      await mkdir(path.join(root, dir), { recursive: true })
+      await writeFile(path.join(root, dir, "shared.test.ts"), "// fixture\n", "utf8")
+    }
+    await writeFile(
+      path.join(root, "vitest.unit.config.ts"),
+      'export default { test: { include: ["test/unit/**/*.test.ts", "test/helpers/**/*.test.ts", "test/meta/**/*.test.ts"] } }\n',
+      "utf8",
+    )
+
+    const result = checkTestBoundaries(root)
+
+    expect(result).toEqual({ ok: true, filesScanned: 6, violations: [] })
+  })
+
+  it("flags test/meta in a config of any category but unit, naming the category's own directory", async () => {
+    await writeCorrectTree()
+    await writeConfig("integration", "test/meta")
+
+    const result = checkTestBoundaries(root)
+
+    expect(result.ok && result.violations).toEqual([
+      'vitest.integration.config.ts\'s "include" pattern "test/meta/**/*.test.ts" does not stay within test/integration/',
+    ])
+  })
+
+  it("names all of unit's directories when a unit include escapes them", async () => {
+    await writeCorrectTree()
+    await writeConfig("unit", "test/fixtures")
+
+    const result = checkTestBoundaries(root)
+
+    expect(result.ok && result.violations).toEqual([
+      'vitest.unit.config.ts\'s "include" pattern "test/fixtures/**/*.test.ts" does not stay within test/unit/, test/helpers/ or test/meta/',
+    ])
+  })
+
   it("reports a tool-infrastructure failure, not a violation, when a category's own config is missing", async () => {
     await writeCorrectTree()
     await rm(path.join(root, "vitest.e2e.config.ts"), { force: true })

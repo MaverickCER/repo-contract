@@ -6,7 +6,7 @@ maturity level from those facts.
 
 Pure: records come in as data and go out as text, so this barrel reads no file and runs no
 process (see
-specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+specs/capabilities.md).
 
 Experimental, and published under its `./metrics` subpath; never re-exported from the
 package root.
@@ -25,17 +25,36 @@ One check's part in a run.
 readonly cache?: CacheOutcome;
 ```
 
+How the cache treated the check; absent when it was not recorded.
+
 ##### durationMs
 
 ```ts
 readonly durationMs: number;
 ```
 
+How long the check took, in milliseconds; at least 0.
+
 ##### id
 
 ```ts
 readonly id: string;
 ```
+
+The check's id; a non-empty string.
+
+##### nextStep?
+
+```ts
+readonly nextStep?: boolean;
+```
+
+For a check that did not pass, whether its verdict named a next step: a `fix.command` or a
+`fix.docs` link.
+
+###### Default Value
+
+`undefined`: not recorded, as for a check that passed
 
 ##### pillar?
 
@@ -49,6 +68,8 @@ readonly pillar?:
   | "maintainability";
 ```
 
+The pillar the check protects; absent when it declares none.
+
 ##### shard?
 
 ```ts
@@ -57,11 +78,17 @@ readonly shard?: number;
 
 One-based shard the check ran as, when the run was sharded.
 
+###### Default Value
+
+`undefined`: the run was not sharded
+
 ##### verdict
 
 ```ts
 readonly verdict: Verdict;
 ```
+
+The check's outcome.
 
 ***
 
@@ -98,6 +125,8 @@ readonly checks: readonly {
   verdict: Verdict;
 }[];
 ```
+
+Each check's id, verdict and the SHA-256 of its evidence.
 
 ##### createdAt
 
@@ -153,6 +182,8 @@ readonly version: string;
 ```ts
 readonly schemaVersion: 1;
 ```
+
+The manifest format; always `1`.
 
 ##### scope
 
@@ -248,6 +279,8 @@ readonly checks: readonly {
   verdict: Verdict;
 }[];
 ```
+
+Each check's id, verdict and evidence; only the evidence's hash is kept.
 
 ##### createdAt
 
@@ -365,11 +398,15 @@ What checking a manifest found.
 readonly ok: boolean;
 ```
 
+True when no problem was found.
+
 ##### problems
 
 ```ts
 readonly problems: readonly string[];
 ```
+
+One message per problem; empty when `ok` is true.
 
 ***
 
@@ -387,6 +424,10 @@ readonly canaryClean?: boolean;
 
 Whether the soundness canary has found no escapes; `undefined` if it has not run.
 
+###### Default Value
+
+`undefined`: the canary has not run
+
 ##### exceptions
 
 ```ts
@@ -395,6 +436,8 @@ readonly exceptions: {
   count: number;
 };
 ```
+
+How many exceptions exist and how many are allowed.
 
 ###### budget
 
@@ -424,11 +467,17 @@ readonly lastFullRunPassed?: boolean;
 
 Whether the most recent full-scope run passed; `undefined` if there has been none.
 
+###### Default Value
+
+`undefined`: no full run has been recorded
+
 ##### manifestPresent
 
 ```ts
 readonly manifestPresent: boolean;
 ```
+
+Whether an evidence manifest exists for the release.
 
 ##### pillars
 
@@ -459,6 +508,8 @@ A maturity level, 0 to 4, and what the next one needs.
 ```ts
 readonly level: 0 | 1 | 2 | 3 | 4;
 ```
+
+The level reached, from 0 to 4.
 
 ##### next?
 
@@ -497,6 +548,8 @@ The pillars a set of checks covers.
 readonly counts: Readonly<Record<Pillar, number>>;
 ```
 
+How many checks cover each pillar.
+
 ##### missing
 
 ```ts
@@ -533,11 +586,15 @@ What went wrong reading one line of a run log.
 readonly line: number;
 ```
 
+The 1-based line number in the log.
+
 ##### message
 
 ```ts
 readonly message: string;
 ```
+
+What was wrong with that line.
 
 ***
 
@@ -559,6 +616,10 @@ readonly actor?: "human" | "agent";
 
 Who produced the change: set by the caller from its configuration, never inferred.
 
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`actor`](#actor-1)
@@ -569,6 +630,12 @@ Who produced the change: set by the caller from its configuration, never inferre
 readonly affectedTests?: number;
 ```
 
+How many tests the affected scope selected; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`affectedTests`](#affectedtests-1)
@@ -578,6 +645,12 @@ readonly affectedTests?: number;
 ```ts
 readonly base?: string;
 ```
+
+The git ref the run compared against.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ###### Inherited from
 
@@ -591,6 +664,10 @@ readonly change?: string;
 
 Groups the runs of one change (a pull request, a branch) so a first pass can be told.
 
+###### Default Value
+
+`undefined`: the run belongs to no change
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`change`](#change-1)
@@ -600,6 +677,12 @@ Groups the runs of one change (a pull request, a branch) so a first pass can be 
 ```ts
 readonly changedFiles?: number;
 ```
+
+How many files changed; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ###### Inherited from
 
@@ -611,6 +694,8 @@ readonly changedFiles?: number;
 readonly checks: readonly CheckRecord[];
 ```
 
+One record per check that ran.
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`checks`](#checks-3)
@@ -620,6 +705,12 @@ readonly checks: readonly CheckRecord[];
 ```ts
 readonly coverage?: number;
 ```
+
+The test coverage, from 0 to 100.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ###### Inherited from
 
@@ -631,6 +722,8 @@ readonly coverage?: number;
 readonly durationMs: number;
 ```
 
+How long the whole run took, in milliseconds; at least 0.
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`durationMs`](#durationms-2)
@@ -640,6 +733,12 @@ readonly durationMs: number;
 ```ts
 readonly exceptions?: number;
 ```
+
+How many exception records exist; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ###### Inherited from
 
@@ -651,6 +750,12 @@ readonly exceptions?: number;
 readonly mutationScore?: number;
 ```
 
+The mutation score, from 0 to 100.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`mutationScore`](#mutationscore-1)
@@ -661,11 +766,15 @@ readonly mutationScore?: number;
 readonly schemaVersion: 1;
 ```
 
+The record format; always `1`.
+
 ##### scope
 
 ```ts
-readonly scope: "full" | "affected";
+readonly scope: "affected" | "full";
 ```
+
+Whether the run covered only the `affected` part or the `full` project.
 
 ###### Inherited from
 
@@ -689,6 +798,12 @@ ISO 8601 start time.
 readonly suppressions?: number;
 ```
 
+How many suppression directives exist; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ###### Inherited from
 
 [`RunRecordInput`](#runrecordinput).[`suppressions`](#suppressions-1)
@@ -698,6 +813,12 @@ readonly suppressions?: number;
 ```ts
 readonly totalTests?: number;
 ```
+
+How many tests the project has; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ###### Inherited from
 
@@ -710,6 +831,10 @@ readonly widenings?: readonly string[];
 ```
 
 The reasons the affected analysis widened.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ###### Inherited from
 
@@ -735,17 +860,33 @@ readonly actor?: "human" | "agent";
 
 Who produced the change: set by the caller from its configuration, never inferred.
 
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ##### affectedTests?
 
 ```ts
 readonly affectedTests?: number;
 ```
 
+How many tests the affected scope selected; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ##### base?
 
 ```ts
 readonly base?: string;
 ```
+
+The git ref the run compared against.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ##### change?
 
@@ -755,11 +896,21 @@ readonly change?: string;
 
 Groups the runs of one change (a pull request, a branch) so a first pass can be told.
 
+###### Default Value
+
+`undefined`: the run belongs to no change
+
 ##### changedFiles?
 
 ```ts
 readonly changedFiles?: number;
 ```
+
+How many files changed; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ##### checks
 
@@ -767,11 +918,19 @@ readonly changedFiles?: number;
 readonly checks: readonly CheckRecord[];
 ```
 
+One record per check that ran.
+
 ##### coverage?
 
 ```ts
 readonly coverage?: number;
 ```
+
+The test coverage, from 0 to 100.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ##### durationMs
 
@@ -779,11 +938,19 @@ readonly coverage?: number;
 readonly durationMs: number;
 ```
 
+How long the whole run took, in milliseconds; at least 0.
+
 ##### exceptions?
 
 ```ts
 readonly exceptions?: number;
 ```
+
+How many exception records exist; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ##### mutationScore?
 
@@ -791,11 +958,19 @@ readonly exceptions?: number;
 readonly mutationScore?: number;
 ```
 
+The mutation score, from 0 to 100.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ##### scope
 
 ```ts
-readonly scope: "full" | "affected";
+readonly scope: "affected" | "full";
 ```
+
+Whether the run covered only the `affected` part or the `full` project.
 
 ##### startedAt
 
@@ -811,11 +986,23 @@ ISO 8601 start time.
 readonly suppressions?: number;
 ```
 
+How many suppression directives exist; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
+
 ##### totalTests?
 
 ```ts
 readonly totalTests?: number;
 ```
+
+How many tests the project has; a whole number of at least 0.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ##### widenings?
 
@@ -824,6 +1011,10 @@ readonly widenings?: readonly string[];
 ```
 
 The reasons the affected analysis widened.
+
+###### Default Value
+
+`undefined`: the field is left out of the record
 
 ***
 
@@ -855,17 +1046,23 @@ Of the checks that consulted the cache, the share it answered.
 readonly failed: number;
 ```
 
+How many of those runs had at least one failing check.
+
 ##### failuresByCheck
 
 ```ts
 readonly failuresByCheck: Readonly<Record<string, number>>;
 ```
 
+How many times each check failed, by check id.
+
 ##### failuresByPillar
 
 ```ts
 readonly failuresByPillar: Readonly<Record<string, number>>;
 ```
+
+How many failures each pillar had; failing checks with no pillar are not counted.
 
 ##### firstPassRate?
 
@@ -881,11 +1078,15 @@ The share of changes whose earliest recorded run passed.
 readonly latestExceptions?: number;
 ```
 
+The exception count from the latest run that recorded one; absent if none did.
+
 ##### latestSuppressions?
 
 ```ts
 readonly latestSuppressions?: number;
 ```
+
+The suppression count from the latest run that recorded one; absent if none did.
 
 ##### minutesSaved?
 
@@ -905,6 +1106,8 @@ readonly mutationScore?: {
 };
 ```
 
+The first and latest recorded score and their difference; absent when no run recorded one.
+
 ###### delta
 
 ```ts
@@ -923,11 +1126,22 @@ readonly first: number;
 readonly latest: number;
 ```
 
+##### nextStepRate?
+
+```ts
+readonly nextStepRate?: number;
+```
+
+Of the failed checks that recorded `nextStep`, the share whose verdict named a fix command or a
+docs link. Absent when no failed check recorded it.
+
 ##### passed
 
 ```ts
 readonly passed: number;
 ```
+
+How many of those runs had no failing check.
 
 ##### passRate?
 
@@ -935,11 +1149,15 @@ readonly passed: number;
 readonly passRate?: number;
 ```
 
+The share of runs that passed, from 0 to 1; absent when there are no runs.
+
 ##### runs
 
 ```ts
 readonly runs: number;
 ```
+
+How many runs were counted.
 
 ##### totalDurationMs
 
@@ -947,11 +1165,15 @@ readonly runs: number;
 readonly totalDurationMs: number;
 ```
 
+The summed duration of the counted runs, in milliseconds.
+
 ##### wideningsByReason
 
 ```ts
 readonly wideningsByReason: Readonly<Record<string, number>>;
 ```
+
+How many times each widening reason was recorded.
 
 ***
 
@@ -967,6 +1189,12 @@ Which runs to count.
 readonly actor?: "human" | "agent";
 ```
 
+Only runs by this actor.
+
+###### Default Value
+
+`undefined`: runs by any actor, or none, count
+
 ##### since?
 
 ```ts
@@ -974,6 +1202,10 @@ readonly since?: string;
 ```
 
 Only runs started at or after this ISO 8601 time.
+
+###### Default Value
+
+`undefined`: every run counts
 
 ## Type Aliases
 
@@ -983,6 +1215,8 @@ Only runs started at or after this ISO 8601 time.
 type CacheOutcome = "hit" | "miss" | "off";
 ```
 
+How the cache treated a check in a run. `hit` reused a stored result. `miss` found none it could use and ran the check. `off` ran it with the cache turned off.
+
 ***
 
 ### Pillar
@@ -991,6 +1225,8 @@ type CacheOutcome = "hit" | "miss" | "off";
 type Pillar = typeof PILLARS[number];
 ```
 
+One of the [PILLARS](#pillars-1): the quality a check declares it protects.
+
 ***
 
 ### Verdict
@@ -998,6 +1234,8 @@ type Pillar = typeof PILLARS[number];
 ```ts
 type Verdict = "pass" | "warn" | "fail";
 ```
+
+A check's outcome in a run record.
 
 ## Variables
 
@@ -1008,6 +1246,14 @@ const PILLARS: readonly ["correctness", "security", "performance", "accessibilit
 ```
 
 What a check protects, so a report can show which of them a repository covers.
+
+#### Example
+
+```ts
+import { PILLARS, type Pillar } from "repo-contract/metrics"
+
+const isPillar = (value: string): value is Pillar => (PILLARS as readonly string[]).includes(value)
+```
 
 ## Functions
 
@@ -1036,6 +1282,23 @@ The manifest.
 
 If the run was not a full, cache-bypassing one, or a check id repeats.
 
+#### Example
+
+```ts
+import { buildEvidenceManifest } from "repo-contract/metrics"
+
+const manifest = buildEvidenceManifest({
+  package: { name: "my-lib", version: "1.4.0" },
+  createdAt: new Date().toISOString(),
+  scope: "full",
+  cache: "bypassed",
+  inputHash: "<digest of the run's inputs>",
+  tools: { node: process.version },
+  subject: { commit: "4d2a9e1", ref: "refs/tags/v1.4.0" },
+  checks: [{ id: "lint", verdict: "pass", evidence: { exitCode: 0 } }],
+})
+```
+
 ***
 
 ### createRunRecord()
@@ -1063,12 +1326,27 @@ The record.
 
 If a field is missing or out of range.
 
-***
-
-### maturityLevel()
+#### Example
 
 ```ts
-function maturityLevel(input): MaturityResult;
+import { appendFileSync } from "node:fs"
+import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
+
+const record = createRunRecord({
+  startedAt: new Date().toISOString(),
+  durationMs: 4200,
+  scope: "full",
+  checks: [{ id: "lint", durationMs: 900, verdict: "pass", pillar: "maintainability" }],
+})
+appendFileSync(".repo-contract/runs.jsonl", serializeRunRecord(record))
+```
+
+***
+
+### getMaturityLevel()
+
+```ts
+function getMaturityLevel(input): MaturityResult;
 ```
 
 Computes a maturity level deterministically from recorded facts:
@@ -1088,6 +1366,63 @@ Computes a maturity level deterministically from recorded facts:
 [`MaturityResult`](#maturityresult)
 
 The level, and what the next one needs.
+
+#### Example
+
+```ts
+import { getMaturityLevel } from "repo-contract/metrics"
+
+const { level, next } = getMaturityLevel({
+  hasRuns: true,
+  pillars: { correctness: 3, security: 2, performance: 0, accessibility: 0, compliance: 1, maintainability: 4 },
+  exceptions: { count: 2, budget: 10 },
+  zeroTolerance: false,
+  manifestPresent: false,
+})
+if (next !== undefined) console.log(`Level ${next.level} needs: ${next.missing.join(", ")}`)
+```
+
+#### Remarks
+
+Never throws; it only reads the facts it is given.
+
+***
+
+### getPillarCoverage()
+
+```ts
+function getPillarCoverage(checks): PillarCoverage;
+```
+
+Counts how many checks protect each pillar and names the pillars nothing protects.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `checks` | readonly \{ `id`: `string`; `pillar?`: \| `"correctness"` \| `"security"` \| `"performance"` \| `"accessibility"` \| `"compliance"` \| `"maintainability"`; \}[] | The configured checks and the pillar each declares, if any. |
+
+#### Returns
+
+[`PillarCoverage`](#pillarcoverage)
+
+Per pillar, how many checks cover it; which pillars nothing covers; which checks declare none.
+
+#### Example
+
+```ts
+import { getPillarCoverage } from "repo-contract/metrics"
+
+const coverage = getPillarCoverage([
+  { id: "lint", pillar: "maintainability" },
+  { id: "security-deps", pillar: "security" },
+  { id: "format" },
+])
+```
+
+#### Remarks
+
+Never throws; it only counts the checks it is given.
 
 ***
 
@@ -1132,25 +1467,19 @@ readonly errors: readonly RunLogError[];
 readonly records: readonly RunRecord[];
 ```
 
-***
-
-### pillarCoverage()
+#### Example
 
 ```ts
-function pillarCoverage(checks): PillarCoverage;
+import { readFileSync } from "node:fs"
+import { parseRunLog } from "repo-contract/metrics"
+
+const { records, errors } = parseRunLog(readFileSync(".repo-contract/runs.jsonl", "utf8"))
+for (const error of errors) console.warn(`line ${error.line}: ${error.message}`)
 ```
 
-#### Parameters
+#### Remarks
 
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `checks` | readonly \{ `id`: `string`; `pillar?`: \| `"correctness"` \| `"security"` \| `"performance"` \| `"accessibility"` \| `"compliance"` \| `"maintainability"`; \}[] | The configured checks and the pillar each declares, if any. |
-
-#### Returns
-
-[`PillarCoverage`](#pillarcoverage)
-
-Per pillar, how many checks cover it; which pillars nothing covers; which checks declare none.
+Never throws. A line that is not valid JSON, has another `schemaVersion` or fails validation is added to `errors`.
 
 ***
 
@@ -1159,6 +1488,8 @@ Per pillar, how many checks cover it; which pillars nothing covers; which checks
 ```ts
 function serializeRunRecord(record): string;
 ```
+
+Writes a run record as one line of the JSON Lines run log.
 
 #### Parameters
 
@@ -1172,6 +1503,24 @@ function serializeRunRecord(record): string;
 
 The record as one JSON line, newline included, ready to append to the log.
 
+#### Example
+
+```ts
+import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
+
+const record = createRunRecord({
+  startedAt: new Date().toISOString(),
+  durationMs: 4200,
+  scope: "full",
+  checks: [{ id: "lint", durationMs: 900, verdict: "pass", pillar: "maintainability" }],
+})
+const line = serializeRunRecord(record) // '{"schemaVersion":1,...}\n'
+```
+
+#### Remarks
+
+Never throws for a record made by `createRunRecord`: it holds only strings, numbers and arrays.
+
 ***
 
 ### summarizeRuns()
@@ -1179,6 +1528,8 @@ The record as one JSON line, newline included, ready to append to the log.
 ```ts
 function summarizeRuns(records, filter?): RunSummary;
 ```
+
+Counts runs, passes, failures, failures per check and per pillar, and the reasons affected runs widened, over the run log.
 
 #### Parameters
 
@@ -1192,6 +1543,21 @@ function summarizeRuns(records, filter?): RunSummary;
 [`RunSummary`](#runsummary)
 
 The summary.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { parseRunLog, summarizeRuns } from "repo-contract/metrics"
+
+const { records } = parseRunLog(readFileSync(".repo-contract/runs.jsonl", "utf8"))
+const summary = summarizeRuns(records, { since: "2026-12-01", actor: "agent" })
+console.log(`${summary.failed} of ${summary.runs} agent runs failed`)
+```
+
+#### Remarks
+
+Never throws; it only reads the records it is given.
 
 ***
 
@@ -1217,3 +1583,17 @@ what the manifest recorded.
 [`ManifestVerification`](#manifestverification)
 
 Whether it holds, and every problem found.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { verifyEvidenceManifest } from "repo-contract/metrics"
+
+const result = verifyEvidenceManifest(JSON.parse(readFileSync("evidence/manifest.json", "utf8")))
+if (!result.ok) throw new Error(result.problems.join("\n"))
+```
+
+#### Remarks
+
+Never throws for a manifest read from JSON. Every problem found comes back in `problems`.

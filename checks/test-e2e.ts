@@ -17,7 +17,7 @@ import type { CheckDefinitionConfig } from "../src/types.js"
 // whichever checks a caller selects. It does not hold when a caller invokes
 // `runChecks`/`runRepoContract` without that npm lifecycle hook. Never receives --coverage: see the
 // coverage-contribution matrix in specs/verification-taxonomy.md for why.
-export const testE2e: CheckDefinitionConfig = {
+export const TEST_E2E_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/run-test-category.mjs", "e2e", "--reporter=json"],
   output: { format: "json" },
   policy: ({ result }) => evaluateVitestJsonPolicy(result.output),

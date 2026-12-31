@@ -24,7 +24,7 @@ npm run demo
 
 ## The AI review check
 
-`npm run ai-review` runs the same three checks plus the published `aiReview` preset
+`npm run ai-review` runs the same three checks plus the published `createAiReviewCheck()` preset
 (`ai-review.config.ts`). `fake-reviewer.mjs` stands in for the model: it receives the preset's
 default prompt and replays a recorded reply from `ai-review.responses/`. Set `AI_REVIEW_RESPONSE`
 to `unsure`, `clean`, `wrapped`, `off-shape` or `prose` to replay another reply. The GUIDE's

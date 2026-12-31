@@ -6,8 +6,8 @@
     // "DOM" is included only for ambient standard-API types (AbortSignal/
     // AbortController) that the execution engine relies on -- Node implements
     // these natively too; this is a type-only addition and never implies a
-    // runtime browser/DOM dependency. This package is Node-only by nature (it
-    // spawns child processes), so nothing here is meant to run in a browser.
+    // runtime browser/DOM dependency. This package needs Node's built-in modules
+    // and spawns child processes, so nothing here is meant to run in a browser.
     "lib": ["ES2022", "DOM"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
@@ -35,8 +35,12 @@
     "strict": true,
     "target": "ES2022",
     "types": ["node"],
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    // The vitest configs import vitest.base.config.ts by its real name, so Node's own TypeScript
+    // loader (vitest --configLoader native) can load them; a .js name exists only after a build.
+    // Allowed because this project emits nothing; tsconfig.build.json, which emits, turns it off.
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "scripts", "checks", "bin", "repo-contract.config.ts"],
+  "include": ["src", "test", "scripts", "checks", "bin", "eslint-rules", "repo-contract.config.ts"],
   "exclude": ["test/e2e/*/fixtures/**"]
 }

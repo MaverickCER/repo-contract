@@ -17,7 +17,7 @@ because tsup's `Options` type takes mutable arrays.
 readonly entry: Record<string, string>;
 ```
 
-Built file name to source file, from [entries](../tool-config.md#entries).
+Built file name to source file, from [listEntryPoints](../tool-config.md#listentrypoints).
 
 ##### format
 
@@ -25,11 +25,15 @@ Built file name to source file, from [entries](../tool-config.md#entries).
 readonly format: ("esm" | "cjs")[];
 ```
 
+The output formats, copied from the options.
+
 ##### platform
 
 ```ts
 readonly platform: "node" | "neutral" | "browser";
 ```
+
+The platform the bundle targets.
 
 ##### sourcemap
 
@@ -37,11 +41,15 @@ readonly platform: "node" | "neutral" | "browser";
 readonly sourcemap: boolean;
 ```
 
+Whether source maps are written; always `true`.
+
 ##### target
 
 ```ts
 readonly target: string;
 ```
+
+The language target, such as `"node22"`.
 
 ##### treeshake
 
@@ -49,11 +57,13 @@ readonly target: string;
 readonly treeshake: boolean;
 ```
 
+Whether unused code is dropped; always `true`.
+
 ***
 
 ### TsupConfigOptions
 
-Options for [tsupConfig](#tsupconfig).
+Options for [createTsupConfig](#createtsupconfig).
 
 #### Extends
 
@@ -61,25 +71,14 @@ Options for [tsupConfig](#tsupconfig).
 
 #### Properties
 
-##### exclude?
+##### checkExists?
 
 ```ts
-readonly exclude?: readonly string[];
+readonly checkExists?: (path) => boolean;
 ```
 
-Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
-
-###### Inherited from
-
-[`ToolConfigOptions`](../tool-config.md#toolconfigoptions).[`exclude`](../tool-config.md#exclude)
-
-##### exists?
-
-```ts
-readonly exists?: (path) => boolean;
-```
-
-Whether a file exists, relative to the working directory. Defaults to `node:fs`'s `existsSync`; tests pass their own.
+Whether a file exists, relative to the working directory. Defaults to `getHasPath`, which answers `false` only
+when the file is not there and throws `FileUnreadableError` when it cannot be inspected; tests pass their own.
 
 ###### Parameters
 
@@ -91,9 +90,30 @@ Whether a file exists, relative to the working directory. Defaults to `node:fs`'
 
 `boolean`
 
+###### Default Value
+
+`getHasPath` from `repo-contract/helpers`
+
 ###### Inherited from
 
-[`ToolConfigOptions`](../tool-config.md#toolconfigoptions).[`exists`](../tool-config.md#exists-1)
+[`ToolConfigOptions`](../tool-config.md#toolconfigoptions).[`checkExists`](../tool-config.md#checkexists-1)
+
+##### exclude?
+
+```ts
+readonly exclude?: readonly string[];
+```
+
+Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
+
+###### Inherited from
+
+[`ToolConfigOptions`](../tool-config.md#toolconfigoptions).[`exclude`](../tool-config.md#exclude)
 
 ##### format?
 
@@ -101,7 +121,11 @@ Whether a file exists, relative to the working directory. Defaults to `node:fs`'
 readonly format?: readonly ("esm" | "cjs")[];
 ```
 
-Defaults to `["esm", "cjs"]`.
+The module formats to build.
+
+###### Default Value
+
+`["esm", "cjs"]`
 
 ##### manifest
 
@@ -121,7 +145,11 @@ The parsed package.json. Its `exports` decide the entry points.
 readonly platform?: "node" | "neutral" | "browser";
 ```
 
-Defaults to `"node"`.
+The platform esbuild targets.
+
+###### Default Value
+
+`"node"`
 
 ##### sources?
 
@@ -130,6 +158,11 @@ readonly sources?: Readonly<Record<string, string>>;
 ```
 
 The source file per `exports` subpath, where the convention does not hold, such as `{ ".": "src/runtime/index.ts" }`.
+Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+
+###### Default Value
+
+`{}`
 
 ###### Inherited from
 
@@ -143,6 +176,10 @@ readonly srcDir?: string;
 
 The source directory. Defaults to `"src"`.
 
+###### Default Value
+
+`"src"`
+
 ###### Inherited from
 
 [`ToolConfigOptions`](../tool-config.md#toolconfigoptions).[`srcDir`](../tool-config.md#srcdir-1)
@@ -153,14 +190,18 @@ The source directory. Defaults to `"src"`.
 readonly target?: string;
 ```
 
-Defaults to `"node22"`.
+The esbuild target, such as the oldest supported Node.
+
+###### Default Value
+
+`"node22"`
 
 ## Functions
 
-### tsupConfig()
+### createTsupConfig()
 
 ```ts
-function tsupConfig(options): TsupConfigFragment;
+function createTsupConfig(options): TsupConfigFragment;
 ```
 
 **`Beta`**
@@ -183,3 +224,18 @@ the tsup settings.
 #### Throws
 
 when `format` is empty.
+
+#### Throws
+
+when the options have an `exists` key; the probe is `checkExists`.
+
+#### Example
+
+```ts
+// tsup.config.ts
+import { readFileSync } from "node:fs"
+import { createTsupConfig } from "repo-contract/config/tsup"
+
+const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+export default createTsupConfig({ manifest: manifest as { exports?: unknown }, platform: "neutral" })
+```

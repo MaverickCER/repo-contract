@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   checkBoolean,
+  checkInsideRepository,
   checkOptionsObject,
   checkPaths,
   shownValue,
@@ -59,5 +60,34 @@ describe("option checks", () => {
     expect(() => {
       checkPaths("demo", { a: "ok", b: "", c: 3 })
     }).toThrow(new RangeError('demo: b must be a non-empty path, got "".'))
+  })
+
+  it.each([
+    ["a POSIX root", "/etc"],
+    ["a Windows root written with backslashes", "\\etc"],
+    ["a parent segment", "src/../.."],
+    ["a parent segment written with backslashes", "..\\outside"],
+    ["a drive letter", "C:/repo"],
+    ["a lowercase drive letter without a slash", "c:repo"],
+  ])("refuses a path option that leaves the repository: %s", (_label, value) => {
+    expect(() => {
+      checkInsideRepository("demo", { root: "src", scan: value })
+    }).toThrow(
+      new RangeError(
+        `demo: scan must be a path inside the repository, got ${JSON.stringify(value)}.`,
+      ),
+    )
+  })
+
+  it("accepts relative paths, including a colon after the first segment and a dotted name", () => {
+    expect(() => {
+      checkInsideRepository("demo", { a: "src", b: "dir/c:x", c: "..hidden/x", d: "a\\b" })
+    }).not.toThrow()
+  })
+
+  it("checks the path type before the place", () => {
+    expect(() => {
+      checkInsideRepository("demo", { a: 3 })
+    }).toThrow(new RangeError("demo: a must be a non-empty path, got 3."))
   })
 })

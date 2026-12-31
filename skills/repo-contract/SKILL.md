@@ -1,11 +1,11 @@
 ---
-name: repo-contract
-description: repo-contract configs. Load when a task writes or edits a `defineRepoContract` check or policy, adds a preset or adopts a tier, or fills an exception record. Also load to read `Evidence`, a `Verdict` or `explain` output, or to wire `npm run contract` into a hook or CI.
+name: "repo-contract"
+description: "repo-contract configs. Load when a task writes or edits a `defineRepoContract` check or policy, adds a preset or adopts a tier, or fills an exception record. Also load to read `Evidence`, a `Verdict` or `explain` output, or to wire `npm run contract` into a hook or CI."
 ---
 
 # repo-contract
 
-One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record. Each check records its result as evidence, and a policy you write turns that into the verdict.
+Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. Each check records its result as evidence, and a policy you write turns that into the verdict.
 
 Not for: replacing your linters, test runners or CI provider.
 
@@ -14,17 +14,17 @@ Not for: replacing your linters, test runners or CI provider.
 ```ts
 import { spawn } from "node:child_process"
 import { defineRepoContract } from "repo-contract"
-import { format, lint, typecheck } from "repo-contract/presets"
+import { createFormatCheck, createLintCheck, createTypecheckCheck } from "repo-contract/presets"
 
 export default defineRepoContract({
   spawn,
   env: process.env,
   checks: {
-    typecheck,
+    typecheck: createTypecheckCheck(),
     // The preset runs `prettier --write`, which rewrites the file. `--check`
     // reports it instead, so the demo shows a repeatable failure.
-    format: { ...format, run: ["prettier", "--check", "."] },
-    lint: lint(),
+    format: { ...createFormatCheck(), run: ["prettier", "--check", "."] },
+    lint: createLintCheck(),
   },
 })
 ```
@@ -38,14 +38,14 @@ From `examples/demo/repo-contract.config.ts`.
 | `repo-contract` | `defineRepoContract`, `runRepoContract`, `serializeRun`, `renderMarkdownSummary`, types |
 | `repo-contract/affected` | Scope a run: `computeAffectedFromGit`, `resolveScope`, `createCache` |
 | `repo-contract/config` | Tool config from `exports`: `entries` |
-| `repo-contract/config/knip` | `knipConfig` |
-| `repo-contract/config/stryker` | `strykerConfig` |
-| `repo-contract/config/tsup` | `tsupConfig` |
-| `repo-contract/config/typedoc` | `typedocConfig` |
-| `repo-contract/config/vitest` | `vitestConfig` |
-| `repo-contract/helpers` | Governed exceptions: `loadExceptionRegistry`, `reconcileExceptions`, `repoContractLogs` |
+| `repo-contract/config/knip` | `createKnipConfig` |
+| `repo-contract/config/stryker` | `createStrykerConfig` |
+| `repo-contract/config/tsup` | `createTsupConfig` |
+| `repo-contract/config/typedoc` | `createTypedocConfig` |
+| `repo-contract/config/vitest` | `createVitestConfig` |
+| `repo-contract/helpers` | Governed exceptions: `loadExceptionRegistry`, `reconcileExceptions`, `createRepoContractLogs` |
 | `repo-contract/metrics` | Run records: `createRunRecord`, `summarizeRuns`, `buildEvidenceManifest` |
-| `repo-contract/presets` | Ready-made checks: `typecheck`, `lint`, `format`, `test`, `securityDeps`, `license`, `aiReview` |
+| `repo-contract/presets` | Ready-made checks: `createTypecheckCheck()`, `createLintCheck()`, `createFormatCheck()`, `createTestCheck()`, `createSecurityDepsCheck()`, `createLicenseCheck()`, `createAiReviewCheck()` |
 | `repo-contract/schema` | The JSON Schemas for the documents `serializeRun` writes |
 | `repo-contract/tiers` | Tiers: `basic`, `app`, `library`, `strict`, `explainTier` |
 
@@ -68,7 +68,7 @@ From `examples/demo/repo-contract.config.ts`.
 
 | Instead of | Do this |
 | --- | --- |
-| An AI check whose policy reads prose | Use `aiReview({ agent })`: it gates on scored JSON and warns on an unreadable reply. |
+| An AI check whose policy reads prose | Use `createAiReviewCheck({ agent })`: it gates on scored JSON and warns on an unreadable reply. |
 
 ## Verify
 
@@ -80,10 +80,10 @@ Report any check you could not run, and any assumption you made.
 ## Go deeper
 
 - [Every option of a check, the presets and the evidence shapes](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md)
-- [Adding an AI reviewer: the `aiReview` preset and its scored-JSON reply](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#ai-review-checks)
+- [Adding an AI reviewer: the `createAiReviewCheck()` preset and its scored-JSON reply](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#ai-review-checks)
 - [Adopting a tier, and what `explain` reports as loosened](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers)
 - [Filling in an exception record with `repo-contract except`](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#fill-in-and-count-exception-records)
-- [Why each rule exists](https://github.com/MaverickCER/repo-contract/blob/main/specs/decisions)
+- [Why each rule exists](https://github.com/MaverickCER/repo-contract/tree/main/specs/decisions)
 - [Every public signature](https://github.com/MaverickCER/repo-contract/blob/main/skills/repo-contract/references/api.md)
 
 ## Authority

@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { markdownlint } from "../../../../src/presets/markdownlint.js"
+import { createMarkdownlintCheck } from "../../../../src/presets/markdownlint.js"
 import { judgeMarkdownlintExit } from "../../../../src/presets/rules/markdownlint-exit.js"
 import { enoentEvidence, fakeCheckEvidence, fakeContext } from "../fixtures.js"
 
 // The JSON verdict reads a fixed report path. markdownlint.test.ts explains why the read is mocked.
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver, realpathOver } = await import("../../../helpers/open-over-read-file.js")
+  // No report on disk: stat rejects as the file system does for a missing file, with an own ENOENT code.
+  const stat = () =>
+    Promise.reject(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))
+  return { readFile, stat, open: openOver(readFile), realpath: realpathOver }
+})
 
 beforeEach(() => {
   readFile.mockReset()
@@ -74,7 +81,7 @@ describe("R2 markdownlint exit-code verdict", () => {
 
   it("markdownlint passes globs in place of glob and --config when set", () => {
     expect(
-      markdownlint({
+      createMarkdownlintCheck({
         glob: "ignored/**/*.md",
         globs: ["*.md", "docs/**/*.md"],
         config: "config/markdownlint.jsonc",
@@ -86,7 +93,7 @@ describe("R2 markdownlint exit-code verdict", () => {
       "*.md",
       "docs/**/*.md",
     ])
-    expect(markdownlint({ config: ".markdownlint.jsonc" }).run).toEqual([
+    expect(createMarkdownlintCheck({ config: ".markdownlint.jsonc" }).run).toEqual([
       "markdownlint-cli2",
       "--config",
       ".markdownlint.jsonc",
@@ -95,28 +102,29 @@ describe("R2 markdownlint exit-code verdict", () => {
   })
 
   it("markdownlint rejects an empty globs list when the preset is built", () => {
-    expect(() => markdownlint({ globs: [] })).toThrow(
-      new RangeError("markdownlint: globs must name at least one glob."),
+    expect(() => createMarkdownlintCheck({ globs: [] })).toThrow(
+      new RangeError("createMarkdownlintCheck: globs must name at least one glob."),
     )
   })
 
   it("markdownlint with verdict json keeps today's report-file behaviour", async () => {
-    expect(markdownlint({ verdict: "json" }).run).toEqual(markdownlint().run)
+    expect(createMarkdownlintCheck({ verdict: "json" }).run).toEqual(createMarkdownlintCheck().run)
     readFile.mockResolvedValue("[]")
-    const result = await markdownlint({ verdict: "json" }).policy(
-      fakeContext(fakeCheckEvidence({ exitCode: 1, stdout: findings })),
+    const result = await createMarkdownlintCheck({ verdict: "json" }).policy(
+      fakeContext(fakeCheckEvidence({ exitCode: 0, stdout: findings })),
     )
     expect(readFile).toHaveBeenCalledWith("reports/markdownlint.json", "utf8")
     expect(result).toEqual({ outcome: "pass", rationale: "markdownlint-cli2 reported 0 issues." })
   })
 
   it("markdownlint with verdict exit-code judges the exit code and output, not a report file", async () => {
-    const check = markdownlint({ verdict: "exit-code" })
+    const check = createMarkdownlintCheck({ verdict: "exit-code" })
     const failed = await check.policy(
       fakeContext(fakeCheckEvidence({ exitCode: 1, stdout: findings, stderr: "  warn  " })),
     )
     expect(failed).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: `markdownlint-cli2 reported issues (exit code 1):\n${findings}\nwarn`,
     })
 
@@ -126,7 +134,7 @@ describe("R2 markdownlint exit-code verdict", () => {
   })
 
   it("markdownlint with verdict exit-code still reports a missing tool and a killed run", async () => {
-    const check = markdownlint({ verdict: "exit-code" })
+    const check = createMarkdownlintCheck({ verdict: "exit-code" })
     const missing = await check.policy(fakeContext(enoentEvidence("markdownlint-cli2")))
     expect(missing.rationale).toContain("`markdownlint-cli2`")
 

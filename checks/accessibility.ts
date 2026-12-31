@@ -31,11 +31,11 @@ function formatFinding(finding: Pa11yFinding): string {
 // pages (scripts/check-accessibility.mjs's PAGES). It reads a rendered
 // headless-Chromium accessibility tree, not static markup. That script's
 // doc comment says which pages and why only those.
-// specs/decisions/0008-self-hosting-tool-and-dependency-choices.md says why
+// specs/tooling.md says why
 // this tool was chosen. "error"-type findings fail; "warning" surfaces as
 // warn (never blocks). "notice" is too noisy relative to its actionability
 // to gate on, so it is dropped from the rationale entirely.
-export const accessibility: CheckDefinitionConfig = {
+export const ACCESSIBILITY_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/check-accessibility.mjs"],
   output: { format: "json" },
   policy: ({ result }) => {

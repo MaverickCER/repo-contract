@@ -10,10 +10,21 @@ import { parseExceptionsArgs } from "../../../bin/exceptions-cli.mjs"
 import { parseExplainArgs } from "../../../bin/explain-cli.mjs"
 import { parseInitArgs } from "../../../bin/init-cli.mjs"
 import { MERGE_MUTATION_USAGE, parseMergeMutationArgs } from "../../../bin/merge-mutation-cli.mjs"
+import { MCP_USAGE, parseMcpArgs } from "../../../bin/mcp-cli.mjs"
 import { METRICS_USAGE, parseMetricsArgs } from "../../../bin/metrics-cli.mjs"
 import { parseQuickStartArgs, QUICK_START_USAGE } from "../../../bin/quick-start-cli.mjs"
 import { MUTATION_USAGE, parseMutationArgs } from "../../../bin/mutation-cli.mjs"
 import { NPM_SCRIPT_USAGE, parseNpmScriptArgs } from "../../../bin/npm-script-cli.mjs"
+import { parseRunArgs } from "../../../bin/run-cli.mjs"
+import {
+  SECURITY_NETWORK_USAGE,
+  parseSecurityNetworkArgs,
+} from "../../../bin/security-network-cli.mjs"
+import {
+  SUPPRESSION_GOVERNANCE_USAGE,
+  parseSuppressionGovernanceArgs,
+} from "../../../bin/suppression-governance-cli.mjs"
+import { PRESET_SCANS } from "../../../bin/scans/run-scan.mjs"
 import { parseFailFastArgs, parseScopeArgs } from "../../../src/affected/index.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
@@ -27,6 +38,7 @@ const COMMANDS: Record<string, { readonly usage: string; readonly parse: Parse }
   affected: { usage: AFFECTED_USAGE, parse: parseAffectedArgs },
   cache: { usage: CACHE_USAGE, parse: parseCacheArgs },
   doctor: { usage: DOCTOR_USAGE, parse: parseDoctorArgs },
+  mcp: { usage: MCP_USAGE, parse: parseMcpArgs },
   metrics: { usage: METRICS_USAGE, parse: parseMetricsArgs },
   "merge-mutation": { usage: MERGE_MUTATION_USAGE, parse: parseMergeMutationArgs },
   "quick-start": { usage: QUICK_START_USAGE, parse: parseQuickStartArgs },
@@ -40,6 +52,11 @@ const COMMANDS: Record<string, { readonly usage: string; readonly parse: Parse }
     },
   },
   "npm-script": { usage: NPM_SCRIPT_USAGE, parse: parseNpmScriptArgs },
+  "security-network": { usage: SECURITY_NETWORK_USAGE, parse: parseSecurityNetworkArgs },
+  "suppression-governance": {
+    usage: SUPPRESSION_GOVERNANCE_USAGE,
+    parse: parseSuppressionGovernanceArgs,
+  },
 }
 
 /** Commands GUIDE.md documents outside "Running less": their command lines must still parse. */
@@ -48,6 +65,17 @@ const PARSE_ONLY: Record<string, Parse> = {
   except: parseExceptArgs,
   exceptions: parseExceptionsArgs,
   init: parseInitArgs,
+  run: parseRunArgs,
+  // The preset scans take a fixed number of positional arguments, as `runPresetScan` checks.
+  ...Object.fromEntries(
+    Object.entries(PRESET_SCANS).map(([name, { arity }]): [string, Parse] => [
+      name,
+      (argv) =>
+        argv.length === arity
+          ? { kind: "run" }
+          : { kind: "error", message: `expected ${String(arity)} argument(s)` },
+    ]),
+  ),
 }
 
 /** `--help` and `--version` work the same in every command, so GUIDE.md need not repeat them. */
@@ -98,6 +126,17 @@ function npmScriptSection(): string {
   return guide.slice(start, end)
 }
 
+/** GUIDE.md's sections for the two scan presets, where `security-network` and `suppression-governance` are documented. */
+function scanPresetSections(): string {
+  return ["\n### Report network capability in shipped source", "\n### Govern suppression comments"]
+    .map((heading) => {
+      const start = guide.indexOf(heading)
+      const end = guide.indexOf("\n#", start + 1)
+      return guide.slice(start, end)
+    })
+    .join("")
+}
+
 /**
  * @param text - Markdown.
  * @returns The inline code spans outside fenced blocks, and the lines inside them.
@@ -123,8 +162,8 @@ function invocationIn(
   code: string,
 ): { readonly command: string; readonly argv: string[] } | undefined {
   // An install line names the package, not a command: `npm install --save-dev repo-contract tsx`
-  // or `npm i -D repo-contract tsx`.
-  if (/\b(?:install|add)\b|\bnpm i\b/.test(code)) return undefined
+  // or `npm i -D repo-contract tsx`. A flag such as `init --install` is not an install line.
+  if (/(?:^|\s)(?:install|add)\b|\bnpm i\b/.test(code)) return undefined
   const match = /(?:^|\s)repo-contract ([a-z-]+)((?: [^#|]*)?)/.exec(code)
   if (match?.[1] === undefined) return undefined
   return { command: match[1], argv: (match[2] ?? "").trim().split(/\s+/).filter(Boolean) }
@@ -163,8 +202,8 @@ function rejectedInvocations(
  * README.md names a command's options beside its command line, in their own code spans on the
  * same line (`affected --base ...`, then `--explain`).
  * @param text - Markdown.
- * @returns For each line outside fenced blocks that shows a command line, the command and every
- * flag the line's code spans name.
+ * @returns For each command line shown outside fenced blocks, the command with the flags in its
+ * own span and in the flag-only spans after it on the same line.
  */
 function flagsBesideInvocations(
   text: string,
@@ -174,15 +213,18 @@ function flagsBesideInvocations(
     if (line.startsWith("```")) fenced = !fenced
     if (fenced || line.startsWith("```")) return []
     const spans = [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? "")
-    const command = spans.map(invocationIn).find((found) => found !== undefined)?.command
-    if (command === undefined) return []
-    const flags = spans.flatMap((span) =>
-      span
+    // Each flag belongs to the command in its own span, or else to the last command before it.
+    const groups: { command: string; flags: string[] }[] = []
+    for (const span of spans) {
+      const command = invocationIn(span)?.command
+      if (command !== undefined) groups.push({ command, flags: [] })
+      const flags = span
         .split(/\s+/)
         .map((word) => FLAG.exec(word)?.[1])
-        .filter((flag): flag is string => flag !== undefined),
-    )
-    return [{ command, flags }]
+        .filter((flag): flag is string => flag !== undefined)
+      groups.at(-1)?.flags.push(...flags)
+    }
+    return groups
   })
 }
 
@@ -211,6 +253,8 @@ describe("GUIDE.md's CLI commands and flags", () => {
         "init",
         "mutation",
         "npm-script",
+        "security-network",
+        "suppression-governance",
       ]),
     )
     expect(rejectedInvocations(found)).toEqual([])
@@ -239,7 +283,7 @@ describe("GUIDE.md's CLI commands and flags", () => {
 
   it("documents every option each command's --help lists", () => {
     const { spans, blockLines } = codeOf(
-      `${runningLessSection()}${quickStartSection()}${npmScriptSection()}`,
+      `${runningLessSection()}${quickStartSection()}${npmScriptSection()}${scanPresetSections()}`,
     )
     const shown = new Set(
       [...spans, ...blockLines].flatMap((code) =>
@@ -292,5 +336,15 @@ describe("README.md's CLI commands and flags", () => {
     )
     expect(probe).toEqual([{ command: "affected", flags: ["--base", "--no-such-option"] }])
     expect(knows(parseAffectedArgs, "--no-such-option")).toBe(false)
+  })
+
+  it("credits each flag to the command in its own span when a line shows two commands", () => {
+    const probe = flagsBesideInvocations(
+      "Run `repo-contract affected --base x`, `--explain`, then `repo-contract init --install`.",
+    )
+    expect(probe).toEqual([
+      { command: "affected", flags: ["--base", "--explain"] },
+      { command: "init", flags: ["--install"] },
+    ])
   })
 })

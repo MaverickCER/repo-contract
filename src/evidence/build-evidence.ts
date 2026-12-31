@@ -1,5 +1,4 @@
 import type { CheckExecutionEntry } from "../execution/run-checks.js"
-import type { StandardSchemaValidateThrewError } from "../errors.js"
 import { parseOutput } from "../parsing/parse-output.js"
 import type { CheckDefinition, CheckEvidence, Evidence } from "../types.js"
 
@@ -53,18 +52,23 @@ export async function buildEvidence(
     }),
   )
 
-  const thrown = settled.flatMap((outcome): unknown[] =>
-    outcome.status === "rejected" ? [outcome.reason as unknown] : [],
-  )
+  const thrown: unknown[] = []
+  const entries: ParsedCheckEntry[] = []
+  for (const outcome of settled) {
+    if (outcome.status === "fulfilled") {
+      entries.push(outcome.value)
+    } else {
+      const reason: unknown = outcome.reason
+      thrown.push(reason)
+    }
+  }
   if (thrown.length > 0) {
+    // One failure is rethrown as it is: a StandardSchemaValidateThrewError, the only error
+    // parseOutput can still throw.
     throw thrown.length === 1
-      ? (thrown[0] as StandardSchemaValidateThrewError)
+      ? thrown[0]
       : new AggregateError(thrown, `${String(thrown.length)} check output(s) failed to parse.`)
   }
-  // Nothing rejected past the check above, so every outcome is fulfilled.
-  const entries = settled.map(
-    (outcome) => (outcome as PromiseFulfilledResult<ParsedCheckEntry>).value,
-  )
 
   // `Evidence["checks"]` is a mapped type over the *specific* CheckSchema a
   // consumer's config declares (see runRepoContract's generic signature).
@@ -72,7 +76,7 @@ export async function buildEvidence(
   // instead, whose `keyof` is a plain `string`. The precise generic
   // Evidence<TChecks> is asserted only once, at runRepoContract's public
   // boundary.
-  const evidence = {
+  const evidence: Evidence = {
     version: 1,
     startedAt: startedAt.toISOString(),
     completedAt: completedAt.toISOString(),
@@ -80,7 +84,7 @@ export async function buildEvidence(
     checks: Object.fromEntries(
       entries.map(([checkId, , checkEvidence]) => [checkId, checkEvidence]),
     ),
-  } as Evidence
+  }
 
   return { evidence, entries }
 }

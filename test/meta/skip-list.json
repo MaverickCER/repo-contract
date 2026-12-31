@@ -1,0 +1,387 @@
+[
+  {
+    "file": "test/integration/attacks/cache-poisoning.test.ts",
+    "title": "never follows a link at the entry's path to a forged entry",
+    "condition": "!(posix)"
+  },
+  {
+    "file": "test/integration/attacks/cache-poisoning.test.ts",
+    "title": "never reads through a check folder that is a link leading outside the store",
+    "condition": "!(posix)"
+  },
+  {
+    "file": "test/integration/attacks/report-tampering.test.ts",
+    "title": "fails when the report is a link to a passing file the attacker wrote",
+    "condition": "!(posix)"
+  },
+  {
+    "file": "test/integration/attacks/report-tampering.test.ts",
+    "title": "fails, without hanging, when the report is a FIFO",
+    "condition": "!(posix)"
+  },
+  {
+    "file": "test/integration/cli/missing-directory.test.ts",
+    "title": "reports a too-long name as ENAMETOOLONG",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/integration/cli/missing-directory.test.ts",
+    "title": "every -C command of the real bin, given %s",
+    "condition": "!modeEnforced"
+  },
+  {
+    "file": "test/integration/lint/no-concurrent-fixers.test.ts",
+    "title": "the eslint and oxlint run windows do not overlap",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/cli-options.test.ts",
+    "title": "names the error code when stat fails",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/cli-options.test.ts",
+    "title": "names EACCES for a directory the process may not list or enter",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/bin/exceptions-cli.test.ts",
+    "title": "names the error code when a registry or the directory cannot be read",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/bin/init-cli-parents.test.ts",
+    "title": "refuses a link where .github belongs, and writes nothing through it",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/init-cli-parents.test.ts",
+    "title": "passes on an error reading the workflow's path that is not a missing directory",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/bin/init-cli-race.test.ts",
+    "title": "repo-contract init when a link replaces a checked path",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/init-cli.test.ts",
+    "title": "never writes package.json when scripts.contract is already set, even with tsx",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/bin/init-cli.test.ts",
+    "title": "exits 1 with the cause instead of reading it as a file that exists",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/bin/missing-directory.test.ts",
+    "title": "every -C command in-process, given %s",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/missing-directory.test.ts",
+    "title": "every -C command in-process, given %s",
+    "condition": "!modeEnforced"
+  },
+  {
+    "file": "test/unit/bin/mutation-cli.test.ts",
+    "title": "refuses a name with a backslash before .git as inside .git",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/mutation-cli.test.ts",
+    "title": "refuses a link inside the project that leads into .git",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/mutation-cli.test.ts",
+    "title": "refuses to delete through a link planted at the last moment",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "refuses a link at the path without reading its target",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "throws ELOOP for a link",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "refuses a directory on the way that is a link",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "writes nothing outside when a directory it made is swapped for a link before the file is created",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "visits each link with its target",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "reports a FIFO as other without blocking on it",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "never reads the outside file when a listed file is swapped for a link before it is opened",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "on Linux, reads the original directory through its descriptor when it is swapped for a link after it is listed",
+    "condition": "process.platform !== \"linux\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "off Linux, refuses a directory swapped for a link after it is listed, from the directory above the file",
+    "condition": "process.platform === \"win32\" || process.platform === \"linux\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "says a link is a link",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/no-follow.test.ts",
+    "title": "refuses to read a file swapped for a link after the look at it",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/npm-script-race.test.ts",
+    "title": "repo-contract npm-script when a link replaces a watched file",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/quick-start-cli.test.ts",
+    "title": "runQuickStart() when its temporary folder cannot be removed",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/bin/scans/editorconfig-race.test.ts",
+    "title": "repo-contract editorconfig when a link replaces a listed file",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/bin/stryker-start.test.ts",
+    "title": "names a manifest this process cannot read, with the reason",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/cross-platform/windows-taskkill.test.ts",
+    "title": "killTree on Windows",
+    "condition": "process.platform !== \"win32\""
+  },
+  {
+    "file": "test/unit/execution/process-tree.test.ts",
+    "title": "process.kill error classification (mocked: EPERM is not reproducible in CI)",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/run-checks.test.ts",
+    "title": "alias itSkipOnWindows",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check-escalation-guards.test.ts",
+    "title": "spawnCheck: SIGKILL escalation guards",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check-timeout-tree.test.ts",
+    "title": "a timed-out check on POSIX",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check.test.ts",
+    "title": "never registers a handle for a spawn that fails before ever getting a pid",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check.test.ts",
+    "title": "calling a registered handle's kill() actually terminates the real process, resolving with status 'host_terminated'",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check.test.ts",
+    "title": "reports 'host_terminated' (not 'aborted') when runSignal is aborted first and then handle.kill() is called: the real host-Ctrl+C ordering",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check.test.ts",
+    "title": "escalates to SIGKILL if the process ignores SIGTERM, instead of hanging forever",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check.test.ts",
+    "title": "a signal sent by something other than repo-contract itself resolves with status 'signaled', not 'host_terminated'",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/execution/spawn-check.test.ts",
+    "title": "on a spawn error",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/exception-inventory.test.ts",
+    "title": "readExceptionRegistries lists a link swapped in after the lstat as skipped",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/exception-inventory.test.ts",
+    "title": "readExceptionRegistries names only the error code of a file it cannot read",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/helpers/file-cache-store-links.test.ts",
+    "title": "createFileCacheStore() and a link loop",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/file-cache-store.test.ts",
+    "title": "refuses to read through a link at the entry itself",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/file-cache-store.test.ts",
+    "title": "lets a permission failure through on read and on list rather than calling it absent",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/helpers/file-cache-store.test.ts",
+    "title": "reports the real error, not a missing temporary file, when the write itself fails",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/helpers/load-exception-registry.test.ts",
+    "title": "refuses a link swapped in after the symlink check, and reads nothing through it",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/load-exception-registry.test.ts",
+    "title": "reports a path through a regular file as unreadable, naming lstat's ENOTDIR (default getIsSymlink)",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/load-exception-registry.test.ts",
+    "title": "reads a path through a regular file as a missing registry on Windows (default getIsSymlink)",
+    "condition": "process.platform !== \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-platforms.test.ts",
+    "title": "readRegularFileWithin on each Unix route",
+    "condition": "realPlatform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-platforms.test.ts",
+    "title": "readRegularFile where the open refuses a link",
+    "condition": "realPlatform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-platforms.test.ts",
+    "title": "readRegularFile messages",
+    "condition": "realPlatform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "refuses a link at the last component",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "refuses a link at a middle directory",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "never reads the outside file when a parent is swapped for a link during the walk",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "never reads the outside file when a parent is swapped for a link and back during the walk",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "never reads the outside file when the last directory is swapped for another folder",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow-within.test.ts",
+    "title": "closes every handle it opened after a failure",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow.test.ts",
+    "title": "refuses a link with ELOOP",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow.test.ts",
+    "title": "refuses a FIFO without waiting for a writer",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/no-follow.test.ts",
+    "title": "refuses a link planted at the path and writes nothing through it",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/read-if-present.test.ts",
+    "title": "a file the permissions refuse",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/helpers/update-exception-registry.test.ts",
+    "title": "never writes through a link planted at the lock path",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/write-exception-registry.test.ts",
+    "title": "refuses a link swapped in after the symlink check, and writes nothing through it",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/write-exception-registry.test.ts",
+    "title": "rethrows a non-ENOENT default-getIsSymlink failure instead of treating the path as a safe non-symlink",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/helpers/write-file-atomically.test.ts",
+    "title": "rethrows the creation error itself when the directory refuses new files",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  },
+  {
+    "file": "test/unit/presets/github-actions.test.ts",
+    "title": "reads zizmor findings when it is on the path",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/presets/github-actions.test.ts",
+    "title": "fails when zizmor exits with an unexpected status",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/presets/shared/check-files.test.ts",
+    "title": "refuses a link in place of a report, so the policy never reads the file it points at",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/presets/shared/check-files.test.ts",
+    "title": "refuses a FIFO in place of a report without waiting for a writer",
+    "condition": "process.platform === \"win32\""
+  },
+  {
+    "file": "test/unit/presets/shared/unreadable-file.test.ts",
+    "title": "a preset that meets an unreadable file",
+    "condition": "process.platform === \"win32\" || process.getuid?.() === 0"
+  }
+]

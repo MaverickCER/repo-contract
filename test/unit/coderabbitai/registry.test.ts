@@ -41,11 +41,11 @@ describe("CODERABBIT_EXCEPTION_TYPES", () => {
 })
 
 describe("deriveCoderabbitExceptionId", () => {
-  it("is coderabbit:<file>:<severity>:<12-hex hash>, stable for identical summary text", () => {
+  it("is coderabbit:<file>:<severity>:<64-hex sha256>, stable for identical summary text", () => {
     const a = deriveCoderabbitExceptionId({ file: "src/a.ts", severity: "minor", summary: "  x  " })
     const b = deriveCoderabbitExceptionId({ file: "src/a.ts", severity: "minor", summary: "x" })
     expect(a).toBe(b)
-    expect(a).toMatch(/^coderabbit:src\/a\.ts:minor:[0-9a-f]{12}$/)
+    expect(a).toMatch(/^coderabbit:src\/a\.ts:minor:[0-9a-f]{64}$/)
   })
 
   it("changes when the summary prose changes", () => {
@@ -113,6 +113,62 @@ describe("CODERABBIT_EXCEPTION_SCHEMA", () => {
     const result = validate([validRecord({ id: "coderabbit:src/example.ts:major:000000000000" })])
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors.join("\n")).toContain("does not match the id derived")
+  })
+
+  it("accepts a legacy 12-hex id that starts the full hash and loads it as the full id", () => {
+    const full = deriveCoderabbitExceptionId({
+      file: "src/example.ts",
+      severity: "major",
+      summary: SUMMARY,
+    })
+    const result = validate([validRecord({ id: full.slice(0, full.length - 52) })])
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.records.map((record) => record.id)).toEqual([full])
+  })
+
+  it("rejects a 12-hex id that does not start the full hash", () => {
+    const full = deriveCoderabbitExceptionId({
+      file: "src/example.ts",
+      severity: "major",
+      summary: SUMMARY,
+    })
+    const wrong = full.at(-64) === "0" ? "1" : "0"
+    const id = `${full.slice(0, full.length - 64)}${wrong}${full.slice(full.length - 63, full.length - 52)}`
+    const result = validate([validRecord({ id })])
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.join("\n")).toContain("does not match the id derived")
+  })
+
+  it.each([
+    ["a 10-hex prefix", (stem: string, hash: string) => `${stem}${hash.slice(0, 10)}`],
+    ["a 13-hex prefix", (stem: string, hash: string) => `${stem}${hash.slice(0, 13)}`],
+    [
+      "an uppercase 12-hex prefix",
+      (stem: string, hash: string) => `${stem}${hash.slice(0, 12).toUpperCase()}`,
+    ],
+    [
+      "a 12-hex prefix under another severity",
+      (stem: string, hash: string) => `${stem.replace(":major:", ":minor:")}${hash.slice(0, 12)}`,
+    ],
+  ])("rejects %s of the full hash", (_desc, build) => {
+    const full = deriveCoderabbitExceptionId({
+      file: "src/example.ts",
+      severity: "major",
+      summary: SUMMARY,
+    })
+    const id = build(full.slice(0, full.length - 64), full.slice(-64))
+    expect(validate([validRecord({ id })]).ok).toBe(false)
+  })
+
+  it("treats a legacy id and its full form as the same record", () => {
+    const full = deriveCoderabbitExceptionId({
+      file: "src/example.ts",
+      severity: "major",
+      summary: SUMMARY,
+    })
+    const result = validate([validRecord(), validRecord({ id: full.slice(0, full.length - 52) })])
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.join("\n")).toContain("reuses the id")
   })
 
   it("rejects a duplicate id across two records", () => {

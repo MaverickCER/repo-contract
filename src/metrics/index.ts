@@ -5,7 +5,7 @@
  *
  * Pure: records come in as data and go out as text, so this barrel reads no file and runs no
  * process (see
- * specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+ * specs/capabilities.md).
  *
  * Experimental, and published under its `./metrics` subpath; never re-exported from the
  * package root.
@@ -21,9 +21,9 @@ export type {
   RunRecordInput,
   Verdict,
 } from "./record.js"
-export { pillarCoverage, summarizeRuns } from "./summary.js"
+export { getPillarCoverage, summarizeRuns } from "./summary.js"
 export type { PillarCoverage, RunSummary, SummaryFilter } from "./summary.js"
-export { maturityLevel } from "./maturity.js"
+export { getMaturityLevel } from "./maturity.js"
 export type { MaturityInput, MaturityResult } from "./maturity.js"
 export { buildEvidenceManifest, verifyEvidenceManifest } from "./manifest.js"
 export type { EvidenceManifest, ManifestInput, ManifestVerification } from "./manifest.js"

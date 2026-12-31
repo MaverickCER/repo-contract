@@ -16,15 +16,15 @@ import type {
 /**
  * Differential property test: a frozen, self-contained re-implementation of the
  * forbidden/allowed/exception precedence + field-completeness algorithm
- * (specs/decisions/0006-suppression-governance.md), versus the real, finding-centric
+ * (specs/exceptions.md), versus the real, finding-centric
  * `evaluateFinding` (which delegates to `repo-contract/helpers`'s classification-neutral
  * `evaluateExceptionRecord`/`resolveExceptionPolicy`). `verdict` must be identical for every
  * generated input. `missing` must be identical as a SET, but its wire ORDER may differ. The frozen
  * impl canonicalizes via a fixed `REQUIREMENT_ORDER`. The generic core deliberately has no such
  * closed vocabulary. No consumer-facing contract ever promised a `missing` order.
  *
- * This proves the precedence rules survive the exception-registry unification
- * (specs/decisions/0013's "The exception registry is the review surface" amendment) intact,
+ * This proves the precedence rules of the shared exception registry
+ * (specs/exceptions.md#the-registry-is-the-review-surface) hold
  * across inputs the committed `suppressionPolicy`/`disable-comments.json` would never exercise.
  */
 

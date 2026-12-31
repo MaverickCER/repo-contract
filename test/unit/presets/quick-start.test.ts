@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { runQuickStart } from "../../../bin/quick-start-cli.mjs"
-import { quickStart } from "../../../src/presets/quick-start.js"
+import { createQuickStartCheck } from "../../../src/presets/quick-start.js"
 import type { CheckEvidence } from "../../../src/types.js"
 import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
 
@@ -11,11 +11,12 @@ function reportEvidence(report: unknown): CheckEvidence {
   return fakeCheckEvidence({ output: { format: "json", success: true, value: report } })
 }
 
-const verdictFor = (report: unknown) => quickStart().policy(fakeContext(reportEvidence(report)))
+const verdictFor = (report: unknown) =>
+  createQuickStartCheck().policy(fakeContext(reportEvidence(report)))
 
-describe("quickStart preset", () => {
+describe("createQuickStartCheck preset", () => {
   it("runs the repo-contract quick-start command with JSON output, README.md and a five-minute budget", () => {
-    const check = quickStart()
+    const check = createQuickStartCheck()
     expect(check.run).toEqual([
       "repo-contract",
       "quick-start",
@@ -30,7 +31,7 @@ describe("quickStart preset", () => {
   })
 
   it("threads its options through the command line", () => {
-    const check = quickStart({ readme: "docs/START.md", timeoutMs: 60_000 })
+    const check = createQuickStartCheck({ readme: "docs/START.md", timeoutMs: 60_000 })
     expect(check.run).toEqual([
       "repo-contract",
       "quick-start",
@@ -75,6 +76,9 @@ describe("quickStart preset", () => {
       }),
     ).toEqual({
       outcome: "fail",
+      fix: {
+        docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#run-the-readmes-quick-start",
+      },
       rationale: [
         "README.md's quick start failed at command 2, `npx x`: it exited 2. Its last output:",
         "  Error: boom",
@@ -84,7 +88,7 @@ describe("quickStart preset", () => {
   })
 
   it("fails naming the command that ran out of time", async () => {
-    const result = await quickStart({ timeoutMs: 1000 }).policy(
+    const result = await createQuickStartCheck({ timeoutMs: 1000 }).policy(
       fakeContext(
         reportEvidence({
           schemaVersion: 1,
@@ -97,6 +101,7 @@ describe("quickStart preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "README.md's quick start failed at command 1, `npm test`: it was stopped when the 1000 ms budget ran out. Its last output:\n  (none)",
     })
@@ -112,7 +117,7 @@ describe("quickStart preset", () => {
           state,
           message: "why it stopped",
         }),
-      ).toEqual({ outcome: "fail", rationale: "why it stopped" })
+      ).toEqual({ outcome: "fail", rationale: "why it stopped", fix: expect.anything() as unknown })
     },
   )
 
@@ -153,30 +158,34 @@ describe("quickStart preset", () => {
   ])("fails %s as an invalid report", async (_label, report) => {
     expect(await verdictFor(report)).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "The quick-start command produced an invalid report.",
     })
   })
 
   it("fails when the output was never parsed", async () => {
-    const result = await quickStart().policy(fakeContext(fakeCheckEvidence({ exitCode: 1 })))
+    const result = await createQuickStartCheck().policy(
+      fakeContext(fakeCheckEvidence({ exitCode: 1 })),
+    )
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("could not be parsed as JSON")
   })
 
   it("fails when the output is not JSON", async () => {
-    const result = await quickStart().policy(
+    const result = await createQuickStartCheck().policy(
       fakeContext(
         fakeCheckEvidence({ exitCode: 2, output: { format: "json", success: false, error: "x" } }),
       ),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "The quick-start command's output could not be parsed as JSON.\n",
     })
   })
 
   it("shows the command's own stderr when its output is not JSON", async () => {
-    const result = await quickStart().policy(
+    const result = await createQuickStartCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           exitCode: 2,
@@ -202,13 +211,14 @@ describe("quickStart preset", () => {
     ]) {
       expect(await verdictFor(report)).toEqual({
         outcome: "fail",
+        fix: expect.anything() as unknown,
         rationale: "The quick-start command produced an invalid report.",
       })
     }
   })
 
   it("names the quick-start command when it does not finish", async () => {
-    const result = await quickStart().policy(
+    const result = await createQuickStartCheck().policy(
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
     )
     expect(result.outcome).toBe("fail")
@@ -216,13 +226,15 @@ describe("quickStart preset", () => {
   })
 
   it("asks for repo-contract when its command is missing", async () => {
-    const result = await quickStart().policy(fakeContext(enoentEvidence("repo-contract")))
+    const result = await createQuickStartCheck().policy(
+      fakeContext(enoentEvidence("repo-contract")),
+    )
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("`repo-contract` is required by this preset")
   })
 })
 
-describe("quickStart preset: reading what repo-contract quick-start prints", () => {
+describe("createQuickStartCheck preset: reading what repo-contract quick-start prints", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "quick-start-preset-"))
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true })
@@ -246,7 +258,7 @@ describe("quickStart preset: reading what repo-contract quick-start prints", () 
         call += 1
         return { exitCode, timedOut: false, output: `out ${String(call)}\n` }
       },
-      now: () => 0,
+      getNow: () => 0,
     })
     return JSON.parse(out.join("")) as unknown
   }
@@ -262,13 +274,43 @@ describe("quickStart preset: reading what repo-contract quick-start prints", () 
     })
     expect(await verdictFor(await printed(marked, [0, 4]))).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "README.md's quick start failed at command 2, `npx x`: it exited 4. Its last output:\n  out 2",
     })
     expect(await verdictFor(await printed("# x\n", []))).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "README.md has no marked quick start. Put <!-- quick-start:begin --> on the line before its fenced shell block and <!-- quick-start:end --> on the line after it.",
+    })
+  })
+})
+
+describe("createQuickStartCheck preset exit code", () => {
+  it("names the tool when it exits non-zero though its report reads clean", async () => {
+    const result = await createQuickStartCheck().policy(
+      fakeContext(
+        fakeCheckEvidence({
+          exitCode: 5,
+          output: {
+            format: "json",
+            success: true,
+            value: {
+              schemaVersion: 1,
+              readme: "README.md",
+              state: "passed",
+              commands: [{ command: "npx x", exitCode: 0, timedOut: false, durationMs: 5 }],
+            },
+          },
+        }),
+      ),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      fix: expect.anything() as unknown,
+      rationale:
+        "repo-contract quick-start exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
     })
   })
 })

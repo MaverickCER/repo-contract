@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { compareSetting, LOOSENING_RULES } from "../../../src/tiers/loosening.js"
+import { describe, expect, it, vi } from "vitest"
+import { compareSetting } from "../../../src/tiers/loosening.js"
 
 describe("R1e loosening rules", () => {
   it("a higher coverage threshold is stricter and a lower one looser", () => {
@@ -38,7 +38,10 @@ describe("R1e loosening rules", () => {
     expect(compareSetting("lower-is-stricter", undefined, 100)).toBe("stricter")
   })
 
-  it("LOOSENING_RULES covers Coverage's four metrics, Duplication, Crap's two ceilings and Mutation", () => {
+  it("LOOSENING_RULES covers Coverage's four metrics, Duplication, Crap's two ceilings, Mutation and DocsLinks", async () => {
+    // Loaded afresh here, so mutation testing sees this test read the table.
+    vi.resetModules()
+    const { LOOSENING_RULES } = await import("../../../src/tiers/loosening.js")
     expect(LOOSENING_RULES).toEqual([
       { check: "Coverage", setting: "lines", direction: "higher-is-stricter" },
       { check: "Coverage", setting: "statements", direction: "higher-is-stricter" },
@@ -48,6 +51,7 @@ describe("R1e loosening rules", () => {
       { check: "Crap", setting: "threshold", direction: "lower-is-stricter" },
       { check: "Crap", setting: "maxComplexity", direction: "lower-is-stricter" },
       { check: "Mutation", setting: "minScore", direction: "higher-is-stricter" },
+      { check: "DocsLinks", setting: "maxRateLimited", direction: "lower-is-stricter" },
     ])
   })
 })

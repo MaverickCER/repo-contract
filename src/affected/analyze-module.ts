@@ -71,11 +71,6 @@ function exportedAsOf(exports: ReadonlyMap<string, ExportTarget>): Map<string, s
   return exportedAs
 }
 
-/** The shape of a parsed source file this module relies on but TypeScript does not publish. */
-interface ParsedSourceFile extends TypeScript.SourceFile {
-  readonly parseDiagnostics?: readonly unknown[]
-}
-
 /**
  * Parses one module and reduces it to a {@link ModuleInfo}.
  * @param ts - The TypeScript compiler API.
@@ -84,13 +79,10 @@ interface ParsedSourceFile extends TypeScript.SourceFile {
  * @returns The extracted facts; a file that does not parse cleanly is flagged `parseError`.
  */
 export function analyzeModule(ts: TypeScriptApi, path: string, content: string): ModuleInfo {
-  const sourceFile = ts.createSourceFile(
-    path,
-    content,
-    ts.ScriptTarget.ESNext,
-    true,
-  ) as ParsedSourceFile
-  if ((sourceFile.parseDiagnostics?.length ?? 0) > 0) {
+  const sourceFile = ts.createSourceFile(path, content, ts.ScriptTarget.ESNext)
+  // The parser keeps its syntax errors in an internal field that the public types leave out.
+  const parseDiagnostics: unknown = Reflect.get(sourceFile, "parseDiagnostics")
+  if (Array.isArray(parseDiagnostics) && parseDiagnostics.length > 0) {
     return { ...EMPTY_MODULE, parseError: true }
   }
   return new Extractor(ts, sourceFile).run()
@@ -301,10 +293,24 @@ class Extractor {
     }
   }
 
+  /**
+   * @param specifier - A declaration's module specifier, if it has one.
+   * @returns The module it names, or undefined when it names none or is not a string literal.
+   */
+  private moduleOf(specifier: TypeScript.Expression | undefined): string | undefined {
+    return specifier !== undefined && this.ts.isStringLiteral(specifier)
+      ? specifier.text
+      : undefined
+  }
+
   private importDeclaration(node: TypeScript.ImportDeclaration): void {
     const { ts } = this
-    // A specifier that is not a string literal does not parse, and a module that does not parse never gets here.
-    const from = (node.moduleSpecifier as TypeScript.StringLiteral).text
+    // TypeScript parses `import x from name` without a syntax error, so what it loads is unknown here.
+    const from = this.moduleOf(node.moduleSpecifier)
+    if (from === undefined) {
+      this.opaque = true
+      return
+    }
     const clause = node.importClause
     if (clause === undefined) {
       this.bareImports.push(from)
@@ -349,29 +355,27 @@ class Extractor {
 
   private exportDeclaration(node: TypeScript.ExportDeclaration): void {
     const { ts } = this
-    // `export * from` and `export * as ns from` always name a module; an export list may not.
-    const specifier = (node.moduleSpecifier as TypeScript.StringLiteral | undefined)?.text
+    const specifier = this.moduleOf(node.moduleSpecifier)
     const clause = node.exportClause
-    if (clause === undefined) {
-      this.stars.push((node.moduleSpecifier as TypeScript.StringLiteral).text)
+    // TypeScript parses `export ... from name` without a syntax error, so what it exports is unknown here.
+    if (clause === undefined || ts.isNamespaceExport(clause)) {
+      if (specifier === undefined) this.opaque = true
+      else if (clause === undefined) this.stars.push(specifier)
+      else this.exports.set(clause.name.text, { kind: "reexport", from: specifier, name: "*" })
       return
     }
-    if (ts.isNamespaceExport(clause)) {
-      this.exports.set(clause.name.text, {
-        kind: "reexport",
-        from: (node.moduleSpecifier as TypeScript.StringLiteral).text,
-        name: "*",
-      })
+    // Only an export list may name no module; its names are then this module's own.
+    if (node.moduleSpecifier !== undefined && specifier === undefined) {
+      this.opaque = true
       return
     }
     for (const element of clause.elements) {
-      const exported = element.name.text
-      const original = (element.propertyName ?? element.name).text
+      const name = (element.propertyName ?? element.name).text
       this.exports.set(
-        exported,
+        element.name.text,
         specifier === undefined
-          ? { kind: "local", local: original }
-          : { kind: "reexport", from: specifier, name: original },
+          ? { kind: "local", local: name }
+          : { kind: "reexport", from: specifier, name },
       )
     }
   }

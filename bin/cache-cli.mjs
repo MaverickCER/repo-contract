@@ -204,7 +204,7 @@ function renderStats(stats) {
 }
 
 /**
- * @param {object} explanation - What `cache.why` answered.
+ * @param {object} explanation - What `cache.explainEntry` answered.
  * @param {string} check - The check id.
  * @returns {string} The text report.
  */
@@ -265,7 +265,7 @@ async function readInputs(readFile, file, resolved) {
  *   `checkDirectory`.
  * @param {(dir: string) => object} input.createStore - Builds the store over a directory.
  * @param {(file: string) => Promise<string | undefined>} input.readFile - Reads a file (for `why`).
- * @param {() => Date} input.now - The clock.
+ * @param {() => number} input.getNow - The clock, in epoch milliseconds.
  * @returns {Promise<number>} The exit status.
  */
 export async function runCache(input) {
@@ -297,7 +297,7 @@ export async function runCache(input) {
     const cache = input.engine.createCache({
       store: input.createStore(directory),
       mode: "read-write",
-      now: input.now,
+      getNow: input.getNow,
     })
     if (command === "why") {
       const inputs = await readInputs(
@@ -309,7 +309,7 @@ export async function runCache(input) {
         input.stderr(`repo-contract cache: ${inputs}\n`)
         return 1
       }
-      const explanation = await cache.why(parsed.check, inputs)
+      const explanation = await cache.explainEntry(parsed.check, inputs)
       input.stdout(
         options.json
           ? `${JSON.stringify({ schemaVersion: 1, check: parsed.check, ...explanation })}\n`
@@ -318,7 +318,7 @@ export async function runCache(input) {
       return 0
     }
     if (command === "stats") {
-      const stats = await cache.stats()
+      const stats = await cache.getStats()
       input.stdout(
         options.json ? `${JSON.stringify({ schemaVersion: 1, ...stats })}\n` : renderStats(stats),
       )

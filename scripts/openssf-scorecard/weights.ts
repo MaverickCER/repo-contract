@@ -1,5 +1,5 @@
 import { parse as parseYaml } from "yaml"
-import { ghApiRaw } from "./gh-api.js"
+import { fetchGhApiRaw } from "./gh-api.js"
 import type { GhApiResult, ScorecardCheckResult } from "./types.js"
 
 /**
@@ -44,7 +44,7 @@ export interface ScorecardWeightTable {
  * @param value - The value to check.
  * @returns True if `value` is a non-null, non-array plain object.
  */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -59,13 +59,13 @@ function parseRiskLevels(yamlText: string): Readonly<Record<string, string>> | u
   } catch {
     return undefined
   }
-  if (!isPlainObject(parsed)) return undefined
+  if (!getIsPlainObject(parsed)) return undefined
   const checks = parsed.checks
-  if (!isPlainObject(checks)) return undefined
+  if (!getIsPlainObject(checks)) return undefined
 
   const riskLevels: Record<string, string> = {}
   for (const [name, entry] of Object.entries(checks)) {
-    const risk = isPlainObject(entry) ? entry.risk : undefined
+    const risk = getIsPlainObject(entry) ? entry.risk : undefined
     if (typeof risk === "string") riskLevels[name] = risk
   }
   return riskLevels
@@ -114,7 +114,7 @@ function parseRiskWeightTable(goSource: string): Readonly<Record<string, number>
  * @returns The live weight table, or a classified failure.
  */
 export function fetchScorecardWeights(): GhApiResult<ScorecardWeightTable> {
-  const checksYaml = ghApiRaw(CHECKS_YAML_PATH)
+  const checksYaml = fetchGhApiRaw(CHECKS_YAML_PATH)
   if (!checksYaml.ok) return checksYaml
 
   const riskLevels = parseRiskLevels(checksYaml.value)
@@ -127,7 +127,7 @@ export function fetchScorecardWeights(): GhApiResult<ScorecardWeightTable> {
     }
   }
 
-  const aggregationSource = ghApiRaw(AGGREGATION_SOURCE_PATH)
+  const aggregationSource = fetchGhApiRaw(AGGREGATION_SOURCE_PATH)
   if (!aggregationSource.ok) return aggregationSource
 
   const riskWeights = parseRiskWeightTable(aggregationSource.value)

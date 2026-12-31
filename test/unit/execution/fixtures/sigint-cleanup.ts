@@ -1,5 +1,5 @@
 // Fixture for run-checks.test.ts's SIGINT-propagation test. Runs as a real,
-// separate Node process (spawned by the test, via tsx so it can import the
+// separate Node process (spawned by the test with tsx's loader so it can import the
 // TypeScript source directly with no build step required first) so a real
 // SIGINT can be sent to it from outside -- vitest's own process is the host
 // for every other test in this suite, so this is the only way to actually

@@ -1,42 +1,49 @@
 import { describe, expect, it } from "vitest"
-import { lint } from "../../../src/presets/lint.js"
+import { createLintCheck } from "../../../src/presets/lint.js"
 import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
+
+/** A well-formed entry; each malformed case below breaks one field of it. */
+const MESSAGE = { ruleId: "r", severity: 2, message: "m", line: 1, column: 1 }
 
 describe("lint preset", () => {
   it("defaults to path '.'", () => {
-    expect(lint().run).toEqual(["eslint", ".", "--format", "json"])
+    expect(createLintCheck().run).toEqual(["eslint", ".", "--format", "json"])
   })
 
   it("threads a custom path option into the run command", () => {
-    expect(lint({ path: "src" }).run).toEqual(["eslint", "src", "--format", "json"])
+    expect(createLintCheck({ path: "src" }).run).toEqual(["eslint", "src", "--format", "json"])
   })
 
   it("fails with an actionable message when eslint is not installed", async () => {
-    const result = await lint().policy(fakeContext(enoentEvidence("eslint")))
+    const result = await createLintCheck().policy(fakeContext(enoentEvidence("eslint")))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("`eslint`")
   })
 
   it("fails when output could not be parsed as JSON", async () => {
-    const result = await lint().policy(
+    const result = await createLintCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "bad" } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "ESLint output could not be parsed as JSON.",
     })
   })
 
   it("fails when output is entirely absent (not just success: false)", async () => {
-    const result = await lint().policy(fakeContext(fakeCheckEvidence({ output: undefined })))
+    const result = await createLintCheck().policy(
+      fakeContext(fakeCheckEvidence({ output: undefined })),
+    )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "ESLint output could not be parsed as JSON.",
     })
   })
 
   it("passes when there are 0 errors and 0 warnings", async () => {
-    const result = await lint().policy(
+    const result = await createLintCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -57,18 +64,63 @@ describe("lint preset", () => {
     ["a non-array value", 42],
     ["an array element that is null", [null]],
     ["an array element with no messages array", [{ filePath: "a.ts" }]],
+    ["an entry with no filePath", [{ messages: [] }]],
+    ["a message that is null", [{ filePath: "a.ts", messages: [null] }]],
+    [
+      "a message with no line",
+      [
+        {
+          filePath: "a.ts",
+          messages: [{ ...MESSAGE, line: undefined }],
+        },
+      ],
+    ],
+    [
+      "a message whose severity is text",
+      [
+        {
+          filePath: "a.ts",
+          messages: [{ ...MESSAGE, severity: "2" }],
+        },
+      ],
+    ],
+    [
+      "a message with a numeric ruleId",
+      [
+        {
+          filePath: "a.ts",
+          messages: [{ ...MESSAGE, ruleId: 5 }],
+        },
+      ],
+    ],
+    [
+      "a message with no text",
+      [
+        {
+          filePath: "a.ts",
+          messages: [
+            {
+              ...MESSAGE,
+              message: undefined,
+            },
+          ],
+        },
+      ],
+    ],
+    ["a fixable count that is text", [{ filePath: "a.ts", messages: [], fixableErrorCount: "1" }]],
   ])("fails with the parse-failure rationale (never throws) for %s", async (_label, value) => {
-    const result = await lint().policy(
+    const result = await createLintCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "ESLint output could not be parsed as JSON.",
     })
   })
 
   it("fails and lists errors (with exact header, joined by newline), ignoring warnings", async () => {
-    const result = await lint().policy(
+    const result = await createLintCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -101,7 +153,7 @@ describe("lint preset", () => {
   })
 
   it("warns (with exact header, joined by newline) when there are 0 errors but at least one warning", async () => {
-    const result = await lint().policy(
+    const result = await createLintCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {

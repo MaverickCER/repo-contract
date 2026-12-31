@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { requireBuilt } from "../../helpers/dist-built.js"
+import { assertScratchDir } from "../../helpers/scratch-dir.js"
 
 // The contract test for the whole command: the real bin, the real git, the real TypeScript, in a
 // real scratch repository. Needs `dist/` (the bin imports the built engine), which `npm run
@@ -52,7 +54,10 @@ const run = (args: string[], cwd = repo) =>
 
 beforeAll(() => {
   repo = mkdtempSync(path.join(tmpdir(), "rc-affected-"))
+  assertScratchDir(repo)
   git("init", "-q", "-b", "main")
+  // No global or system hook runs in this scratch repository: its commits test this code alone.
+  git("config", "core.hooksPath", "")
   git("config", "user.email", "t@example.com")
   git("config", "user.name", "t")
   git("config", "commit.gpgsign", "false")
@@ -77,6 +82,7 @@ const reset = (): void => {
 }
 
 describe("repo-contract affected (real git, real TypeScript)", () => {
+  requireBuilt(["affected.js", "helpers.js", "tiers.js"])
   it("reports a clean tree as having nothing affected", () => {
     const { status, stdout, stderr } = run(["affected", "--base", "HEAD", "--json"])
     expect(status).toBe(0)
@@ -164,6 +170,7 @@ describe("repo-contract affected (real git, real TypeScript)", () => {
 })
 
 describe("repo-contract (top level)", () => {
+  requireBuilt(["affected.js", "helpers.js", "tiers.js"])
   it("prints help for every command on --help, exiting 0", () => {
     const { status, stdout, stderr } = run(["--help"])
     expect(status).toBe(0)

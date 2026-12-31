@@ -1,6 +1,6 @@
-# Publishes this package's OpenSSF Scorecard result, which the README badge reads. The
-# scorecard-workflow check in the contract requires it. Scorecard rejects a publishing workflow with
-# top-level env or defaults. It also limits the job to a few trusted actions. So keep it as it is.
+# Publishes this package's OpenSSF Scorecard result, which the README badge reads. The ScorecardWorkflow
+# check requires it. Scorecard rejects a publishing workflow with top-level env or defaults. It also limits
+# the job to a few trusted actions, so keep it as it is.
 name: Scorecard
 
 on:
@@ -16,6 +16,7 @@ jobs:
   analysis:
     name: Scorecard analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       security-events: write
       id-token: write
@@ -24,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e # v2.5.0
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         with:
           results_file: results.sarif
           results_format: sarif

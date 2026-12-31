@@ -1,7 +1,7 @@
 /**
  * A policy that reads the evidence of several checks to decide whether a release is permitted.
  *
- * `typecheck`, `format` and `lint` are the same three real, published `repo-contract/presets` entries as
+ * `createTypecheckCheck()`, `createFormatCheck()` and `createLintCheck()` are the same three real, published `repo-contract/presets` entries as
  * in `../demo`, run against the same deliberately imperfect `src/greet.ts`. The new part is `release`:
  * it runs no command of its own. Its policy receives the evidence of every other check
  * (`ctx.evidence.checks`) (by the time any policy runs, every check has finished) and decides
@@ -13,7 +13,7 @@
 import { spawn } from "node:child_process"
 import { defineRepoContract } from "repo-contract"
 import type { CheckEvidence } from "repo-contract"
-import { format, lint, typecheck } from "repo-contract/presets"
+import { createFormatCheck, createLintCheck, createTypecheckCheck } from "repo-contract/presets"
 
 /** ESLint's JSON report: a warning-and-error count across every file, or `undefined` if unreadable. */
 function lintCounts(evidence: CheckEvidence): { errors: number; warnings: number } | undefined {
@@ -35,9 +35,9 @@ export default defineRepoContract({
   spawn,
   env: process.env,
   checks: {
-    typecheck,
-    format: { ...format, run: ["prettier", "--check", "."] },
-    lint: lint(),
+    typecheck: createTypecheckCheck(),
+    format: { ...createFormatCheck(), run: ["prettier", "--check", "."] },
+    lint: createLintCheck(),
     release: {
       // No command of its own: this check exists for its policy.
       run: ["node", "-e", ""],

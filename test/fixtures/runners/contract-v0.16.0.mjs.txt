@@ -1,0 +1,15 @@
+// scripts/contract.mjs: the entry point, and the whole of it
+import { runRepoContract, serializeRun } from "repo-contract"
+import config from "../repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+if (process.argv.includes("--json")) {
+  // The evidence and verdict documents, each valid against its repo-contract/schema file.
+  const { evidence, verdict } = serializeRun(run)
+  console.log(`{ "evidence": ${evidence.trim()}, "verdict": ${verdict.trim()} }`)
+} else {
+  for (const [id, result] of Object.entries(run.verdict.checks)) {
+    console.log(`[${result.outcome.toUpperCase()}] ${id}: ${result.rationale}`)
+  }
+}
+process.exitCode = run.verdict.passed ? 0 : 1

@@ -7,13 +7,15 @@
 // pa11y drives a headless Chromium page via puppeteer, so it checks the
 // browser's accessibility tree, not static markup. Contrast, focus order and
 // ARIA issues surface as a browser would show them (see
-// specs/decisions/0008-self-hosting-tool-and-dependency-choices.md).
+// specs/tooling.md).
 //
 // Tests each page through a file:// URL, with no server. None has a build
 // step (unlike dist/), so nothing needs to run first.
 //
 // PAGES covers the shared page shell/template mechanically, not every
-// generated page individually. It holds docs/index.html (the main site).
+// generated page individually. It holds docs/index.html (the main site) and
+// docs/benchmarks/index.html (the benchmark charts). An axe pass at the WCAG 2.2 AA tags
+// (scripts/check-axe.mjs) also runs over the pages this repository writes.
 // Once `npm run docs:api` (TypeDoc) has run, it also holds
 // docs/api/index.html, TypeDoc's generated landing page (not
 // hand-authored). The docs/api/ tree is regenerated fresh on every CI run and
@@ -42,7 +44,7 @@
 // `require("puppeteer")` inside pa11y gets puppeteer-core's identical launch
 // API, with no bundled browser and no install script.
 //
-// `findChromeExecutable` below supplies the browser puppeteer-core no longer
+// `findChromeExecutable` in scripts/chrome-executable.mjs supplies the browser puppeteer-core no longer
 // downloads: a system Chrome/Chromium. It auto-detects the one a developer
 // machine or a CI runner already has. GitHub Actions' `ubuntu-latest`
 // images ship Google Chrome preinstalled.
@@ -52,8 +54,9 @@
 // shared devDependency. That file's doc comment lists the divergences.
 
 import pa11y from "pa11y"
-import { sync as spawnSync } from "cross-spawn"
-import { access } from "node:fs/promises"
+import { findChromeExecutable, getHasPath } from "./chrome-executable.mjs"
+import { runAxePass } from "./check-axe.mjs"
+import { runKeyboardPass } from "./check-keyboard.mjs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
@@ -62,81 +65,25 @@ const repoRoot = join(__dirname, "..")
 const docsApiDir = join(repoRoot, "docs", "api")
 
 const MAIN_SITE_PAGE = join(repoRoot, "docs", "index.html")
+const BENCHMARKS_PAGE = join(repoRoot, "docs", "benchmarks", "index.html")
+const BRIEF_PAGE = join(repoRoot, "docs", "brief.html")
+// The pages this repository writes itself: the axe pass (scripts/check-axe.mjs) runs every WCAG 2.0, 2.1 and 2.2
+// A and AA rule over them. TypeDoc writes docs/api/, whose markup this repository does not control.
+const OWN_PAGES = [MAIN_SITE_PAGE, BRIEF_PAGE, BENCHMARKS_PAGE]
 const API_LANDING_PAGE = join(docsApiDir, "index.html")
 
-// Every well-known system Chrome/Chromium install location this check knows to look for, in
-// priority order, per platform. Checked only if `PUPPETEER_EXECUTABLE_PATH`/`CHROME_PATH`
-// (an explicit override) isn't already set. Covers GitHub Actions' `ubuntu-latest` runner
-// image (which ships Google Chrome preinstalled). Also covers the common macOS/Linux
-// developer-machine defaults.
-const CANDIDATE_EXECUTABLE_PATHS = {
-  darwin: [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  ],
-  linux: [
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/chromium",
-  ],
-  win32: [
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-  ],
-}
-
-// A last-resort PATH lookup for a handful of common binary names. It covers a Chromium installed
-// under a name/location this check's candidate list doesn't happen to enumerate.
-const PATH_LOOKUP_NAMES = ["google-chrome-stable", "google-chrome", "chromium-browser", "chromium"]
-
-async function pathExists(path) {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
- * Finds a usable Chrome/Chromium executable on this machine. `puppeteer-core` bundles no browser
- * and needs one supplied explicitly. This module's doc comment explains why it replaces the
- * upstream `puppeteer`.
- * @returns The executable's absolute path, or `undefined` if none could be found.
- */
-async function findChromeExecutable() {
-  const override = process.env.PUPPETEER_EXECUTABLE_PATH ?? process.env.CHROME_PATH
-  if (override && (await pathExists(override))) return override
-
-  const candidates = CANDIDATE_EXECUTABLE_PATHS[process.platform] ?? []
-  for (const candidate of candidates) {
-    if (await pathExists(candidate)) return candidate
-  }
-
-  for (const name of PATH_LOOKUP_NAMES) {
-    const which = spawnSync(process.platform === "win32" ? "where" : "which", [name], {
-      encoding: "utf8",
-    })
-    const found = which.stdout?.split("\n")[0]?.trim()
-    if (which.status === 0 && found) return found
-  }
-
-  return undefined
-}
-
-/**
- * Resolves which pages to scan. The main site is always scanned. The docs/api/ landing page is
+ * Resolves which pages pa11y scans. The main site and the benchmarks page are always scanned. The docs/api/ landing page is
  * scanned too, but only once docs/api/ has been generated in this working tree
  * (`npm run docs:api`). It is normal for it to be absent in a bare local checkout that hasn't
  * run that script yet.
  * @returns Absolute paths of every page to scan.
  */
 async function resolvePages() {
-  const pages = [MAIN_SITE_PAGE]
-  if (!(await pathExists(docsApiDir))) return pages
+  const pages = [MAIN_SITE_PAGE, BENCHMARKS_PAGE]
+  if (!(await getHasPath(docsApiDir))) return pages
 
-  if (!(await pathExists(API_LANDING_PAGE))) {
+  if (!(await getHasPath(API_LANDING_PAGE))) {
     throw new Error(`docs/api/ exists but its expected landing page ${API_LANDING_PAGE} does not.`)
   }
   pages.push(API_LANDING_PAGE)
@@ -178,7 +125,23 @@ try {
       }),
     )
 
-    process.stdout.write(JSON.stringify({ ok: true, value: perPage.flat() }))
+    // The landing page's keyboard pass (scripts/check-keyboard.mjs): each problem is an error, so
+    // focus order, the skip link and a visible, uncovered focus are gated like pa11y's findings.
+    const keyboard = await runKeyboardPass(MAIN_SITE_PAGE, executablePath)
+    const keyboardFindings = keyboard.problems.map((message) => ({
+      code: "keyboard",
+      type: "error",
+      message,
+      context: null,
+      selector: "",
+      page: relative(repoRoot, MAIN_SITE_PAGE),
+    }))
+
+    const axeFindings = await runAxePass(OWN_PAGES, executablePath)
+
+    process.stdout.write(
+      JSON.stringify({ ok: true, value: [...perPage.flat(), ...keyboardFindings, ...axeFindings] }),
+    )
     process.exitCode = 0
   }
 } catch (error) {

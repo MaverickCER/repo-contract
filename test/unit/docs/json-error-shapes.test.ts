@@ -63,8 +63,8 @@ describe("the JSON failure shapes GUIDE.md documents", () => {
       affected: {},
       helpers: {},
       stryker: unused,
-      git: unused,
-      now: () => new Date(0),
+      runGit: unused,
+      getNow: () => 0,
     })
     expect(code).toBe(1)
     const printed = JSON.parse(out.join("")) as Record<string, unknown>

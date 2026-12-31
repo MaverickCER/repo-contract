@@ -31,7 +31,7 @@ export function composeSignals(signals: readonly AbortSignal[]): ComposedSignal 
     // manages its source-signal listeners internally and doesn't leak
     // them. So there's nothing for this composition's dispose to
     // release.
-    return { signal: AbortSignal.any(signals as AbortSignal[]), dispose: () => undefined }
+    return { signal: AbortSignal.any([...signals]), dispose: () => undefined }
   }
   const controller = new AbortController()
   const attached: { signal: AbortSignal; listener: () => void }[] = []

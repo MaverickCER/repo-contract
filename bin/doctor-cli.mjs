@@ -16,7 +16,13 @@ are a cache directory that is not ignored, a shallow CI checkout, and a coverage
 json reporter. Nothing is changed unless you pass --fix, which applies only the safe, mechanical repairs
 and shows each change first.
 
+With --setup it looks instead for what stops \`repo-contract init\` or the contract it sets up: an
+unsupported Node.js version, a missing or broken package.json, a link or a directory where init writes,
+a lockfile mismatch, and a missing config, runner, script or tool. Each finding names the command that
+fixes it, and nothing is changed.
+
 Options:
+  --setup        Check the project's setup instead of affected-scope settings
   --fix          Apply the safe repairs
   --json         Print a machine-readable report (schemaVersion 1)
   -C <dir>       Run as if started in <dir>
@@ -54,6 +60,10 @@ export function parseDoctorArgs(argv) {
       continue
     }
     if (arg === "--") {
+      // `--` ends the options: with nothing after it the command reads as if it were absent.
+      if (argv[index + 1] === undefined) {
+        break
+      }
       return { kind: "error", message: `unexpected argument '${argv[index + 1]}'` }
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1
@@ -66,7 +76,7 @@ export function parseDoctorArgs(argv) {
       }
       options.cwd = value
       valueTaken = true
-    } else if (name === "--fix" || name === "--json") {
+    } else if (name === "--fix" || name === "--json" || name === "--setup") {
       if (equals !== -1) {
         return { kind: "error", message: `option '${name}' does not take a value` }
       }
@@ -76,6 +86,9 @@ export function parseDoctorArgs(argv) {
     } else {
       return { kind: "error", message: `unexpected argument '${arg}'` }
     }
+  }
+  if (options.setup && options.fix) {
+    return { kind: "error", message: "option '--fix' does not apply with '--setup'" }
   }
   return { kind: "run", options }
 }
@@ -89,11 +102,11 @@ function messageOf(error) {
 }
 
 /**
- * @param {{ git: Function, readFile: Function }} capabilities - Git and file access.
+ * @param {{ runGit: Function, readFile: Function }} capabilities - Git and file access.
  * @returns {Promise<object>} The facts `diagnose` needs.
  */
 async function gather(capabilities) {
-  const listing = await capabilities.git(["ls-files", "-z"])
+  const listing = await capabilities.runGit(["ls-files", "-z"])
   // Outside a repository there is nothing to diagnose, and "Nothing to change." would mislead.
   if (listing === undefined) throw new Error("git cannot list the tracked files")
   const tracked = listing.split("\0")
@@ -108,7 +121,7 @@ async function gather(capabilities) {
   const sources = await contents(
     tracked.filter((file) => SOURCE.test(file) && !NOT_SOURCE.test(file)),
   )
-  const hooksPath = ((await capabilities.git(["config", "core.hooksPath"])) ?? "").trim()
+  const hooksPath = ((await capabilities.runGit(["config", "core.hooksPath"])) ?? "").trim()
   return {
     gitignore: await capabilities.readFile(".gitignore"),
     vitestConfigs: await contents(tracked.filter((file) => VITEST_CONFIG.test(file))),
@@ -176,6 +189,9 @@ function renderFindings(findings) {
  *   - Checks the `-C` directory without throwing: `undefined`, or a message. Defaults to
  *   `checkDirectory`.
  * @param {(dir: string) => object} input.createCapabilities - Builds git, read and write access.
+ * @param {(dir: string) => Promise<object>} input.gatherSetup - Reads the facts `--setup`
+ *   diagnoses in `dir`; see bin/doctor-setup.mjs.
+ * @param {(facts: object) => readonly object[]} input.diagnoseSetup - Diagnoses them.
  * @returns {Promise<number>} The exit status.
  */
 export async function runDoctor(input) {
@@ -201,6 +217,15 @@ export async function runDoctor(input) {
     // git started in a missing directory fails as "spawn git ENOENT", which blames git.
     const directoryProblem = await (input.checkDirectory ?? checkDirectory)(dir)
     if (directoryProblem !== undefined) throw new Error(directoryProblem)
+    if (options.setup) {
+      const findings = input.diagnoseSetup(await input.gatherSetup(dir))
+      input.stdout(
+        options.json
+          ? `${JSON.stringify({ schemaVersion: 1, mode: "setup", clean: findings.length === 0, findings }, null, 2)}\n`
+          : `${findings.length === 0 ? "Setup is complete." : renderFindings(findings)}\n`,
+      )
+      return 0
+    }
     const capabilities = input.createCapabilities(dir)
     const report = input.engine.diagnose(await gather(capabilities))
     const files = {}

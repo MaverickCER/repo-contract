@@ -319,5 +319,12 @@ describe("renderScorecardMarkdown", () => {
     it("no longer links a README that does not exist", () => {
       expect(render([])).not.toContain("scripts/openssf-scorecard/README.md")
     })
+
+    it("ends with a Next: link to the security policy", () => {
+      expect(render([]).endsWith("\n\nNext: [Security policy](../SECURITY.md)\n")).toBe(true)
+      expect(render(["License"]).endsWith("\n\nNext: [Security policy](../SECURITY.md)\n")).toBe(
+        true,
+      )
+    })
   })
 })

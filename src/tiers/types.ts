@@ -1,12 +1,12 @@
 import type { ArethetypeswrongOptions } from "../presets/arethetypeswrong.js"
 import type { BrokenLinksOptions } from "../presets/broken-links.js"
-import type { commitlint } from "../presets/commitlint.js"
+import type { createCommitlintCheck } from "../presets/commitlint.js"
 import type { CoverageOptions } from "../presets/coverage.js"
 import type { CrapOptions } from "../presets/crap.js"
-import type { deadCode } from "../presets/dead-code.js"
+import type { createDeadCodeCheck } from "../presets/dead-code.js"
 import type { DistNoUrlsOptions } from "../presets/dist-no-urls.js"
 import type { DuplicationOptions } from "../presets/duplication.js"
-import type { lint } from "../presets/lint.js"
+import type { createLintCheck } from "../presets/lint.js"
 import type { MarkdownlintOptions } from "../presets/markdownlint.js"
 import type { MutationOptions } from "../presets/mutation.js"
 import type { NpmScriptOptions } from "../presets/npm-script.js"
@@ -52,27 +52,48 @@ export type PlannedCheckId =
  * so the only override is `false`.
  */
 export interface TierCheckOptions {
+  /** What an override of the `Format` check accepts, besides `false`; `never` means it takes no options. */
   readonly Format: never
-  readonly Lint: NonNullable<Parameters<typeof lint>[0]>
+  /** What an override of the `Lint` check accepts, besides `false`; `never` means it takes no options. */
+  readonly Lint: NonNullable<Parameters<typeof createLintCheck>[0]>
+  /** What an override of the `Typecheck` check accepts, besides `false`; `never` means it takes no options. */
   readonly Typecheck: never
+  /** What an override of the `Tests` check accepts, besides `false`; `never` means it takes no options. */
   readonly Tests: never
+  /** What an override of the `SecuritySecrets` check accepts, besides `false`; `never` means it takes no options. */
   readonly SecuritySecrets: never
+  /** What an override of the `SecurityDeps` check accepts, besides `false`; `never` means it takes no options. */
   readonly SecurityDeps: SecurityDepsOptions
+  /** What an override of the `Build` check accepts, besides `false`; `never` means it takes no options. */
   readonly Build: Partial<NpmScriptOptions>
-  readonly DeadCode: NonNullable<Parameters<typeof deadCode>[0]>
+  /** What an override of the `DeadCode` check accepts, besides `false`; `never` means it takes no options. */
+  readonly DeadCode: NonNullable<Parameters<typeof createDeadCodeCheck>[0]>
+  /** What an override of the `Duplication` check accepts, besides `false`; `never` means it takes no options. */
   readonly Duplication: DuplicationOptions
+  /** What an override of the `Licenses` check accepts, besides `false`; `never` means it takes no options. */
   readonly Licenses: never
+  /** What an override of the `DocsLinks` check accepts, besides `false`; `never` means it takes no options. */
   readonly DocsLinks: BrokenLinksOptions
+  /** What an override of the `Coverage` check accepts, besides `false`; `never` means it takes no options. */
   readonly Coverage: CoverageOptions
+  /** What an override of the `Packaging` check accepts, besides `false`; `never` means it takes no options. */
   readonly Packaging: never
+  /** What an override of the `TypeResolution` check accepts, besides `false`; `never` means it takes no options. */
   readonly TypeResolution: ArethetypeswrongOptions
+  /** What an override of the `BundledDependencies` check accepts, besides `false`; `never` means it takes no options. */
   readonly BundledDependencies: never
+  /** What an override of the `QuickStart` check accepts, besides `false`; `never` means it takes no options. */
   readonly QuickStart: QuickStartOptions
+  /** What an override of the `Mutation` check accepts, besides `false`; `never` means it takes no options. */
   readonly Mutation: MutationOptions
+  /** What an override of the `Crap` check accepts, besides `false`; `never` means it takes no options. */
   readonly Crap: CrapOptions
+  /** What an override of the `DistNoUrls` check accepts, besides `false`; `never` means it takes no options. */
   readonly DistNoUrls: DistNoUrlsOptions
+  /** What an override of the `DocsMarkdown` check accepts, besides `false`; `never` means it takes no options. */
   readonly DocsMarkdown: MarkdownlintOptions
-  readonly Commits: NonNullable<Parameters<typeof commitlint>[0]>
+  /** What an override of the `Commits` check accepts, besides `false`; `never` means it takes no options. */
+  readonly Commits: NonNullable<Parameters<typeof createCommitlintCheck>[0]>
 }
 
 /**
@@ -112,17 +133,26 @@ export interface TierSettings {
   readonly Crap: { readonly threshold: number; readonly maxComplexity: number }
   /** The lowest mutation score that passes, in percent. */
   readonly Mutation: { readonly minScore: number }
+  /**
+   * The most links DocsLinks lets stay unverified for answering HTTP 429 before it fails. Left out,
+   * they warn and the check never fails for them.
+   */
+  readonly DocsLinks: { readonly maxRateLimited?: number }
 }
 
 /** A check a tier will turn on later, with the tier it belongs to and why it waits. */
 export interface PlannedCheck {
+  /** The planned check's id. */
   readonly id: PlannedCheckId
+  /** The tier the check will join. */
   readonly tier: TierName
+  /** Why the check is not on yet. */
   readonly reason: string
 }
 
 /** One tier's own definition: what it adds to the tier it extends, and its default settings. */
 export interface TierDefinition {
+  /** The tier's name. */
   readonly name: TierName
   /** The tier this one builds on; `undefined` for `basic`. */
   readonly extends: TierName | undefined
@@ -139,6 +169,7 @@ export interface TierDefinition {
  * `validateRepoContractConfig` ignores, so `explain` can read it back.
  */
 export interface TierMetadata {
+  /** The tier the config was built from. */
   readonly name: TierName
   /** The overrides object exactly as passed. */
   readonly overrides: TierOverrides
@@ -154,6 +185,8 @@ export interface TierMetadata {
 
 /** What a tier function returns. Spread it into `defineRepoContract` next to `spawn` and `env`. */
 export interface TierConfig<Id extends TierCheckId> {
+  /** The tier's checks, keyed by id, in schedule order. */
   readonly checks: TierChecks<Id>
+  /** The tier's metadata, which `explain` reads. */
   readonly tier: TierMetadata
 }

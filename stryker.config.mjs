@@ -3,6 +3,9 @@
 const config = {
   packageManager: "npm",
   testRunner: "vitest",
+  // The dev aggregate (vitest.config.ts) without the suites that read this repository's own tree, which the
+  // sandbox copy does not hold (vitest.mutation.config.ts names them and says why).
+  vitest: { configFile: "vitest.mutation.config.ts" },
   reporters: ["json", "progress", "clear-text"],
   // "perTest": each mutant runs only the tests that cover it, read from Stryker's per-test
   // coverage hooks. "all" (the whole suite per mutant) was tried first and is not viable: a full
@@ -47,7 +50,7 @@ const config = {
     // time out in the compute-affected suites, and no test can turn a hang into a failure.
     "!src/affected/worklist.ts",
     // The preset catalog (`repo-contract/presets`) is a separate opt-in entry point; see
-    // specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md. Most of it
+    // specs/surface.md. Most of it
     // is thin glue: a `run` command plus a policy that calls the helpers in src/presets/shared/.
     // Those helpers have their own unit tests. Every preset's policy branches are unit-tested in
     // test/unit/presets/**. This repository's own contract runs each preset against its real tool.
@@ -55,11 +58,11 @@ const config = {
     // in identical shared-helper call sites, repeated ~20 times. Finding no defects, they would
     // still need suppression bookkeeping.
     "!src/presets/**",
-    // aiReview is the exception: its parser and policy are real logic (three parse steps, shape
+    // createAiReviewCheck() is the exception: its parser and policy are real logic (three parse steps, shape
     // checks, a confidence threshold, credential redaction), not a command plus a shared helper.
     "src/presets/ai-review.ts",
-    // bundledDependencies and quickStart are exceptions for the same reason. Each policy reads a
-    // report and decides pass or fail on several branches of its own.
+    // createBundledDependenciesCheck() and createQuickStartCheck() are exceptions for the same
+    // reason. Each policy reads a report and decides pass or fail on several branches of its own.
     "src/presets/bundled-dependencies.ts",
     "src/presets/quick-start.ts",
     // sbom is one too: its policy validates the generator's report and decides on write mode, all
@@ -67,8 +70,9 @@ const config = {
     // so Stryker cannot mutate it; test/unit/presets/sbom.test.ts runs it end to end instead.
     "src/presets/sbom.ts",
     // The redesign keeps each new preset decision in src/presets/rules/. So the logic is mutated
-    // while the per-preset wiring stays excluded. coverage, crap, mutation and npmScript read a
-    // report and decide on several branches, like quickStart. Their files are mutated too.
+    // while the per-preset wiring stays excluded. createCoverageCheck(), createCrapCheck(),
+    // createMutationCheck() and createNpmScriptCheck() read a report and decide on several branches,
+    // like createQuickStartCheck(). Their files are mutated too.
     "src/presets/rules/**/*.ts",
     "src/presets/coverage.ts",
     "src/presets/crap.ts",

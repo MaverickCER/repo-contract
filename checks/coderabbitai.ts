@@ -51,7 +51,7 @@ function evaluateFinding(
     classifications,
     config: coderabbitPolicy,
     globalDefault: CODERABBIT_GLOBAL_DEFAULT_POLICY,
-    fieldValue: coderabbitFieldValue,
+    getFieldValue: coderabbitFieldValue,
   })
   return { verdict: determinant.verdict, missing: determinant.missing }
 }
@@ -202,9 +202,9 @@ export function evaluateCoderabbitPolicy(input: {
 }
 
 // Runs `coderabbit review --agent` as an always-declared check (see
-// specs/decisions/0014-coderabbit-as-a-surfaced-check.md). The review does not run in CI, or
+// specs/exceptions.md). The review does not run in CI, or
 // locally without the CLI. Each run records and surfaces that as a warn.
-export const coderabbitai: CheckDefinitionConfig = {
+export const CODERABBITAI_CHECK: CheckDefinitionConfig = {
   run: ["tsx", "scripts/coderabbitai/review.ts"],
   output: { format: "json" },
   policy: ({ result }) => {

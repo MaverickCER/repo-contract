@@ -1,20 +1,28 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { constants, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { readFile } from "node:fs/promises"
+import { open } from "node:fs/promises"
 import type * as FsPromises from "node:fs/promises"
+import type * as Registry from "../../../src/helpers/load-exception-registry.js"
 import { afterAll, describe, expect, it, vi } from "vitest"
-import { mutationExceptionId } from "../../../src/affected/mutation-report.js"
-import { mutation } from "../../../src/presets/mutation.js"
+import { getMutationExceptionId } from "../../../src/affected/mutation-report.js"
+import { loadExceptionRegistry } from "../../../src/helpers/load-exception-registry.js"
+import { createMutationCheck } from "../../../src/presets/mutation.js"
 import type { MutationOptions } from "../../../src/presets/mutation.js"
 import type { MutationRunReport } from "../../../src/presets/rules/mutation-verdict.js"
 import type { CheckEvidence } from "../../../src/types.js"
 import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
 
-// The real readFile, watched, so a test can see how the preset reads the report.
+// The real open, watched, so a test can see how the preset reads the report.
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
-  return { ...actual, readFile: vi.fn(actual.readFile) }
+  return { ...actual, open: vi.fn(actual.open) }
+})
+
+// The real loader, watched, so a test can see whether the preset reads a registry at all.
+vi.mock("../../../src/helpers/load-exception-registry.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof Registry>()
+  return { ...actual, loadExceptionRegistry: vi.fn(actual.loadExceptionRegistry) }
 })
 
 const dir = mkdtempSync(path.join(tmpdir(), "rc-mutation-preset-"))
@@ -85,11 +93,14 @@ function runReport(overrides: Partial<MutationRunReport> = {}): MutationRunRepor
 const evidenceOf = (value: unknown, overrides: Partial<CheckEvidence> = {}): CheckEvidence =>
   fakeCheckEvidence({ output: { format: "json", success: true, value }, ...overrides })
 
-const verdict = async (options: MutationOptions, value: unknown) =>
-  mutation(options).policy(fakeContext(evidenceOf(value)))
+const verdict = async (
+  options: MutationOptions,
+  value: unknown,
+  evidence: Partial<CheckEvidence> = {},
+) => createMutationCheck(options).policy(fakeContext({ ...evidenceOf(value), ...evidence }))
 
 const RECORD = {
-  id: mutationExceptionId(SURVIVOR),
+  id: getMutationExceptionId(SURVIVOR),
   version: 2,
   justification: "Applying it by hand fails the suite.",
   ...SURVIVOR,
@@ -104,7 +115,7 @@ const RECORD = {
 
 describe("mutation preset", () => {
   it("runs repo-contract mutation run --json with its defaults as flags", () => {
-    const check = mutation()
+    const check = createMutationCheck()
     expect(check.run).toEqual([
       "repo-contract",
       "mutation",
@@ -121,7 +132,7 @@ describe("mutation preset", () => {
 
   it("passes every option as a flag", () => {
     // `shard` and `report` cannot be combined, so `shard` is checked on its own below.
-    expect(mutation({ shard: "2/8" }).run).toEqual([
+    expect(createMutationCheck({ shard: "2/8" }).run).toEqual([
       "repo-contract",
       "mutation",
       "run",
@@ -133,7 +144,13 @@ describe("mutation preset", () => {
       "--shard",
       "2/8",
     ])
-    const check = mutation({
+    expect(createMutationCheck({ shard: "2/8", shardTimings: "last.json" }).run.slice(-4)).toEqual([
+      "--shard",
+      "2/8",
+      "--shard-timings",
+      "last.json",
+    ])
+    const check = createMutationCheck({
       mutate: ["src/a.ts", "src/b.ts"],
       report: "merged.json",
       cache: "read-write",
@@ -160,13 +177,15 @@ describe("mutation preset", () => {
   })
 
   it("passes patchVitestRunner: false as --no-patch-vitest-runner, and true as nothing", () => {
-    expect(mutation({ patchVitestRunner: false }).run.at(-1)).toBe("--no-patch-vitest-runner")
-    expect(mutation({ patchVitestRunner: true }).run).toEqual(mutation().run)
-    expect(mutation().run).not.toContain("--no-patch-vitest-runner")
+    expect(createMutationCheck({ patchVitestRunner: false }).run.at(-1)).toBe(
+      "--no-patch-vitest-runner",
+    )
+    expect(createMutationCheck({ patchVitestRunner: true }).run).toEqual(createMutationCheck().run)
+    expect(createMutationCheck().run).not.toContain("--no-patch-vitest-runner")
   })
 
   it("passes an empty mutate list as an empty flag value", () => {
-    expect(mutation({ mutate: [] }).run).toContain("--mutate=")
+    expect(createMutationCheck({ mutate: [] }).run).toContain("--mutate=")
   })
 
   it("accepts the edges of each numeric option", () => {
@@ -176,13 +195,17 @@ describe("mutation preset", () => {
       { confirmTimeouts: 0 },
       { timeoutMs: 1 },
     ]) {
-      expect(mutation(options).run.slice(0, 3)).toEqual(["repo-contract", "mutation", "run"])
+      expect(createMutationCheck(options).run.slice(0, 3)).toEqual([
+        "repo-contract",
+        "mutation",
+        "run",
+      ])
     }
   })
 
   it("is isolated", () => {
-    expect(mutation().isolated).toBe(true)
-    expect(mutation({ minScore: 100 }).isolated).toBe(true)
+    expect(createMutationCheck().isolated).toBe(true)
+    expect(createMutationCheck({ minScore: 100 }).isolated).toBe(true)
   })
 
   it.each<[MutationOptions, string]>([
@@ -195,6 +218,14 @@ describe("mutation preset", () => {
     [
       { shard: "9/8" },
       'shard: A shard must be written <index>/<total> with 1 <= index <= total, not "9/8".',
+    ],
+    [
+      { shardTimings: "last.json" },
+      "shardTimings needs shard: it only says how the slices are cut.",
+    ],
+    [
+      { shard: "1/2", shardTimings: "" },
+      "shardTimings must name a Stryker report file, not an empty string.",
     ],
     [{ mutate: ["a,b.ts"] }, 'mutate: a file name cannot be empty or hold a comma: "a,b.ts".'],
     [{ mutate: [""] }, 'mutate: a file name cannot be empty or hold a comma: "".'],
@@ -212,7 +243,7 @@ describe("mutation preset", () => {
       "report and shard cannot be used together: a report is judged whole, so there is nothing to shard.",
     ],
   ])("fails without running Stryker on a bad option %j", async (options, reason) => {
-    const check = mutation(options)
+    const check = createMutationCheck(options)
     expect(check.run).toEqual(["node", "-e", ""])
     expect(check.isolated).toBe(true)
     expect(await check.policy(fakeContext(fakeCheckEvidence()))).toEqual({
@@ -222,20 +253,23 @@ describe("mutation preset", () => {
   })
 
   it("fails with an actionable message when repo-contract is not on PATH", async () => {
-    const result = await mutation().policy(fakeContext(enoentEvidence("repo-contract")))
+    const result = await createMutationCheck().policy(fakeContext(enoentEvidence("repo-contract")))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("`repo-contract` is required by this preset")
   })
 
   it("fails when the command was stopped by a signal", async () => {
-    const result = await mutation().policy(
+    const result = await createMutationCheck().policy(
       fakeContext(fakeCheckEvidence({ exitCode: null, signal: "SIGTERM", status: "completed" })),
     )
     expect(result.outcome).toBe("fail")
+    expect(result.fix).toEqual({
+      docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#mutation-testing",
+    })
   })
 
   it("fails when the run output is not JSON, and shows the end of stderr", async () => {
-    const result = await mutation().policy(
+    const result = await createMutationCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           exitCode: 2,
@@ -246,6 +280,7 @@ describe("mutation preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "Mutation: `repo-contract mutation run --json` printed no JSON report.\nrepo-contract mutation: unknown option '--x'",
     })
@@ -253,7 +288,7 @@ describe("mutation preset", () => {
 
   it("keeps only the last 3000 characters of stderr, and adds no line for an empty one", async () => {
     const unreadable = (stderr: string) =>
-      mutation().policy(
+      createMutationCheck().policy(
         fakeContext(
           fakeCheckEvidence({
             exitCode: 2,
@@ -268,17 +303,19 @@ describe("mutation preset", () => {
     )
     expect(await unreadable("")).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Mutation: `repo-contract mutation run --json` printed no JSON report.",
     })
   })
 
   it("names the mutation command when it timed out", async () => {
     expect(
-      await mutation().policy(
+      await createMutationCheck().policy(
         fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
       ),
     ).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "The mutation command did not finish: its process exceeded the configured timeout and was terminated.",
     })
@@ -287,6 +324,7 @@ describe("mutation preset", () => {
   it("fails when the run output is not a mutation run report", async () => {
     expect(await verdict({}, { schemaVersion: 1, state: "ran" })).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Mutation: `repo-contract mutation run --json` printed an invalid report.",
     })
   })
@@ -314,18 +352,24 @@ describe("mutation preset", () => {
         {},
         runReport({ state: "error", exitCode: null, report: "", message: "No Stryker config." }),
       ),
-    ).toEqual({ outcome: "fail", rationale: "Mutation: No Stryker config." })
+    ).toEqual({
+      outcome: "fail",
+      rationale: "Mutation: No Stryker config.",
+      fix: expect.anything() as unknown,
+    })
   })
 
   it("fails when the report it names is missing or not JSON", async () => {
     const missing = path.join(dir, "absent.json")
     expect(await verdict({ registry: false }, runReport({ report: missing }))).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: `Mutation: cannot read the Stryker report ${missing}.`,
     })
     const broken = write("broken.json", "{")
     expect(await verdict({ registry: false }, runReport({ report: broken }))).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: `Mutation: the Stryker report ${broken} is not JSON.`,
     })
   })
@@ -334,6 +378,7 @@ describe("mutation preset", () => {
     const report = write("shape.json", { files: { "a.ts": {} } })
     expect(await verdict({ registry: false }, runReport({ report }))).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: 'Mutation: The mutation report\'s entry for "a.ts" has no "mutants" array.',
     })
   })
@@ -371,7 +416,7 @@ describe("mutation preset", () => {
     const other = {
       ...RECORD,
       original: "b",
-      id: mutationExceptionId({ ...SURVIVOR, original: "b" }),
+      id: getMutationExceptionId({ ...SURVIVOR, original: "b" }),
     }
     const staleRegistry = write("stale2.json", { exceptions: [other] })
     expect((await verdict({ registry }, runReport({ report }))).outcome).toBe("pass")
@@ -385,6 +430,18 @@ describe("mutation preset", () => {
       (await verdict({ registry: staleRegistry }, runReport({ report, mutate: ["src/f.ts"] })))
         .outcome,
     ).toBe("pass")
+  })
+
+  it("reads .repo-contract/exceptions/mutation.json when no registry is named", async () => {
+    const report = write("clean.json", strykerReport(["Killed"]))
+    await verdict({}, runReport({ report }))
+    expect(vi.mocked(loadExceptionRegistry)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: ".repo-contract/exceptions/mutation.json" }),
+    )
+  })
+
+  it.each(["read-write", "read-only", "off"] as const)("passes on the cache mode %s", (cache) => {
+    expect(createMutationCheck({ cache }).run).toContain(cache)
   })
 
   it("passes a missing registry as an empty one", async () => {
@@ -422,6 +479,7 @@ describe("mutation preset", () => {
         timeouts: { rerun: 2, caught: 2 },
         message: "Stryker ran shard 3/8.",
       }),
+      { exitCode: 1 },
     )
     expect(result.outcome).toBe("pass")
     expect(result.rationale.split("\n")).toEqual([
@@ -430,13 +488,16 @@ describe("mutation preset", () => {
     ])
   })
 
-  it("reads the Stryker report as UTF-8 text, and adds no exit note for a run with no exit code", async () => {
+  it("reads the Stryker report through a no-follow handle, and adds no exit note for a run with no exit code", async () => {
     const report = write("adopted-killed.json", strykerReport(["Killed"]))
     const result = await verdict(
       { registry: false },
       runReport({ report, state: "adopted", exitCode: null, message: "Adopted the report." }),
     )
-    expect(readFile).toHaveBeenCalledWith(report, "utf8")
+    expect(open).toHaveBeenCalledWith(
+      report,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    )
     expect(result.rationale.split("\n").at(-1)).toBe("Adopted the report.")
   })
 
@@ -450,5 +511,54 @@ describe("mutation preset", () => {
       expect(result.outcome).toBe("fail")
       expect(result.rationale).toContain("Timed out even when re-run alone (1)")
     }
+  })
+
+  it("reads no registry at all with registry false, even when the check ran in a directory", async () => {
+    vi.mocked(loadExceptionRegistry).mockClear()
+    const report = write("no-registry-cwd.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report }), { cwd: dir })
+    expect(result.outcome).toBe("pass")
+    expect(loadExceptionRegistry).not.toHaveBeenCalled()
+  })
+
+  it("accepts the exit status a ran report records when it is not 0 or 1", async () => {
+    const report = write("exit-two.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report, exitCode: 2 }), {
+      exitCode: 2,
+    })
+    expect(result.outcome).toBe("pass")
+  })
+
+  it("expects exit status 1 from a ran report that records none", async () => {
+    const report = write("exit-none.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report, exitCode: null }), {
+      exitCode: 1,
+    })
+    expect(result.outcome).toBe("pass")
+  })
+
+  it("fails when the command exited with a status other than the report records", async () => {
+    const report = write("exit-mismatch.json", strykerReport(["Killed"]))
+    const result = await verdict({ registry: false }, runReport({ report, exitCode: 1 }), {
+      exitCode: 3,
+    })
+    expect(result).toEqual({
+      outcome: "fail",
+      fix: expect.anything() as unknown,
+      rationale:
+        "Mutation: the command exited 3, not the 1 its report records, so the report is not trusted.",
+    })
+  })
+
+  it("keeps the score verdict when the command also exited with an unexpected status", async () => {
+    const report = write("exit-mismatch-fail.json", strykerReport(["Killed", "Survived"]))
+    const result = await verdict(
+      { registry: false, minScore: 100 },
+      runReport({ report, exitCode: 1 }),
+      { exitCode: 0 },
+    )
+    expect(result.outcome).toBe("fail")
+    expect(result.rationale).toContain("score 50.00%")
+    expect(result.rationale).not.toContain("not the 1 its report records")
   })
 })

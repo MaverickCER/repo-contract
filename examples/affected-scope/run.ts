@@ -56,6 +56,8 @@ const run = (...args: string[]): { stdout: string; stderr: string } => {
 
 try {
   git("init", "-q", "-b", "main")
+  // No global or system hook runs in this scratch repository: its commits test this code alone.
+  git("config", "core.hooksPath", "")
   git("config", "user.email", "walkthrough@example.com")
   git("config", "user.name", "walkthrough")
   git("config", "commit.gpgsign", "false")

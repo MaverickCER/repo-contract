@@ -21,9 +21,9 @@ import path from "node:path"
 // Node built-ins only (see this file's header). This file must NOT import scripts/npm-pack.mjs,
 // which pulls in `cross-spawn` at module load. That is a devDependency of this repository's
 // tooling, not a runtime dependency of the published package. See
-// specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md.
+// specs/capabilities.md.
 // The `published-floor` job runs this against a bare checkout with no `node_modules` at all.
-// That import would throw ERR_MODULE_NOT_FOUND before `main()` ever runs.
+// That import would throw ERR_MODULE_NOT_FOUND before `runMain()` ever runs.
 // This job also runs on Windows, where `npm` is `npm.cmd`. Node refuses to spawn a `.cmd` file
 // without a shell. Instead of importing `cross-spawn`, `run` below turns the shell on for Windows
 // only (and quotes arguments that hold a space).
@@ -59,8 +59,9 @@ const SHARED_PROBE_BODY = `
   if (verdict.checks.noop.outcome !== "pass") throw new Error("expected the noop check to pass");
 
   const presets = require("repo-contract/presets");
-  if (typeof presets.format !== "object" || presets.format === null) throw new Error("repo-contract/presets did not export the format preset");
-  if (!Array.isArray(presets.format.run) || typeof presets.format.policy !== "function") throw new Error("repo-contract/presets format is not a { run, policy } check definition");
+  if (typeof presets.createFormatCheck !== "function") throw new Error("repo-contract/presets did not export createFormatCheck");
+  const formatCheck = presets.createFormatCheck();
+  if (!Array.isArray(formatCheck.run) || typeof formatCheck.policy !== "function") throw new Error("repo-contract/presets createFormatCheck() did not return a { run, policy } check definition");
 
   const helpers = require("repo-contract/helpers");
   if (typeof helpers.resolveExceptionPolicy !== "function") throw new Error("repo-contract/helpers did not export resolveExceptionPolicy");
@@ -119,9 +120,9 @@ ${SHARED_PROBE_BODY}
 });
 `
 
-main()
+runMain()
 
-function main() {
+function runMain() {
   const artifactsDir = process.argv[2]
   if (!artifactsDir) fail("usage: node scripts/smoke-consumer.mjs <artifacts-dir>")
 

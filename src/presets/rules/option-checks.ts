@@ -1,3 +1,5 @@
+import { ownFields } from "../../parsing/own-fields.js"
+
 /**
  * Shows a bad option value in a load-time error. A string is quoted, so `"80"` reads apart from
  * `80` and an empty string stays visible. A list or an object is named, since `String` would print
@@ -26,6 +28,21 @@ export function checkOptionsObject(preset: string, options: unknown): void {
 }
 
 /**
+ * Checks a preset's options argument, then copies it through `ownFields`: every plain object in it, however deep,
+ * keeps only its own fields and has no prototype. Every later read, a destructured default included, then sees only
+ * what the caller set. Without the copy, a field another library put on `Object.prototype` (an allow list, a `skip`,
+ * a command) would read as an option this caller never gave.
+ * @param preset - the preset's name, for the error.
+ * @param options - the options argument, after any parameter default.
+ * @returns the copy.
+ * @throws {TypeError} when `options` is not a plain object.
+ */
+export function ownOptions<T>(preset: string, options: T): T {
+  checkOptionsObject(preset, options)
+  return ownFields(options)
+}
+
+/**
  * Checks a boolean option when the config loads. A truthy string such as `"no"` would otherwise
  * switch the option on.
  * @param preset - the preset's name, for the error.
@@ -46,11 +63,36 @@ export function checkBoolean(preset: string, option: string, value: unknown): vo
  * @param paths - each path option by name.
  * @throws {RangeError} naming the first option that is not a non-empty string.
  */
-export function checkPaths(preset: string, paths: Readonly<Record<string, unknown>>): void {
+export function checkPaths(
+  preset: string,
+  paths: Readonly<Record<string, unknown>>,
+): asserts paths is Readonly<Record<string, string>> {
   for (const [option, value] of Object.entries(paths)) {
     if (typeof value !== "string" || value === "") {
       throw new RangeError(
         `${preset}: ${option} must be a non-empty path, got ${shownValue(value)}.`,
+      )
+    }
+  }
+}
+
+/**
+ * Checks path options that must name a place inside the repository. A path that climbs out with
+ * `..` or starts at a root would send a scan outside the project it governs.
+ * @param preset - the preset's name, for the error.
+ * @param paths - each path option by name.
+ * @throws {RangeError} naming the first option that is not a non-empty relative path with no `..` segment.
+ */
+export function checkInsideRepository(
+  preset: string,
+  paths: Readonly<Record<string, unknown>>,
+): void {
+  checkPaths(preset, paths)
+  for (const [option, value] of Object.entries(paths)) {
+    const posix = value.replaceAll("\\", "/")
+    if (posix.startsWith("/") || /^[A-Za-z]:/.test(posix) || posix.split("/").includes("..")) {
+      throw new RangeError(
+        `${preset}: ${option} must be a path inside the repository, got ${shownValue(value)}.`,
       )
     }
   }

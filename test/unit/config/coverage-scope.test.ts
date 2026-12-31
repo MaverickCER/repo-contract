@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { COVERAGE_INCLUDE } from "../../../vitest.base.config.js"
+import { COVERAGE_INCLUDE } from "../../../vitest.base.config.ts"
 
 // A file Stryker mutates but coverage leaves out escapes the coverage and crap checks. A file
 // coverage measures but Stryker skips is tested for reach, never for strength.

@@ -1,13 +1,16 @@
-import { mutationExceptionId } from "../../affected/mutation-report.js"
+import { getMutationExceptionId } from "../../affected/mutation-report.js"
 import type { ResolvedMutant } from "../../affected/mutation-report.js"
 import {
   EXCEPTION_V2_FIELD_KEYS,
-  isExpired,
-  isValidNonEmptyStringField,
-  recordFieldValue,
+  getIsExpired,
+  getIsValidNonEmptyStringField,
+  getRecordFieldValue,
 } from "../../helpers/exception-record.js"
 import type { ExceptionRegistrySchema, ExceptionV2Fields } from "../../helpers/exception-record.js"
 import type { PolicyResult } from "../../types.js"
+import { getIsObject } from "../../parsing/get-is-object.js"
+import { getIsOneOf } from "../../parsing/get-is-one-of.js"
+import { ownEntry } from "../../parsing/own-fields.js"
 
 /** One `mutation.json` record: a mutant a person applied by hand and saw the suite fail on. */
 export interface MutationExceptionRecord extends Partial<ExceptionV2Fields> {
@@ -53,19 +56,19 @@ export const STATIC_IGNORE_REASON = 'Static mutant (and "ignoreStatic" was enabl
 export const MUTATION_EXCEPTION_SCHEMA: ExceptionRegistrySchema<MutationExceptionRecord> = {
   namespace: "mutation:",
   metadataKeys: ["file", "mutator", "original", "replacement"],
-  validateRecord: (core, raw, index, errors) => {
+  validateRecord: ({ core, raw, index, errors }) => {
     const at = `exceptions[${String(index)}]`
     const { file, mutator, original, replacement } = raw
-    const fileValid = isValidNonEmptyStringField(file, `${at}.file`, errors)
-    const mutatorValid = isValidNonEmptyStringField(mutator, `${at}.mutator`, errors)
-    const originalValid = isValidNonEmptyStringField(original, `${at}.original`, errors)
+    const fileValid = getIsValidNonEmptyStringField(file, `${at}.file`, errors)
+    const mutatorValid = getIsValidNonEmptyStringField(mutator, `${at}.mutator`, errors)
+    const originalValid = getIsValidNonEmptyStringField(original, `${at}.original`, errors)
     // A mutant that deletes code has an empty replacement.
     const replacementValid = typeof replacement === "string"
     if (!replacementValid) errors.push(`${at}.replacement must be a string.`)
     if (!fileValid || !mutatorValid || !originalValid || !replacementValid) return undefined
 
     const identity = { file, mutator, original, replacement }
-    const derived = mutationExceptionId(identity)
+    const derived = getMutationExceptionId(identity)
     if (derived !== core.id) {
       errors.push(
         `${at}.id ${JSON.stringify(core.id)} does not match the id derived from its own file, mutator, original and replacement (${JSON.stringify(derived)}).`,
@@ -76,26 +79,26 @@ export const MUTATION_EXCEPTION_SCHEMA: ExceptionRegistrySchema<MutationExceptio
   },
 }
 
-const RUN_STATES: ReadonlySet<unknown> = new Set([
+const RUN_STATES: readonly MutationRunReport["state"][] = [
   "ran",
   "reused",
   "adopted",
   "nothing-to-mutate",
   "error",
-])
+]
 
 /**
  * @param value - a candidate value.
  * @returns whether it is `null` or a string.
  */
-const isStringOrNull = (value: unknown): value is string | null =>
+const getIsStringOrNull = (value: unknown): value is string | null =>
   value === null || typeof value === "string"
 
 /**
  * @param value - a candidate `mutate` list.
  * @returns whether it is `null` or an array of strings.
  */
-const isFileList = (value: unknown): value is readonly string[] | null =>
+const getIsFileList = (value: unknown): value is readonly string[] | null =>
   value === null || (Array.isArray(value) && value.every((file) => typeof file === "string"))
 
 /**
@@ -103,33 +106,34 @@ const isFileList = (value: unknown): value is readonly string[] | null =>
  * @returns the report, or `undefined` when it is not well formed.
  */
 export function readMutationRun(value: unknown): MutationRunReport | undefined {
-  // Parsed JSON is never `undefined`, and any other non-object fails the field checks below.
-  if (value === null) return undefined
-  const run = value as Readonly<Record<string, unknown>>
-  const { state, report, exitCode, shard, mutate, timeouts, inputs, message } = run
-  const counts = (timeouts ?? {}) as Readonly<Record<string, unknown>>
+  if (!getIsObject(value)) return undefined
+  const { schemaVersion, state, report, exitCode, shard, mutate, timeouts, inputs, message } = value
+  // Only the counts' own fields are read, so a polluted Object.prototype supplies neither.
+  const counts: Readonly<Record<string, unknown>> = getIsObject(timeouts) ? timeouts : {}
+  const rerun = ownEntry(counts, "rerun")
+  const caught = ownEntry(counts, "caught")
   if (
-    run.schemaVersion !== 1 ||
-    !RUN_STATES.has(state) ||
+    schemaVersion !== 1 ||
+    !getIsOneOf(RUN_STATES, state) ||
     typeof report !== "string" ||
     !(exitCode === null || typeof exitCode === "number") ||
-    !isStringOrNull(shard) ||
-    !isFileList(mutate) ||
-    typeof counts.rerun !== "number" ||
-    typeof counts.caught !== "number" ||
-    !isStringOrNull(inputs) ||
+    !getIsStringOrNull(shard) ||
+    !getIsFileList(mutate) ||
+    typeof rerun !== "number" ||
+    typeof caught !== "number" ||
+    !getIsStringOrNull(inputs) ||
     typeof message !== "string"
   ) {
     return undefined
   }
   return {
     schemaVersion: 1,
-    state: state as MutationRunReport["state"],
+    state,
     report,
     exitCode,
     shard,
     mutate: mutate === null ? null : [...mutate],
-    timeouts: { rerun: counts.rerun, caught: counts.caught },
+    timeouts: { rerun, caught },
     inputs,
     message,
   }
@@ -190,15 +194,15 @@ export function applyMutationExceptions(
       }
       continue
     }
-    const missing = REQUIREMENTS.filter((key) => recordFieldValue(record, key).trim() === "")
+    const missing = REQUIREMENTS.filter((key) => getRecordFieldValue(record, key).trim() === "")
     if (missing.length > 0) {
       insufficient.push(
         `${record.id} is missing ${missing.join(", ")}. Run \`repo-contract except ${record.id}\` to fill them in.`,
       )
       continue
     }
-    const expires = recordFieldValue(record, "expires")
-    if (isExpired(expires, options.now)) {
+    const expires = getRecordFieldValue(record, "expires")
+    if (getIsExpired(expires, options.now)) {
       insufficient.push(
         `${record.id} expired on ${expires}. Re-verify the mutant by hand and move the date, or delete the record.`,
       )
@@ -241,7 +245,7 @@ function snippet(text: string): string {
  */
 function listMutants(mutants: readonly ResolvedMutant[], withId: boolean): string[] {
   const lines = mutants.slice(0, MAX_LISTED).map((mutant) => {
-    const id = withId ? ` (${mutationExceptionId(mutant)})` : ""
+    const id = withId ? ` (${getMutationExceptionId(mutant)})` : ""
     return `- ${mutant.file}:${String(mutant.line)}:${String(mutant.column)} [${mutant.status} ${mutant.mutator}] "${snippet(mutant.original)}" -> "${snippet(mutant.replacement)}"${id}`
   })
   if (mutants.length > MAX_LISTED) {

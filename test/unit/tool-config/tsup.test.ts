@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import type { Options } from "tsup"
 import { describe, expect, it } from "vitest"
 import ownTsupConfig from "../../../tsup.config.js"
-import { tsupConfig } from "../../../src/tool-config/tsup.js"
+import { createTsupConfig, type TsupConfigOptions } from "../../../src/tool-config/tsup.js"
 import type { PackageManifest } from "../../../src/tool-config/types.js"
 
 const noFiles = (): boolean => false
@@ -17,10 +17,10 @@ describe("R3 tsup helper", () => {
       },
     }
 
-    const fragment = tsupConfig({
+    const fragment = createTsupConfig({
       manifest,
       sources: { ".": "src/core/index.ts" },
-      exists: noFiles,
+      checkExists: noFiles,
     })
 
     expect(fragment.entry).toEqual({
@@ -30,7 +30,10 @@ describe("R3 tsup helper", () => {
   })
 
   it("defaults to esm and cjs, node, node22, sourcemaps and treeshaking", () => {
-    const fragment = tsupConfig({ manifest: { exports: "./dist/index.js" }, exists: noFiles })
+    const fragment = createTsupConfig({
+      manifest: { exports: "./dist/index.js" },
+      checkExists: noFiles,
+    })
 
     expect(fragment).toEqual({
       entry: { index: "src/index.ts" },
@@ -43,9 +46,9 @@ describe("R3 tsup helper", () => {
   })
 
   it("honours format, platform and target", () => {
-    const fragment = tsupConfig({
+    const fragment = createTsupConfig({
       manifest: { exports: "./dist/index.js" },
-      exists: noFiles,
+      checkExists: noFiles,
       format: ["esm"],
       platform: "neutral",
       target: "es2020",
@@ -56,8 +59,23 @@ describe("R3 tsup helper", () => {
 
   it("rejects an empty format list, which would build nothing", () => {
     expect(() =>
-      tsupConfig({ manifest: { exports: "./dist/index.js" }, exists: noFiles, format: [] }),
+      createTsupConfig({
+        manifest: { exports: "./dist/index.js" },
+        checkExists: noFiles,
+        format: [],
+      }),
     ).toThrow("format needs at least one of esm and cjs")
+  })
+
+  it("refuses an exists key through listEntryPoints, so a probe under that name is never ignored", () => {
+    // `exists` is no option of any tool-config function; only that one field is cast, through `object`.
+    const legacyExists: object = { exists: noFiles }
+    const options: TsupConfigOptions = { manifest: { exports: "./dist/index.js" }, ...legacyExists }
+    expect(() => createTsupConfig(options)).toThrow(
+      new TypeError(
+        'listEntryPoints takes no "exists" option; pass the file-system probe as "checkExists"',
+      ),
+    )
   })
 
   it("builds repo-contract's own entries from its package.json", () => {
@@ -66,7 +84,7 @@ describe("R3 tsup helper", () => {
     ) as PackageManifest
     const toolConfig = (name: string): string => `src/tool-config/${name}.ts`
 
-    const fragment = tsupConfig({
+    const fragment = createTsupConfig({
       manifest,
       sources: {
         "./config": "src/tool-config/index.ts",
@@ -91,7 +109,7 @@ describe("R3 tsup helper", () => {
 
   it("spreads into tsup's own Options type", () => {
     const options: Options = {
-      ...tsupConfig({ manifest: { exports: "./dist/index.js" }, exists: noFiles }),
+      ...createTsupConfig({ manifest: { exports: "./dist/index.js" }, checkExists: noFiles }),
       dts: false,
     }
 

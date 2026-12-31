@@ -20,9 +20,9 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
-    uses: MaverickCER/internal-package-contract/.github/workflows/dependency-pin-sync.yml@76d1b66571db3c0970869106b3e8ac96b3cf017a # v0.21.0
+    uses: MaverickCER/internal-package-contract/.github/workflows/dependency-pin-sync.yml@c8f07c0b57204426351c7cad32be474bde6118a3 # v0.22.0
     with:
-      dependency-name: internal-package-contract
+      dependency-name: "@maverickcer/internal-package-contract"
     secrets:
       # Optional. Without it the run uses GITHUB_TOKEN, which GitHub does not allow to change workflow files.
       PIN_SYNC_TOKEN: ${{ secrets.PIN_SYNC_TOKEN }}

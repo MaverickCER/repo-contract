@@ -1,0 +1,411 @@
+{
+  "namespace": "REPO_CONTRACT",
+  "docsBase": "https://maverickcer.github.io/repo-contract/errors",
+  "owner": "repo-contract",
+  "groups": ["repo-contract"],
+  "errors": {
+    "INVALID_CONFIG": {
+      "category": "configuration",
+      "publicMessage": "The repository contract configuration is invalid.",
+      "troubleshooting": {
+        "text": "Fix the field the message names in the contract config.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the field and what it must be. Fix that field in repo-contract.config.ts. defineRepoContract() checks the shape as you type, so keep the config typed to catch the class early.",
+      "alias": "REPO_CONTRACT_INVALID_CONFIG",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_CHECK_CONFIG": {
+      "category": "configuration",
+      "publicMessage": "A check in the repository contract is configured wrongly.",
+      "troubleshooting": {
+        "text": "Fix the check the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the check and the field. Fix that check. For a string run, shell operators are refused: use the array form, or set shell: true on purpose.",
+      "alias": "REPO_CONTRACT_INVALID_CHECK_CONFIG",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "UNKNOWN_CHECK_ID": {
+      "category": "validation",
+      "publicMessage": "No check has that id.",
+      "troubleshooting": {
+        "text": "Use a check id the config declares.",
+        "action": "fix-input"
+      },
+      "developerFix": "A run was asked for a check id the config does not declare. Use one of the ids in checks, or add the check.",
+      "alias": "REPO_CONTRACT_UNKNOWN_CHECK_ID",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "DEPENDENCY_DECLARED_LATER": {
+      "category": "configuration",
+      "publicMessage": "A check depends on a check declared after it.",
+      "troubleshooting": {
+        "text": "Declare each dependency before the check that needs it.",
+        "action": "fix-input"
+      },
+      "developerFix": "Move the dependency above the check that names it in dependsOn, so the order in the file is the order checks can run.",
+      "alias": "REPO_CONTRACT_DEPENDENCY_DECLARED_LATER",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "STANDARD_SCHEMA_VALIDATE_THREW": {
+      "category": "runtime",
+      "publicMessage": "A check's output schema threw while validating.",
+      "troubleshooting": null,
+      "developerFix": "The schema's validate function threw instead of returning issues. Fix the schema so it returns issues for bad input. The original error is the cause; several at once are one AggregateError.",
+      "alias": "REPO_CONTRACT_STANDARD_SCHEMA_VALIDATE_THREW",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "POLICY_THREW": {
+      "category": "runtime",
+      "publicMessage": "A check's policy threw instead of returning a result.",
+      "troubleshooting": null,
+      "developerFix": "Return a PolicyResult for every outcome, a fail with a rationale included, instead of throwing. The original error is the cause. One throw never stops another check's policy.",
+      "alias": "REPO_CONTRACT_POLICY_THREW",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "POLICY_READ_UNREQUESTED_OUTPUT": {
+      "category": "configuration",
+      "publicMessage": "A policy read parsed output its check never asked for.",
+      "troubleshooting": {
+        "text": "Ask for the output the policy reads.",
+        "action": "fix-input"
+      },
+      "developerFix": "Set output on the check, such as output: { format: \"json\" }, or stop reading result.output in its policy.",
+      "alias": "REPO_CONTRACT_POLICY_READ_UNREQUESTED_OUTPUT",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "POLICY_READ_FAILED_PARSE_VALUE": {
+      "category": "runtime",
+      "publicMessage": "A policy read the value of output that failed to parse.",
+      "troubleshooting": null,
+      "developerFix": "Check result.output.success before reading its value, and fail the check with the parse error when it is false.",
+      "alias": "REPO_CONTRACT_POLICY_READ_FAILED_PARSE_VALUE",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "POLICY_INVALID_RESULT": {
+      "category": "runtime",
+      "publicMessage": "A check's policy returned something that is not a valid result.",
+      "troubleshooting": null,
+      "developerFix": "Return { outcome, rationale } with outcome pass, warn or fail and a non-empty rationale. The message names the check and the field.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INTERNAL_INVARIANT": {
+      "category": "runtime",
+      "audience": "maintainer",
+      "publicMessage": "Something went wrong inside repo-contract.",
+      "troubleshooting": null,
+      "developerFix": "An internal check that cannot fail after validation failed. Report it with the message and the config that caused it.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_PRESET_OPTION": {
+      "category": "validation",
+      "publicMessage": "A preset was given an option it cannot use.",
+      "troubleshooting": {
+        "text": "Fix the preset option the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the preset, the option and the value it got. Pass a value of the documented type; each preset's TSDoc lists its options and defaults.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_TIER_OPTION": {
+      "category": "validation",
+      "publicMessage": "A tier or standard was given overrides it cannot use.",
+      "troubleshooting": {
+        "text": "Fix the override the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "Pass an object keyed by the tier's check ids: an options object, or false to turn a check off. The message lists the tier's checks.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "UNSUPPORTED_PACKAGE_EXPORTS": {
+      "category": "configuration",
+      "publicMessage": "The build entries cannot be read from package.json exports.",
+      "troubleshooting": {
+        "text": "Change package.json exports as the message says.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message says which part of exports cannot become a build entry, such as a wildcard subpath or two entries that build the same file. List each file in exports, or pass the entries yourself.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_TOOL_CONFIG_OPTION": {
+      "category": "validation",
+      "publicMessage": "A tool config helper was given an option it cannot use.",
+      "troubleshooting": {
+        "text": "Fix the option the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the option. Pass plain globs, a directory name or a positive whole number as it asks.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_REPORT_INPUT": {
+      "category": "validation",
+      "publicMessage": "A report could not be written from the input given.",
+      "troubleshooting": {
+        "text": "Fix the report option the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the renderer and the field, such as a location outside the repository or an empty tool version. Pass a run from runRepoContract and the documented options.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_METRICS_INPUT": {
+      "category": "validation",
+      "publicMessage": "A metrics record or manifest was given invalid data.",
+      "troubleshooting": {
+        "text": "Fix the field the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the field and the values it accepts. Build records from a run, and give a manifest a full-scope run that did not bypass the cache.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "EVIDENCE_MANIFEST_INVALID": {
+      "category": "integrity",
+      "publicMessage": "The evidence manifest does not match the evidence.",
+      "troubleshooting": null,
+      "developerFix": "The manifest was changed, or describes other evidence. Build it again from the run, and keep it with the evidence it describes.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_ENV_VALUE": {
+      "category": "configuration",
+      "publicMessage": "An environment variable has a value repo-contract does not accept.",
+      "troubleshooting": {
+        "text": "Set the variable to one of the values the message lists.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the variable and its allowed values, such as REPO_CONTRACT_CACHE off, ro or rw. Set one of them, or unset it for the default.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "ARTIFACTS_INVALID": {
+      "category": "integrity",
+      "publicMessage": "The cached build artifacts are damaged or in an unknown format.",
+      "troubleshooting": null,
+      "developerFix": "The message says what is wrong: an unsafe path, a duplicate, or content that does not match its checksum. Delete the cached artifacts and let the next run rebuild them.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "MUTATION_REPORT_INVALID": {
+      "category": "validation",
+      "publicMessage": "A mutation report or its shards cannot be read or merged.",
+      "troubleshooting": {
+        "text": "Pass every shard of the run once.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the shard or file. Give every shard of one run, each once, from the same tool version.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_CLI_ARGUMENT": {
+      "category": "validation",
+      "publicMessage": "A command-line option has a value repo-contract does not accept.",
+      "troubleshooting": {
+        "text": "Use one of the values the message lists.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the option and its allowed values, such as --scope auto, affected or full, or --shard <index>/<total>.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "WORKSPACES_INVALID": {
+      "category": "configuration",
+      "publicMessage": "The workspaces cannot be read.",
+      "troubleshooting": {
+        "text": "Fix the workspace file the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the package.json or workspace file at fault: missing, not valid JSON, no name, or a name two workspaces share. Fix that file.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "GLOB_TOO_COMPLEX": {
+      "category": "resource-exhausted",
+      "publicMessage": "A glob pattern is too long or expands to too many alternatives.",
+      "troubleshooting": {
+        "text": "Use shorter glob patterns.",
+        "action": "fix-input"
+      },
+      "developerFix": "The limit keeps a crafted pattern from using unbounded time. Split the pattern into several shorter ones.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "FILE_LINK_REFUSED": {
+      "category": "integrity",
+      "publicMessage": "A file was refused because it is a link or changed while it was read.",
+      "troubleshooting": {
+        "text": "Replace the link with a regular file.",
+        "action": "fix-input"
+      },
+      "developerFix": "repo-contract reads reports and registries without following links, so a link planted in the tree cannot redirect a read. Replace the link with the real file. If the file changed during the read, run again.",
+      "surfaces": ["thrown", "returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "FILE_NOT_REGULAR": {
+      "category": "validation",
+      "publicMessage": "A path that should be a file is not a regular file.",
+      "troubleshooting": {
+        "text": "Point the option at a regular file.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the path. Point the option at a file, not a folder or device.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "FILE_OUTSIDE_ROOT": {
+      "category": "validation",
+      "publicMessage": "A path leads outside the folder it must stay in.",
+      "troubleshooting": {
+        "text": "Use a path inside the repository.",
+        "action": "fix-input"
+      },
+      "developerFix": "Use a path relative to the repository or cache store, without .. or an absolute start.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "FS_UNREADABLE": {
+      "category": "configuration",
+      "audience": "maintainer",
+      "publicMessage": "A file this run needs is there but could not be read.",
+      "troubleshooting": {
+        "text": "Check the file's permissions, and that the disk can be read, then run again.",
+        "action": "fix-input"
+      },
+      "developerFix": "developerMessage names the path and the system's code (EACCES, EPERM, EIO, ELOOP, EISDIR...). Only ENOENT, or ENOTDIR when a folder on the way is a file, counts as missing; anything else stops the run instead of falling back to defaults. Fix the permissions or the link, or remove the file if it should not be there.",
+      "alias": "REPO_CONTRACT_FS_UNREADABLE",
+      "surfaces": ["thrown", "returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "RECONCILE_CALLBACK_INVALID": {
+      "category": "validation",
+      "publicMessage": "A reconcile callback broke its contract.",
+      "troubleshooting": null,
+      "developerFix": "deriveId must give each finding its own id, and createStub must return a record with the id it was given. The message names both findings or ids.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "SCAN_FAILED": {
+      "category": "runtime",
+      "publicMessage": "The scan could not finish.",
+      "troubleshooting": {
+        "text": "Fix the cause in the message, then run again.",
+        "action": "retry"
+      },
+      "developerFix": "The message carries the cause, such as a file that could not be parsed. Fix the cause and run again; the registry is left unchanged.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "EXCEPTION_REGISTRY_IO": {
+      "category": "runtime",
+      "publicMessage": "An exception registry could not be read or written.",
+      "troubleshooting": {
+        "text": "Check the file can be read and written, then run again.",
+        "action": "retry"
+      },
+      "developerFix": "The message names the file and the file-system error. Check that the folder exists and is writable. A failed write leaves the earlier registry in place.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": "unknown"
+      }
+    },
+    "EXCEPTION_REGISTRY_INVALID": {
+      "category": "validation",
+      "publicMessage": "An exception registry is not valid.",
+      "troubleshooting": {
+        "text": "Fix the registry record the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the file and the record: not JSON, no exceptions array, a field the schema refuses, or two directives with one id. Fix the record, or delete it and let the scan scaffold it again.",
+      "surfaces": ["returned"],
+      "retry": {
+        "retryable": false
+      }
+    },
+    "INVALID_ARGUMENT": {
+      "category": "validation",
+      "publicMessage": "A function was called with an argument it cannot use.",
+      "troubleshooting": {
+        "text": "Fix the argument the message names.",
+        "action": "fix-input"
+      },
+      "developerFix": "The message names the argument and the values it accepts, such as a positive number of milliseconds or a relative cache path. Pass a value of the documented type.",
+      "surfaces": ["thrown"],
+      "retry": {
+        "retryable": false
+      }
+    }
+  }
+}

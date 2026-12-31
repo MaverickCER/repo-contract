@@ -50,7 +50,7 @@ describe("evaluateArchitecturePolicy", () => {
             to: "src/policy/run-policies.ts",
             rule: "execution-must-not-import-evidence-or-policy",
             severity: "error",
-            comment: "protects ADR 0001",
+            comment: "protects specs/execution.md",
           },
         ],
       },

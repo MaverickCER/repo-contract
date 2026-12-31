@@ -4,8 +4,7 @@
  * the CLI produced an alert assessment, the script also reconciles
  * `.repo-contract/exceptions/socket.json` against the alerts it found.
  * `checks/security-socket.ts`'s policy reads the result and never re-derives it.
- * See the "The exception registry is the review surface" amendment in
- * specs/decisions/0013-reusable-exception-policy-helper.md.
+ * See specs/exceptions.md#the-registry-is-the-review-surface.
  *
  * The `passed`/`unavailable`/`error` states match an installed, unauthenticated
  * `@socketsecurity/cli`. The `failed` state comes from an authenticated org

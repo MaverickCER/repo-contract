@@ -1,4 +1,4 @@
-import { required } from "./required.js"
+import { required } from "../parsing/required.js"
 
 /**
  * Remembers what a function returned for each distinct set of arguments. A result of `undefined`

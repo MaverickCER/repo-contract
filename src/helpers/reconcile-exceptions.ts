@@ -3,11 +3,13 @@
  * raw findings against its already-loaded exception registry. `serializeExceptionRegistry`
  * renders the reconciled records back to their canonical on-disk form. Both are pure; the only
  * I/O is `writeExceptionRegistry`, in a separate module. See
- * specs/decisions/0013-reusable-exception-policy-helper.md's "The exception registry is the review
+ * specs/exceptions.md's "The exception registry is the review
  * surface" section for the model these serve. A check emits 100% of its findings. Reconciliation
  * maintains one record per finding (a fresh stub for a new one). Stale records are surfaced,
  * never removed.
  */
+
+import { required } from "../parsing/required.js"
 
 /**
  * The three fields every exception record in `.repo-contract/exceptions/*.json` carries, whatever
@@ -63,6 +65,19 @@ export interface ExceptionReconciliation<TFinding, TRecord> {
  * @param input.deriveId - The finding's check-namespaced semantic id. Must be injective over `findings`.
  * @param input.createStub - Builds a fresh record for an unmatched finding; receives the canonical id and must return a record carrying it.
  * @returns The reconciliation, or the first integrity problem found.
+ * @example
+ * ```ts
+ * import { reconcileExceptions } from "repo-contract/helpers"
+ *
+ * const existing = [{ id: "waiver:a", version: 2, justification: "Reviewed." }]
+ * const reconciled = reconcileExceptions({
+ *   existing,
+ *   findings: [{ file: "a" }, { file: "b" }],
+ *   deriveId: (finding) => `waiver:${finding.file}`,
+ *   createStub: (_finding, id) => ({ id, version: 2, justification: "" }),
+ * })
+ * if (reconciled.ok) console.log(reconciled.reconciliation.newStubIds) // ["waiver:b"]
+ * ```
  * @public
  */
 export function reconcileExceptions<TFinding, TRecord extends { readonly id: string }>(input: {
@@ -128,25 +143,35 @@ export function reconcileExceptions<TFinding, TRecord extends { readonly id: str
  * Rebuilds one record with a canonical key order: `id`, `version`, `justification`, then every
  * other own key in code-unit order. Records are flat (scalars and scalar arrays). A nested
  * metadata object would keep its inner keys in insertion order until this function is extended.
- * Keys are copied with `Object.defineProperty`, so an own `"__proto__"` key survives as a plain
- * data property. The setter would drop it, and the prototype is never mutated.
+ * The new object has no prototype, so an own `"__proto__"` key survives as a plain data property.
+ * With one, the setter would drop it.
  * @param record - The record to reorder.
+ * @param record.id - Its id, written first.
  * @returns A new object with the same entries in canonical key order.
  */
-function canonicalRecord(
-  record: Record<string, unknown> & { readonly id: string },
-): Record<string, unknown> {
-  const { id, version, justification, ...rest } = record
-  const ordered: Record<string, unknown> = { id, version, justification }
-  for (const key of Object.keys(rest).sort()) {
-    // `Object.defineProperty`, not `ordered[key] = ...`, so an own `"__proto__"` key is stored as
-    // a plain enumerable data property instead of being swallowed by the prototype setter. The
-    // resulting object is only serialized and discarded, so leaving `writable`/`configurable` at
-    // their `false` defaults is fine.
-    Object.defineProperty(ordered, key, { value: rest[key], enumerable: true })
+function canonicalRecord(record: { readonly id: string }): Record<string, unknown> {
+  const ordered: Record<string, unknown> = {
+    id: record.id,
+    version: undefined,
+    justification: undefined,
   }
+  // With no prototype there is no `__proto__` setter, so that key is stored like any other.
+  Object.setPrototypeOf(ordered, null)
+  // Typed as `unknown` values: a record typed with an interface still holds any JSON value.
+  const values: Readonly<Record<string, unknown>> = { ...record }
+  // A key named above keeps its place and gets its value here. JSON leaves out one that has none.
+  for (const key of Object.keys(record).sort()) ordered[key] = values[key]
   return ordered
 }
+
+/**
+ * One record a registry write accepts: any object with a string `id`. The union admits a record typed with an
+ * `interface` (which has no index signature) and an object literal with extra keys (which a bare `{ id }` type
+ * would refuse as excess properties).
+ * @public
+ */
+export type ExceptionRegistryRecord =
+  { readonly id: string } | (Readonly<Record<string, unknown>> & { readonly id: string })
 
 /**
  * The canonical on-disk form of one exception registry: `{ "exceptions": [ ... ] }`. Records are
@@ -158,15 +183,22 @@ function canonicalRecord(
  * Assumes `records` have unique ids (the caller reconciled them and validated its registry).
  * @param records - The reconciled records (`activeRecords` plus any `staleRecords`, in any order).
  * @returns The exact file contents to persist.
+ * @example
+ * ```ts
+ * import { writeFileSync } from "node:fs"
+ * import { serializeExceptionRegistry } from "repo-contract/helpers"
+ *
+ * const records = [{ id: "waiver:b", justification: "" }, { id: "waiver:a", justification: "Reviewed." }]
+ * writeFileSync("waivers.json", serializeExceptionRegistry(records)) // sorted by id
+ * ```
  * @public
+ * @throws {TypeError} If a record holds a value JSON cannot write, such as a `BigInt` or a circular reference.
  */
-export function serializeExceptionRegistry(
-  records: readonly (Record<string, unknown> & { readonly id: string })[],
-): string {
+export function serializeExceptionRegistry(records: readonly ExceptionRegistryRecord[]): string {
   // `records` have unique ids by precondition. Ordering the ids (by UTF-16 code units, the
   // default string order) orders the records without a hand-written comparator.
   const byId = new Map(records.map((record) => [record.id, record]))
-  const sorted = [...byId.keys()].sort().map((id) => byId.get(id)) as (typeof records)[number][]
+  const sorted = [...byId.keys()].sort().map((id) => required(byId, id))
   const canonical = sorted.map((record) => canonicalRecord(record))
   return `${JSON.stringify({ exceptions: canonical }, null, 2)}\n`
 }

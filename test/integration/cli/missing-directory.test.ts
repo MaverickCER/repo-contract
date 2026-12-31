@@ -12,8 +12,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { pathToFileURL } from "node:url"
-import { distBuilt } from "../../helpers/dist-built.js"
-import { missingDirectoryCases } from "../../helpers/missing-directory-cases.js"
+import { requireBuilt } from "../../helpers/dist-built.js"
+import { listMissingDirectoryCases } from "../../helpers/missing-directory-cases.js"
 
 // Every command that takes -C, run by the real bin against a path that is not a usable directory:
 // missing, a regular file, a name too long to stat, or a directory it may not read. Each must
@@ -57,26 +57,25 @@ const SITUATIONS: [string, string, string][] = [
   ["missing", missing, `the directory ${missing} does not exist`],
   ["a regular file", file, `${file} is not a directory`],
   ["too long a name", long, longMessage],
-  ...(modeEnforced
-    ? [
-        ["a directory it may not read", locked, `cannot read the directory ${locked}: EACCES`] as [
-          string,
-          string,
-          string,
-        ],
-      ]
-    : []),
+]
+const UNREADABLE: [string, string, string][] = [
+  ["a directory it may not read", locked, `cannot read the directory ${locked}: EACCES`],
 ]
 
 it.skipIf(process.platform === "win32")("reports a too-long name as ENAMETOOLONG", () => {
   expect(longMessage).toBe(`cannot read the directory ${long}: ENAMETOOLONG`)
 })
-const CASES = missingDirectoryCases("")
+const CASES = listMissingDirectoryCases("")
 
-describe
-  .skipIf(!distBuilt(["affected.js", "helpers.js", "metrics.js", "tiers.js"]))
-  .each(SITUATIONS)("every -C command of the real bin, given %s", (_, target, message) => {
-  it.each(missingDirectoryCases(message))(
+/**
+ * Every -C command of the real bin, against one situation, exits 1 through its own failure path.
+ * @param _ - the situation's name, for the title.
+ * @param target - the directory passed to -C.
+ * @param message - what each command must print.
+ */
+function everyCommandFails(_: string, target: string, message: string): void {
+  requireBuilt(["affected.js", "helpers.js", "metrics.js", "tiers.js"])
+  it.each(listMissingDirectoryCases(message))(
     "%s exits 1 through its own failure path",
     (_name, args, expected) => {
       const result = spawnSync("node", [bin, ...args, "-C", target], {
@@ -97,17 +96,22 @@ describe
       }
     },
   )
-})
+}
+describe.each(SITUATIONS)("every -C command of the real bin, given %s", everyCommandFails)
+describe.skipIf(!modeEnforced).each(UNREADABLE)(
+  "every -C command of the real bin, given %s",
+  everyCommandFails,
+)
 
 describe("the -C cases", () => {
   it("cover every command whose usage offers -C", () => {
     const offering = readdirSync(path.join(root, "bin"))
       .filter((file) => file.endsWith(".mjs"))
       .map((file) => readFileSync(path.join(root, "bin", file), "utf8"))
-      .filter((text) => text.includes("-C <dir>"))
+      .filter((text) => /-C(?:, --cwd)? <dir>/.test(text))
       .flatMap((text) => [...text.matchAll(/Usage: repo-contract ([a-z-]+)/g)].map((m) => m[1]))
     const tested = new Set(CASES.map(([name]) => name.split(" ")[0]))
-    expect(new Set(offering).size).toBe(11)
+    expect(new Set(offering).size).toBe(16)
     expect([...new Set(offering)].filter((command) => !tested.has(command))).toEqual([])
   })
 
@@ -122,8 +126,8 @@ describe("the -C cases", () => {
         /directoryProblem = (?:await \(input\.checkDirectory \?\? checkDirectory\)|checkDirectory)\(/g,
       ),
     ])
-    // mutation checks twice, once in `plan` and once in `run`.
-    expect(shaped).toHaveLength(12)
+    // Fifteen runners (the two scans share one), and mutation checks twice, once in `plan` and once in `run`.
+    expect(shaped).toHaveLength(16)
     expect(calls).toHaveLength(shaped.length)
     expect(
       texts.filter((text) =>

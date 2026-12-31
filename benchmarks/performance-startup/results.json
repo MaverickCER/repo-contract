@@ -1,0 +1,1219 @@
+{
+  "metadata": {
+    "schemaVersion": 4,
+    "package": {
+      "name": "repo-contract",
+      "bundleFiles": [
+        "dist/index.js",
+        "dist/presets.js"
+      ]
+    },
+    "workload": {
+      "unit": "check",
+      "description": "One check declared in the config. This repository declares around forty; the ladder reaches 640 to show how config loading grows. It stops there because every sample starts a fresh process.",
+      "typicalN": 40
+    },
+    "tiers": [
+      10,
+      20,
+      40,
+      80,
+      160,
+      320,
+      640
+    ],
+    "environment": {
+      "cpuModel": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "processArch": "x64",
+      "logicalCores": 4,
+      "physicalCores": 2,
+      "platform": "linux",
+      "osRelease": "7.0.0-1024-azure",
+      "totalMemoryMb": 15982,
+      "nodeVersion": "v24.24.0",
+      "isCI": true,
+      "runner": "GitHub Actions"
+    },
+    "git": {
+      "gitCommit": "43a3eaa003c81667a40295e5916d58cbf73a07de",
+      "gitBranch": "feat/mutation-queue-lease",
+      "gitDirty": false
+    },
+    "bundleSizes": {
+      "dist/index.js": {
+        "bytes": 81547,
+        "gzipBytes": 22682
+      },
+      "dist/presets.js": {
+        "bytes": 96845,
+        "gzipBytes": 24411
+      }
+    },
+    "costRates": {
+      "vCpuHourUsd": 0.04048,
+      "gbSecondUsd": 0.0000166667,
+      "minMemoryMb": 128
+    },
+    "timing": {
+      "startedAtUtc": "2026-12-31T21:53:27.620Z",
+      "finishedAtUtc": "2026-12-31T21:53:40.768Z",
+      "totalSuiteDurationMs": 13148
+    },
+    "generatedBy": "ci: CI (run 53041470117)",
+    "versions": {}
+  },
+  "results": {
+    "end-to-end:baseline": {
+      "area": "end-to-end",
+      "tiers": {
+        "n10": {
+          "id": "end-to-end:baseline@n10",
+          "status": "completed",
+          "inputs": {
+            "check": 10
+          },
+          "durationMs": {
+            "minMs": 52.71372600000001,
+            "medianMs": 53.32429100000002,
+            "p95Ms": 57.76619500000004,
+            "maxMs": 57.76619500000004,
+            "stdDevMs": 1.9756653103066812,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.91,
+            "medianMs": 4.356,
+            "p95Ms": 4.881,
+            "maxMs": 4.881,
+            "stdDevMs": 0.3288071775372307,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 50280,
+          "opsPerSecond": 18.753179484374197,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        },
+        "n20": {
+          "id": "end-to-end:baseline@n20",
+          "status": "completed",
+          "inputs": {
+            "check": 20
+          },
+          "durationMs": {
+            "minMs": 50.97085600000014,
+            "medianMs": 54.67339300000003,
+            "p95Ms": 59.14808300000004,
+            "maxMs": 59.14808300000004,
+            "stdDevMs": 2.9656919502997408,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.168,
+            "medianMs": 4.232,
+            "p95Ms": 4.768,
+            "maxMs": 4.768,
+            "stdDevMs": 0.2188530100318475,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 40192,
+          "opsPerSecond": 18.290432422952044,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        },
+        "n40": {
+          "id": "end-to-end:baseline@n40",
+          "status": "completed",
+          "inputs": {
+            "check": 40
+          },
+          "durationMs": {
+            "minMs": 50.833112999999685,
+            "medianMs": 54.45461000000023,
+            "p95Ms": 56.15043000000014,
+            "maxMs": 56.15043000000014,
+            "stdDevMs": 1.7869880482159695,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.079,
+            "medianMs": 4.194,
+            "p95Ms": 4.758,
+            "maxMs": 4.758,
+            "stdDevMs": 0.24167035399485812,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 39752,
+          "opsPerSecond": 18.36391813291833,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 10,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        },
+        "n80": {
+          "id": "end-to-end:baseline@n80",
+          "status": "completed",
+          "inputs": {
+            "check": 80
+          },
+          "durationMs": {
+            "minMs": 52.778479999999945,
+            "medianMs": 55.14979200000016,
+            "p95Ms": 57.36315400000012,
+            "maxMs": 57.36315400000012,
+            "stdDevMs": 1.4707416140993632,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.917,
+            "medianMs": 4.261,
+            "p95Ms": 4.402,
+            "maxMs": 4.402,
+            "stdDevMs": 0.17452174649595975,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 35904,
+          "opsPerSecond": 18.13243466085959,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        },
+        "n160": {
+          "id": "end-to-end:baseline@n160",
+          "status": "completed",
+          "inputs": {
+            "check": 160
+          },
+          "durationMs": {
+            "minMs": 53.970571999999265,
+            "medianMs": 54.56835099999989,
+            "p95Ms": 56.51497699999982,
+            "maxMs": 56.51497699999982,
+            "stdDevMs": 0.8826249818028362,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.005,
+            "medianMs": 4.18,
+            "p95Ms": 4.635,
+            "maxMs": 4.635,
+            "stdDevMs": 0.2234174567933311,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 35072,
+          "opsPerSecond": 18.325640809633445,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        },
+        "n320": {
+          "id": "end-to-end:baseline@n320",
+          "status": "completed",
+          "inputs": {
+            "check": 320
+          },
+          "durationMs": {
+            "minMs": 53.31885599999987,
+            "medianMs": 54.46599400000014,
+            "p95Ms": 55.371681999999964,
+            "maxMs": 55.371681999999964,
+            "stdDevMs": 0.6641100688042733,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.062,
+            "medianMs": 4.129,
+            "p95Ms": 4.426,
+            "maxMs": 4.426,
+            "stdDevMs": 0.13308433416446883,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34424,
+          "opsPerSecond": 18.360079869285,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        },
+        "n640": {
+          "id": "end-to-end:baseline@n640",
+          "status": "completed",
+          "inputs": {
+            "check": 640
+          },
+          "durationMs": {
+            "minMs": 51.59404099999938,
+            "medianMs": 54.559956999999486,
+            "p95Ms": 58.9894749999994,
+            "maxMs": 58.9894749999994,
+            "stdDevMs": 2.410188108046305,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.959,
+            "medianMs": 4.324,
+            "p95Ms": 4.666,
+            "maxMs": 4.666,
+            "stdDevMs": 0.2602824619523952,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34424,
+          "opsPerSecond": 18.328460192884855,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          }
+        }
+      }
+    },
+    "end-to-end:with-package": {
+      "area": "end-to-end",
+      "tiers": {
+        "n10": {
+          "id": "end-to-end:with-package@n10",
+          "status": "completed",
+          "inputs": {
+            "check": 10
+          },
+          "durationMs": {
+            "minMs": 87.50358599999998,
+            "medianMs": 87.70161799999994,
+            "p95Ms": 89.522424,
+            "maxMs": 89.522424,
+            "stdDevMs": 0.7799306855493376,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.555,
+            "medianMs": 4.083,
+            "p95Ms": 5.128,
+            "maxMs": 5.128,
+            "stdDevMs": 0.5624164293475076,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 51712,
+          "opsPerSecond": 11.402298187930816,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 34.789859999999976,
+            "meanMs": 33.770325399999976,
+            "stdDevMs": 2.721928220091841,
+            "ci95Ms": 3.3791784574562023
+          }
+        },
+        "n20": {
+          "id": "end-to-end:with-package@n20",
+          "status": "completed",
+          "inputs": {
+            "check": 20
+          },
+          "durationMs": {
+            "minMs": 90.489417,
+            "medianMs": 92.3437570000001,
+            "p95Ms": 96.08838400000013,
+            "maxMs": 96.08838400000013,
+            "stdDevMs": 2.233300022254558,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.044,
+            "medianMs": 4.282,
+            "p95Ms": 5.105,
+            "maxMs": 5.105,
+            "stdDevMs": 0.44840936653910357,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 39752,
+          "opsPerSecond": 10.829102394003733,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 38.77755000000002,
+            "meanMs": 38.440864199999986,
+            "stdDevMs": 4.485556732421659,
+            "ci95Ms": 5.568661424651924
+          }
+        },
+        "n40": {
+          "id": "end-to-end:with-package@n40",
+          "status": "completed",
+          "inputs": {
+            "check": 40
+          },
+          "durationMs": {
+            "minMs": 91.74788100000023,
+            "medianMs": 92.3669759999998,
+            "p95Ms": 94.36967300000015,
+            "maxMs": 94.36967300000015,
+            "stdDevMs": 0.9786461278509971,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.019,
+            "medianMs": 4.249,
+            "p95Ms": 5.113,
+            "maxMs": 5.113,
+            "stdDevMs": 0.40254242012488595,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 39752,
+          "opsPerSecond": 10.826380198914407,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 10,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 39.235939000000144,
+            "meanMs": 38.81345480000009,
+            "stdDevMs": 2.412343569794188,
+            "ci95Ms": 2.9948399678065223
+          }
+        },
+        "n80": {
+          "id": "end-to-end:with-package@n80",
+          "status": "completed",
+          "inputs": {
+            "check": 80
+          },
+          "durationMs": {
+            "minMs": 98.95191300000033,
+            "medianMs": 100.20965800000022,
+            "p95Ms": 101.89816199999996,
+            "maxMs": 101.89816199999996,
+            "stdDevMs": 1.016523867615583,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.065,
+            "medianMs": 4.403,
+            "p95Ms": 6.683,
+            "maxMs": 6.683,
+            "stdDevMs": 0.9937216914206913,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 38728,
+          "opsPerSecond": 9.979078064511485,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 45.65800500000023,
+            "meanMs": 45.067190200000006,
+            "stdDevMs": 1.802983472802906,
+            "ci95Ms": 2.2383407708817464
+          }
+        },
+        "n160": {
+          "id": "end-to-end:with-package@n160",
+          "status": "completed",
+          "inputs": {
+            "check": 160
+          },
+          "durationMs": {
+            "minMs": 116.13377700000001,
+            "medianMs": 118.35566600000038,
+            "p95Ms": 122.57958400000007,
+            "maxMs": 122.57958400000007,
+            "stdDevMs": 2.1813414612919777,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.075,
+            "medianMs": 4.223,
+            "p95Ms": 5.526,
+            "maxMs": 5.526,
+            "stdDevMs": 0.5362116746211331,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 35184,
+          "opsPerSecond": 8.44910965225777,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 63.78731500000049,
+            "meanMs": 64.08075860000027,
+            "stdDevMs": 1.7427319309999314,
+            "ci95Ms": 2.1635405940856574
+          }
+        },
+        "n320": {
+          "id": "end-to-end:with-package@n320",
+          "status": "completed",
+          "inputs": {
+            "check": 320
+          },
+          "durationMs": {
+            "minMs": 145.4795320000003,
+            "medianMs": 148.04506300000048,
+            "p95Ms": 155.46148799999992,
+            "maxMs": 155.46148799999992,
+            "stdDevMs": 3.5291123179375856,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.886,
+            "medianMs": 4.888,
+            "p95Ms": 4.945,
+            "maxMs": 4.945,
+            "stdDevMs": 0.4377437606637015,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34512,
+          "opsPerSecond": 6.754700087499687,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 93.77622700000029,
+            "meanMs": 95.19131920000018,
+            "stdDevMs": 3.8566377411843336,
+            "ci95Ms": 4.787880546233848
+          }
+        },
+        "n640": {
+          "id": "end-to-end:with-package@n640",
+          "status": "completed",
+          "inputs": {
+            "check": 640
+          },
+          "durationMs": {
+            "minMs": 211.68138799999997,
+            "medianMs": 215.183489,
+            "p95Ms": 219.99029500000051,
+            "maxMs": 219.99029500000051,
+            "stdDevMs": 2.900080505154275,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.032,
+            "medianMs": 4.266,
+            "p95Ms": 4.664,
+            "maxMs": 4.664,
+            "stdDevMs": 0.22169474508882686,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34424,
+          "opsPerSecond": 4.647196700114849,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "interleaved": "abba",
+            "gcEnabled": true
+          },
+          "paired": {
+            "pairs": 5,
+            "medianMs": 160.9574820000007,
+            "meanMs": 159.85491500000043,
+            "stdDevMs": 1.7117606842110684,
+            "ci95Ms": 2.1250908770148835
+          }
+        }
+      }
+    },
+    "fn:one-check-run": {
+      "area": "function",
+      "tiers": {
+        "n10": {
+          "id": "fn:one-check-run@n10",
+          "status": "completed",
+          "inputs": {
+            "check": 10
+          },
+          "durationMs": {
+            "minMs": 82.67162300000018,
+            "medianMs": 83.53712300000007,
+            "p95Ms": 87.96939600000042,
+            "maxMs": 87.96939600000042,
+            "stdDevMs": 1.8662395731219543,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.605,
+            "medianMs": 4.02,
+            "p95Ms": 4.353,
+            "maxMs": 4.353,
+            "stdDevMs": 0.24430194432300367,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34608,
+          "opsPerSecond": 11.970725877164805,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        },
+        "n20": {
+          "id": "fn:one-check-run@n20",
+          "status": "completed",
+          "inputs": {
+            "check": 20
+          },
+          "durationMs": {
+            "minMs": 84.55375100000128,
+            "medianMs": 88.27085499999885,
+            "p95Ms": 90.28059899999971,
+            "maxMs": 90.28059899999971,
+            "stdDevMs": 1.880042269940146,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.027,
+            "medianMs": 4.169,
+            "p95Ms": 5.419,
+            "maxMs": 5.419,
+            "stdDevMs": 0.5077110989529379,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34912,
+          "opsPerSecond": 11.32876757566258,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        },
+        "n40": {
+          "id": "fn:one-check-run@n40",
+          "status": "completed",
+          "inputs": {
+            "check": 40
+          },
+          "durationMs": {
+            "minMs": 91.16033500000049,
+            "medianMs": 91.809385999999,
+            "p95Ms": 94.40007500000138,
+            "maxMs": 94.40007500000138,
+            "stdDevMs": 1.344450121935047,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 4.226,
+            "medianMs": 4.31,
+            "p95Ms": 4.737,
+            "maxMs": 4.737,
+            "stdDevMs": 0.1872929256539072,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34608,
+          "opsPerSecond": 10.892132532070423,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        },
+        "n80": {
+          "id": "fn:one-check-run@n80",
+          "status": "completed",
+          "inputs": {
+            "check": 80
+          },
+          "durationMs": {
+            "minMs": 99.80342799999926,
+            "medianMs": 102.13860600000044,
+            "p95Ms": 103.17462799999885,
+            "maxMs": 103.17462799999885,
+            "stdDevMs": 1.2092394730202145,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.881,
+            "medianMs": 4.116,
+            "p95Ms": 4.248,
+            "maxMs": 4.248,
+            "stdDevMs": 0.13097847151345152,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34608,
+          "opsPerSecond": 9.790617271592641,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        },
+        "n160": {
+          "id": "fn:one-check-run@n160",
+          "status": "completed",
+          "inputs": {
+            "check": 160
+          },
+          "durationMs": {
+            "minMs": 112.77965800000129,
+            "medianMs": 116.4911600000014,
+            "p95Ms": 119.47753000000012,
+            "maxMs": 119.47753000000012,
+            "stdDevMs": 2.2440045355938527,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.966,
+            "medianMs": 4.344,
+            "p95Ms": 4.74,
+            "maxMs": 4.74,
+            "stdDevMs": 0.25907713137210703,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34608,
+          "opsPerSecond": 8.584342365549352,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        },
+        "n320": {
+          "id": "fn:one-check-run@n320",
+          "status": "completed",
+          "inputs": {
+            "check": 320
+          },
+          "durationMs": {
+            "minMs": 144.836953,
+            "medianMs": 149.45186300000023,
+            "p95Ms": 151.52979099999902,
+            "maxMs": 151.52979099999902,
+            "stdDevMs": 2.525823784029646,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.97,
+            "medianMs": 4.122,
+            "p95Ms": 4.436,
+            "maxMs": 4.436,
+            "stdDevMs": 0.17239767979877216,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34608,
+          "opsPerSecond": 6.691117661075918,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        },
+        "n640": {
+          "id": "fn:one-check-run@n640",
+          "status": "completed",
+          "inputs": {
+            "check": 640
+          },
+          "durationMs": {
+            "minMs": 212.63640900000064,
+            "medianMs": 215.04250899999897,
+            "p95Ms": 216.82883500000025,
+            "maxMs": 216.82883500000025,
+            "stdDevMs": 1.5981364202719837,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "cpuMs": {
+            "minMs": 3.96,
+            "medianMs": 4.039,
+            "p95Ms": 4.246,
+            "maxMs": 4.246,
+            "stdDevMs": 0.10077975987270478,
+            "iterations": 5,
+            "warmupIterations": 1
+          },
+          "heapDeltaBytes": 34608,
+          "opsPerSecond": 4.650243361883416,
+          "configuration": {
+            "targetDurationMs": 0,
+            "minIterations": 5,
+            "maxIterations": 5,
+            "warmupIterations": 1,
+            "minSampleMs": 1,
+            "batchSize": 1,
+            "gcEnabled": true
+          }
+        }
+      }
+    },
+    "end-to-end:overhead": {
+      "area": "end-to-end",
+      "derived": true,
+      "tiers": {
+        "n10": {
+          "id": "end-to-end:overhead@n10",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 10
+          },
+          "durationMs": {
+            "medianMs": 34.789859999999976
+          }
+        },
+        "n20": {
+          "id": "end-to-end:overhead@n20",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 20
+          },
+          "durationMs": {
+            "medianMs": 38.77755000000002
+          }
+        },
+        "n40": {
+          "id": "end-to-end:overhead@n40",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 40
+          },
+          "durationMs": {
+            "medianMs": 39.235939000000144
+          }
+        },
+        "n80": {
+          "id": "end-to-end:overhead@n80",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 80
+          },
+          "durationMs": {
+            "medianMs": 45.65800500000023
+          }
+        },
+        "n160": {
+          "id": "end-to-end:overhead@n160",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 160
+          },
+          "durationMs": {
+            "medianMs": 63.78731500000049
+          }
+        },
+        "n320": {
+          "id": "end-to-end:overhead@n320",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 320
+          },
+          "durationMs": {
+            "medianMs": 93.77622700000029
+          }
+        },
+        "n640": {
+          "id": "end-to-end:overhead@n640",
+          "status": "completed",
+          "derived": true,
+          "inputs": {
+            "check": 640
+          },
+          "durationMs": {
+            "medianMs": 160.9574820000007
+          }
+        }
+      }
+    }
+  },
+  "analysis": {
+    "complexity": {
+      "end-to-end:baseline": {
+        "class": "constant",
+        "exponent": -0.0012423048392035275,
+        "rSquared": 0.06630025733740763,
+        "variable": "check",
+        "notation": "O(1)",
+        "points": 7
+      },
+      "end-to-end:with-package": {
+        "class": "logarithmic",
+        "exponent": 0.30032515066076915,
+        "rSquared": 0.9350423957898606,
+        "variable": "check",
+        "notation": "O(log n)",
+        "points": 7
+      },
+      "fn:one-check-run": {
+        "class": "logarithmic",
+        "exponent": 0.3004969242455526,
+        "rSquared": 0.9363659655818677,
+        "variable": "check",
+        "notation": "O(log n)",
+        "points": 7,
+        "expected": "linear",
+        "expectedNotation": "O(n)",
+        "agreement": "close"
+      }
+    },
+    "endToEnd": [
+      {
+        "n": 10,
+        "baselineMs": 53.32429100000002,
+        "withPackageMs": 87.70161799999994,
+        "overheadMs": 34.789859999999976,
+        "overheadPercent": 65.24204888162501,
+        "overheadCi95Ms": 3.3791784574562023,
+        "overheadCi95Percent": 6.33703401224069,
+        "pairs": 5,
+        "overheadCpuMs": 0,
+        "overheadHeapBytes": 1432,
+        "cost": {
+          "lowUsdPerMillion": 0,
+          "highUsdPerMillion": 0.07247901995774995,
+          "opsPerSecondPerCore": 28.744007593017066
+        }
+      },
+      {
+        "n": 20,
+        "baselineMs": 54.67339300000003,
+        "withPackageMs": 92.3437570000001,
+        "overheadMs": 38.77755000000002,
+        "overheadPercent": 70.92581578026444,
+        "overheadCi95Ms": 5.568661424651924,
+        "overheadCi95Percent": 10.185322547389587,
+        "pairs": 5,
+        "overheadCpuMs": 0.04999999999999982,
+        "overheadHeapBytes": 0,
+        "cost": {
+          "lowUsdPerMillion": 0.0005622222222222203,
+          "highUsdPerMillion": 0.08078672407312505,
+          "opsPerSecondPerCore": 25.788117093524463
+        }
+      },
+      {
+        "n": 40,
+        "baselineMs": 54.45461000000023,
+        "withPackageMs": 92.3669759999998,
+        "overheadMs": 39.235939000000144,
+        "overheadPercent": 72.05255716641801,
+        "overheadCi95Ms": 2.9948399678065223,
+        "overheadCi95Percent": 5.499699598999074,
+        "pairs": 5,
+        "overheadCpuMs": 0.054999999999999716,
+        "overheadHeapBytes": 0,
+        "cost": {
+          "lowUsdPerMillion": 0.0006184444444444412,
+          "highUsdPerMillion": 0.0817417030664128,
+          "opsPerSecondPerCore": 25.486837462969763
+        }
+      },
+      {
+        "n": 80,
+        "baselineMs": 55.14979200000016,
+        "withPackageMs": 100.20965800000022,
+        "overheadMs": 45.65800500000023,
+        "overheadPercent": 82.78907924077048,
+        "overheadCi95Ms": 2.2383407708817464,
+        "overheadCi95Percent": 4.058656777675136,
+        "pairs": 5,
+        "overheadCpuMs": 0.14199999999999946,
+        "overheadHeapBytes": 2824,
+        "cost": {
+          "lowUsdPerMillion": 0.0015967111111111051,
+          "highUsdPerMillion": 0.09512103399168799,
+          "opsPerSecondPerCore": 21.90196439813774
+        }
+      },
+      {
+        "n": 160,
+        "baselineMs": 54.56835099999989,
+        "withPackageMs": 118.35566600000038,
+        "overheadMs": 63.78731500000049,
+        "overheadPercent": 116.89434229009525,
+        "overheadCi95Ms": 2.1635405940856574,
+        "overheadCi95Percent": 3.964826780427471,
+        "pairs": 5,
+        "overheadCpuMs": 0.04300000000000015,
+        "overheadHeapBytes": 112,
+        "cost": {
+          "lowUsdPerMillion": 0.0004835111111111128,
+          "highUsdPerMillion": 0.13289050536381353,
+          "opsPerSecondPerCore": 15.677098181668132
+        }
+      },
+      {
+        "n": 320,
+        "baselineMs": 54.46599400000014,
+        "withPackageMs": 148.04506300000048,
+        "overheadMs": 93.77622700000029,
+        "overheadPercent": 172.17390175602057,
+        "overheadCi95Ms": 4.787880546233848,
+        "overheadCi95Percent": 8.790586923344932,
+        "pairs": 5,
+        "overheadCpuMs": 0.7590000000000003,
+        "overheadHeapBytes": 88,
+        "cost": {
+          "lowUsdPerMillion": 0.008534533333333337,
+          "highUsdPerMillion": 0.19536753031761314,
+          "opsPerSecondPerCore": 10.663683451457233
+        }
+      },
+      {
+        "n": 640,
+        "baselineMs": 54.559956999999486,
+        "withPackageMs": 215.183489,
+        "overheadMs": 160.9574820000007,
+        "overheadPercent": 295.0102801583994,
+        "overheadCi95Ms": 2.1250908770148835,
+        "overheadCi95Percent": 3.894964354563006,
+        "pairs": 5,
+        "overheadCpuMs": 0,
+        "overheadHeapBytes": 0,
+        "cost": {
+          "lowUsdPerMillion": 0,
+          "highUsdPerMillion": 0.33532875815617647,
+          "opsPerSecondPerCore": 6.212820849173048
+        }
+      }
+    ],
+    "contribution": [
+      {
+        "id": "one-check-run",
+        "group": "fn:one-check-run",
+        "description": "This is the end-to-end operation itself.",
+        "rows": [
+          {
+            "n": 10,
+            "calls": 1,
+            "estimatedMs": 83.53712300000007,
+            "exclusiveMs": 83.53712300000007,
+            "shareOfTotal": 0.9525151862078545
+          },
+          {
+            "n": 20,
+            "calls": 1,
+            "estimatedMs": 88.27085499999885,
+            "exclusiveMs": 88.27085499999885,
+            "shareOfTotal": 0.9558941272012439
+          },
+          {
+            "n": 40,
+            "calls": 1,
+            "estimatedMs": 91.809385999999,
+            "exclusiveMs": 91.809385999999,
+            "shareOfTotal": 0.9939633186648786
+          },
+          {
+            "n": 80,
+            "calls": 1,
+            "estimatedMs": 102.13860600000044,
+            "exclusiveMs": 102.13860600000044,
+            "shareOfTotal": 1.0192491226743854
+          },
+          {
+            "n": 160,
+            "calls": 1,
+            "estimatedMs": 116.4911600000014,
+            "exclusiveMs": 116.4911600000014,
+            "shareOfTotal": 0.984246584358716
+          },
+          {
+            "n": 320,
+            "calls": 1,
+            "estimatedMs": 149.45186300000023,
+            "exclusiveMs": 149.45186300000023,
+            "shareOfTotal": 1.009502512083093
+          },
+          {
+            "n": 640,
+            "calls": 1,
+            "estimatedMs": 215.04250899999897,
+            "exclusiveMs": 215.04250899999897,
+            "shareOfTotal": 0.9993448382092129
+          }
+        ]
+      }
+    ],
+    "cost": {
+      "typicalN": 40,
+      "typical": {
+        "n": 40,
+        "baselineMs": 54.45461000000023,
+        "withPackageMs": 92.3669759999998,
+        "overheadMs": 39.235939000000144,
+        "overheadPercent": 72.05255716641801,
+        "overheadCi95Ms": 2.9948399678065223,
+        "overheadCi95Percent": 5.499699598999074,
+        "pairs": 5,
+        "overheadCpuMs": 0.054999999999999716,
+        "overheadHeapBytes": 0,
+        "cost": {
+          "lowUsdPerMillion": 0.0006184444444444412,
+          "highUsdPerMillion": 0.0817417030664128,
+          "opsPerSecondPerCore": 25.486837462969763
+        }
+      },
+      "largest": {
+        "n": 640,
+        "baselineMs": 54.559956999999486,
+        "withPackageMs": 215.183489,
+        "overheadMs": 160.9574820000007,
+        "overheadPercent": 295.0102801583994,
+        "overheadCi95Ms": 2.1250908770148835,
+        "overheadCi95Percent": 3.894964354563006,
+        "pairs": 5,
+        "overheadCpuMs": 0,
+        "overheadHeapBytes": 0,
+        "cost": {
+          "lowUsdPerMillion": 0,
+          "highUsdPerMillion": 0.33532875815617647,
+          "opsPerSecondPerCore": 6.212820849173048
+        }
+      }
+    },
+    "coverage": {
+      "benchmarks": [
+        {
+          "id": "one-check-run",
+          "covers": {
+            "runRepoContract": {
+              "config.checks": "swept",
+              "config.env": "fixed: `process.env`, passed by reference as a consumer's config does",
+              "config.spawn": "fixed: node's `child_process.spawn`, as a consumer's config passes it",
+              "options.checks": "fixed: one check selected, the single-check rerun this suite exists to price"
+            }
+          }
+        }
+      ],
+      "notBenchmarked": {}
+    }
+  }
+}

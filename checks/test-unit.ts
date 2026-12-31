@@ -9,7 +9,7 @@ import { evaluateVitestJsonPolicy } from "../src/presets/shared/vitest-json-poli
 // --coverage. That same evidence-producing run creates the category's
 // coverage artifact. The `coverage` check only aggregates what these three
 // already produced; it never re-runs them.
-export const testUnit: CheckDefinitionConfig = {
+export const TEST_UNIT_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/run-test-category.mjs", "unit", "--coverage", "--reporter=json"],
   output: { format: "json" },
   policy: ({ result }) => evaluateVitestJsonPolicy(result.output),

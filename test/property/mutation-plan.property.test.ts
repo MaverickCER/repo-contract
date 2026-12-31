@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   MAX_MUTATION_SHARDS,
   MUTATION_SHARD_BYTES,
-  mutationShardCount,
+  getMutationShardCount,
   planMutationShards,
 } from "../../src/affected/index.js"
 
@@ -19,7 +19,7 @@ const mutatedFiles = (maxLength: number) =>
         .map((sizes) => paths.map((path, index) => ({ path, bytes: sizes[index] ?? 0 }))),
     )
 
-describe("mutationShardCount: property-based", () => {
+describe("getMutationShardCount: property-based", () => {
   it("uses 64 KiB shards and at most 256 of them", () => {
     expect(MUTATION_SHARD_BYTES).toBe(65_536)
     expect(MAX_MUTATION_SHARDS).toBe(256)
@@ -32,7 +32,7 @@ describe("mutationShardCount: property-based", () => {
   it("stays between 1 and min(files, 256)", () => {
     fc.assert(
       fc.property(sizes, (input) => {
-        const count = mutationShardCount(input)
+        const count = getMutationShardCount(input)
         expect(count).toBeGreaterThanOrEqual(1)
         expect(count).toBeLessThanOrEqual(Math.min(input.files, MAX_MUTATION_SHARDS))
       }),
@@ -44,7 +44,7 @@ describe("mutationShardCount: property-based", () => {
       fc.property(sizes, (input) => {
         const raw = Math.ceil(input.bytes / MUTATION_SHARD_BYTES)
         if (raw >= 1 && raw <= Math.min(input.files, MAX_MUTATION_SHARDS)) {
-          expect(mutationShardCount(input)).toBe(raw)
+          expect(getMutationShardCount(input)).toBe(raw)
         }
       }),
     )
@@ -54,7 +54,7 @@ describe("mutationShardCount: property-based", () => {
     fc.assert(
       fc.property(sizes, fc.nat({ max: 10_000_000 }), (input, more) => {
         const grown = { ...input, bytes: input.bytes + more }
-        expect(mutationShardCount(grown)).toBeGreaterThanOrEqual(mutationShardCount(input))
+        expect(getMutationShardCount(grown)).toBeGreaterThanOrEqual(getMutationShardCount(input))
       }),
     )
   })
@@ -63,7 +63,7 @@ describe("mutationShardCount: property-based", () => {
     fc.assert(
       fc.property(sizes, fc.nat({ max: 500 }), (input, more) => {
         const grown = { ...input, files: input.files + more }
-        expect(mutationShardCount(grown)).toBeGreaterThanOrEqual(mutationShardCount(input))
+        expect(getMutationShardCount(grown)).toBeGreaterThanOrEqual(getMutationShardCount(input))
       }),
     )
   })

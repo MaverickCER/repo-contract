@@ -87,7 +87,7 @@ export async function runWithConcurrencyGraph<T, R>(
   const concurrencyIsUsable = Number.isFinite(concurrency)
   // Pre-sizing matters only while the run is in flight: `results[index] =
   // result` below never needs to extend the array. When this promise
-  // resolves, `settled === items.length` guarantees every index was
+  // resolves, `settled === items.length` ensures every index was
   // assigned exactly once (see the property test "every item runs exactly
   // once ..." in dependency-scheduler.property.test.ts). An initially
   // sparse array is then as dense as a pre-sized one. The two are
@@ -146,7 +146,7 @@ export async function runWithConcurrencyGraph<T, R>(
       // array). The next line's `index === undefined` check then breaks out,
       // as if the condition had stopped the loop one iteration earlier. That
       // check is unmutatable for the same reason.
-      // `ready.length > 0` also guarantees `.shift()` returns an index.
+      // `ready.length > 0` also ensures `.shift()` returns an index.
       // Every index this function pushes onto `ready` is valid for
       // `items`/`dependents`/`remaining` (all built with exactly
       // `items.length` entries). These guards exist only because

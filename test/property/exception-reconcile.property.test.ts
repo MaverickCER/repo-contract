@@ -6,7 +6,7 @@ import {
 } from "../../src/helpers/reconcile-exceptions.js"
 
 /**
- * The reconciliation invariants specs/decisions/0013-reusable-exception-policy-helper.md's "The
+ * The reconciliation invariants specs/exceptions.md's "The
  * exception registry is the review surface" section makes load-bearing: reconciliation is
  * add-only, never loses a finding, never deletes a stale record, and produces one active record
  * per finding. Generated over deliberately adversarial registries (duplicate ids, ids that match
@@ -93,6 +93,7 @@ describe("reconcileExceptions: invariants", () => {
         const result = reconcileExceptions({ existing, findings, deriveId, createStub })
         expect(result.ok).toBe(true)
         if (!result.ok) return
+        expect(result.reconciliation.activeRecords).toHaveLength(existing.length)
         for (const record of result.reconciliation.activeRecords) {
           expect(existing).toContain(record) // identity-equal, not just deep-equal
         }
@@ -109,6 +110,7 @@ describe("reconcileExceptions: invariants", () => {
         expect(result.ok).toBe(true)
         if (!result.ok) return
         expect([...result.reconciliation.newStubIds].sort()).toEqual(findings.map(deriveId).sort())
+        expect(result.reconciliation.activeRecords).toHaveLength(findings.length)
         for (const stub of result.reconciliation.activeRecords) {
           expect(stub.justification).toBe("")
         }

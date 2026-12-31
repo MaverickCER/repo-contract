@@ -1,3 +1,5 @@
+<!-- Reader: a developer sending a first change. Goal: get a change merged. Framework: setup, making a change, commits and versioning, decisions, then releasing. -->
+
 # Contributing to repo-contract
 
 ## Setup
@@ -11,9 +13,12 @@ npm run setup
 
 `npm run setup` builds the package and wires the git hooks and commit-message template.
 It is a plain script, not an npm lifecycle hook. The published package ships with no
-install scripts at all (see [ADR 0009](specs/decisions/0009-conventional-commits-versioning-and-local-gates.md)),
+install scripts at all (see [Commits, versioning and local gates](specs/tooling.md#commits-versioning-and-local-gates)),
 so this one command after `npm install` is the whole setup. Use Node 24 locally
-(`.nvmrc`); the published package supports Node `>=22` and CI proves that independently.
+(`.nvmrc`); the published package supports Node `>=22` and CI checks that independently.
+The `github-actions` check also needs [shellcheck](https://github.com/koalaman/shellcheck#installing) on your PATH
+(`brew install shellcheck`, `apt install shellcheck`): it lints every `run:` step in the workflows, and fails,
+naming the cause, when shellcheck is missing. GitHub's Ubuntu runners have it already.
 
 ## Making a change
 
@@ -39,13 +44,18 @@ so this one command after `npm install` is the whole setup. Use Node 24 locally
 4. Commit. Your editor opens with a Conventional Commits cheat sheet. `commitlint` (a
    `commit-msg` hook) rejects a message that doesn't conform; fix the message rather than
    skipping the hook. Keep work in progress unstaged or stashed until its gates pass.
-5. Push. The `pre-push` hook runs the full `npm run contract`, which includes the
-   `coderabbitai` check:
+5. Push. The `pre-push` hook runs the full `npm run contract`. It runs every command a required
+   CI job runs, including the examples, the packed-tarball smoke tests, TypeScript 7 and the
+   package-manager installs, so it needs network access to the npm registry and `corepack`,
+   which installs the exact pnpm and Yarn versions pinned in `scripts/package-managers-smoke.mjs`.
+   Bump those pins when you refresh dependencies; the weekly `package-managers-latest` workflow
+   tries the newest releases first, and a failed run there means a release breaks the install.
+   It also includes the `coderabbitai` check:
    - If the [CodeRabbit CLI](https://docs.coderabbit.ai/cli) is installed on a real branch,
      it runs a local `coderabbit review --agent` pass.
    - Otherwise it returns a `warn` naming why not: not installed, or running in CI.
      In CI, review is delegated to the CodeRabbit GitHub App instead (see
-     [ADR 0014](specs/decisions/0014-coderabbit-as-a-surfaced-check.md)).
+     [Reviewing with CodeRabbit](specs/exceptions.md#reviewing-with-coderabbit)).
 
    The `security-socket` check behaves the same way. It runs a real Socket.dev supply-chain
    scan when `@socketsecurity/cli` is installed and authenticated, and otherwise a `warn`
@@ -54,7 +64,13 @@ so this one command after `npm install` is the whole setup. Use Node 24 locally
 
    Open a pull request. CI re-runs the contract on Ubuntu. On Linux, macOS and Windows it
    runs the unit and e2e suites. It also installs and imports the packed tarball as a
-   consumer, and runs a clean-tree check after them.
+   consumer, and runs a clean-tree check after them. The `runtime-compat` job smoke-tests
+   the core under Bun and Deno.
+
+   Only the core is supported on Bun and Deno ([Runtime support](GUIDE.md#runtime-support)).
+   Help keeping the rest current on those runtimes is welcome: a pull request that extends
+   `test/e2e/consumer-install-bun.test.ts` or `consumer-install-deno.test.ts` to another
+   entry point or CLI command, together with any fix it needs, widens what is tested there.
 
 `npm run setup` wires two local git settings: the hooks and the commit-message template. The
 hooks are the local half of the gate CI enforces, so leave them on. Only the commit-message
@@ -64,7 +80,14 @@ template is optional:
 git config --unset commit.template
 ```
 
-See [ADR 0009](specs/decisions/0009-conventional-commits-versioning-and-local-gates.md).
+See [Commits, versioning and local gates](specs/tooling.md#commits-versioning-and-local-gates).
+
+`npm run contract` keeps a local log of recent runs in `history.json`, which git ignores. It keeps up to 20 runs
+and 50 MiB, always including the latest. A check whose output was parsed is stored once, as parsed. Set
+`REPO_CONTRACT_HISTORY_MAX_BYTES` to a number of bytes to change the size limit. A run of every check also adds one
+line to `.repo-contract/metrics/runs.jsonl`, which `repo-contract metrics` summarizes. Both files are written under a
+lock (`history.json.lock`, `runs.jsonl.lock`), so two runs at once never lose or tear an entry. A run that finds the
+lock held by a running process waits up to 30 seconds, then skips its entry with a warning naming that process.
 
 ## Commits and versioning
 
@@ -102,7 +125,7 @@ npm run adr:new "the decision, stated as a sentence"
 
 That scaffolds the next-numbered file with the required sections. Fill them in, using the
 neighbouring ADRs as a guide for depth. Touching `src/execution/`, `src/policy/`, `src/affected/`
-or `src/metrics/`? Either add an ADR or reference an existing one (`ADR 0002`) in a commit
+or `src/metrics/`? Either add an ADR or reference an existing one (`[Scheduling](specs/execution.md#scheduling)`) in a commit
 message; `adr-governance` enforces it.
 
 ## Releasing

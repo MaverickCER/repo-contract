@@ -20,7 +20,7 @@ export function shouldSpawnDetached(): boolean {
  * @param error - the caught value to narrow
  * @returns true if `error` is an `Error` carrying a `code` property, as Node's errno exceptions do
  */
-function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
+function getIsErrnoException(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && "code" in error
 }
 
@@ -43,7 +43,7 @@ function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
  * capability in this package, the caller supplies it (`killProcessTree`,
  * threaded from `RepoContractConfig.killProcessTree`). It is never imported
  * internally (see
- * specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+ * specs/capabilities.md).
  * When `killProcessTree` is omitted on Windows, this function is a
  * documented no-op. The caller (`spawn-check.ts`) then terminates only the
  * tracked child process handle, which needs no spawn.
@@ -113,7 +113,7 @@ export function killTree(pid: number, signal: NodeJS.Signals, killProcessTree?: 
   try {
     process.kill(-pid, signal)
   } catch (error) {
-    if (isErrnoException(error) && (error.code === "ESRCH" || error.code === "EPERM")) return
+    if (getIsErrnoException(error) && (error.code === "ESRCH" || error.code === "EPERM")) return
     throw error
   }
 }

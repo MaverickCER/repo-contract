@@ -2,11 +2,8 @@ import { spawnSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import {
-  createConsumerFixture,
-  distIsBuilt,
-  removeConsumerFixture,
-} from "../helpers/pack-consumer.js"
+import { createConsumerFixture, removeConsumerFixture } from "../helpers/pack-consumer.js"
+import { requireBuilt } from "../helpers/dist-built.js"
 
 /**
  * Release-acceptance test, not a manual final check: proves the package works from a genuine
@@ -14,7 +11,8 @@ import {
  * repository-local paths), not just from `../../src`. See `test/helpers/pack-consumer.ts` for the
  * pack/install mechanics shared with the Bun/Deno counterparts of this suite.
  */
-describe.skipIf(!distIsBuilt)("consumer install (packed tarball)", () => {
+describe("consumer install (packed tarball)", () => {
+  requireBuilt(["index.js"])
   let consumerDir: string
 
   beforeAll(() => {
@@ -117,7 +115,7 @@ describe.skipIf(!distIsBuilt)("consumer install (packed tarball)", () => {
   it("resolves the ./presets export and runs a real check built from a preset (ESM)", () => {
     const script = `
       import { defineRepoContract, runRepoContract } from "repo-contract";
-      import { format } from "repo-contract/presets";
+      import { createFormatCheck } from "repo-contract/presets";
       import { spawn } from "node:child_process";
 
       const config = defineRepoContract({
@@ -126,7 +124,7 @@ describe.skipIf(!distIsBuilt)("consumer install (packed tarball)", () => {
           // preset's shape but replace \`run\` so this test doesn't depend
           // on prettier being installed in the consumer fixture.
           ok: {
-            ...format,
+            ...createFormatCheck(),
             run: [process.execPath, "-e", "process.exit(0)"],
           },
         },
@@ -156,13 +154,13 @@ describe.skipIf(!distIsBuilt)("consumer install (packed tarball)", () => {
   it("requires the ./presets export via CommonJS (dist/presets.cjs), not only ESM import", () => {
     const script = `
       const { defineRepoContract, runRepoContract } = require("repo-contract");
-      const { format } = require("repo-contract/presets");
+      const { createFormatCheck } = require("repo-contract/presets");
       const { spawn } = require("node:child_process");
 
       const config = defineRepoContract({
         checks: {
           ok: {
-            ...format,
+            ...createFormatCheck(),
             run: [process.execPath, "-e", "process.exit(0)"],
           },
         },

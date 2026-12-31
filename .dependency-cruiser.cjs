@@ -99,7 +99,7 @@ module.exports = {
         dependencyTypes: ["npm-no-pkg", "npm-unknown"],
         // `yaml` is deliberately declared in BOTH peerDependencies and devDependencies. The peer is
         // the real, optional runtime dependency (see
-        // specs/decisions/0008-self-hosting-tool-and-dependency-choices.md). The devDependency lets
+        // specs/tooling.md). The devDependency lets
         // this repository's own tests and scripts use it locally. `depcruise --output-type json`
         // confirms how dependency-cruiser classifies src/parsing/parse-yaml.ts's `import("yaml")`.
         // Its dependencyTypes array holds npm-peer AND npm-dev alongside npm-no-pkg at once. That
@@ -107,7 +107,7 @@ module.exports = {
         // dependency-cruiser classification quirk, not an undeclared dependency. The exclusion is
         // by resolved path, not by dependencyTypes. So a genuinely undeclared package resolving
         // anywhere else still fails this rule. `typescript` is the same case. It is an optional
-        // peer dependency (type-only use in src/affected/, specs/decisions/0021-*). It is also a
+        // peer dependency (type-only use in src/affected/, specs/caching.md). It is also a
         // devDependency for this repository's own tests and scripts.
         pathNot: ["node_modules/yaml/", "node_modules/typescript/"],
       },
@@ -217,7 +217,7 @@ module.exports = {
       to: {
         dependencyTypes: ["npm-peer"],
         // Intentional: `typescript` is an optional peer dependency used for types only by
-        // src/affected/ (specs/decisions/0021-*). It is also a devDependency for this repository's
+        // src/affected/ (specs/caching.md). It is also a devDependency for this repository's
         // own tooling, the same dual declaration `yaml` has.
         pathNot: ["node_modules/typescript/"],
       },
@@ -234,7 +234,7 @@ module.exports = {
       name: "execution-must-not-import-evidence-or-policy",
       severity: "error",
       comment:
-        "Protects ADR 0001 (execution and policy evaluation are strictly phased): execution/ must stay ignorant of evidence/ and policy/ so no check's process can ever be influenced by another check's evidence or policy outcome.",
+        "Protects specs/execution.md (execution and policy evaluation are strictly phased): execution/ must stay ignorant of evidence/ and policy/ so no check's process can ever be influenced by another check's evidence or policy outcome.",
       from: { path: "^src/execution" },
       to: { path: "^src/(evidence|policy)" },
     },
@@ -258,7 +258,7 @@ module.exports = {
       name: "helpers-must-not-import-execution-evidence-or-policy",
       severity: "error",
       comment:
-        "src/helpers/ is a second, independent published barrel (repo-contract/helpers, specs/decisions/0013-reusable-exception-policy-helper.md) -- like src/presets/, it must not depend on the runtime layers that consume checks.",
+        "src/helpers/ is a second, independent published barrel (repo-contract/helpers, specs/exceptions.md) -- like src/presets/, it must not depend on the runtime layers that consume checks.",
       from: { path: "^src/helpers" },
       to: { path: "^src/(execution|evidence|policy)" },
     },
@@ -306,7 +306,7 @@ module.exports = {
       name: "src-must-lazy-load-yaml",
       severity: "error",
       comment:
-        "`yaml` is an optional peer dependency (README 'Installation'; ADR 0008), loaded only when a check requests `output: { format: 'yaml' }`. src/ must reach it exclusively via a dynamic `await import('yaml')` (src/parsing/parse-yaml.ts) so a consumer who never requests YAML output does not need it installed -- a real static `import ... from 'yaml'` in src/ silently breaks that. A compile-erased `import type ... from 'yaml'` is fine and is excluded here via dependencyTypesNot. `peer-deps-used` above only warns; this rule is the hard gate. Raised as a CodeRabbit review finding on the release split.",
+        "`yaml` is an optional peer dependency (README 'Installation'; specs/tooling.md), loaded only when a check requests `output: { format: 'yaml' }`. src/ must reach it exclusively via a dynamic `await import('yaml')` (src/parsing/parse-yaml.ts) so a consumer who never requests YAML output does not need it installed -- a real static `import ... from 'yaml'` in src/ silently breaks that. A compile-erased `import type ... from 'yaml'` is fine and is excluded here via dependencyTypesNot. `peer-deps-used` above only warns; this rule is the hard gate. Raised as a CodeRabbit review finding on the release split.",
       from: { path: "^src" },
       to: {
         path: "node_modules/yaml/",

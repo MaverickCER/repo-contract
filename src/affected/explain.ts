@@ -6,6 +6,14 @@ import type { AffectedResult } from "./types.js"
  * `test/b.test.ts <- src/b.ts depends on a changed symbol <- src/a.ts exports a changed \`foo\` <- ...`.
  * @param result - A result from `computeAffected`.
  * @returns One line per affected test (or a single line saying why everything is affected), sorted.
+ * @example
+ * ```ts
+ * import ts from "typescript"
+ * import { computeAffected, explainAffected } from "repo-contract/affected"
+ *
+ * const result = computeAffected({ ts, files: new Map(), baseFiles: new Map(), changed: [] })
+ * console.log(explainAffected(result).join("\n"))
+ * ```
  */
 export function explainAffected(result: AffectedResult): string[] {
   if (result.scope === "full") {

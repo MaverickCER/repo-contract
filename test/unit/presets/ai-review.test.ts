@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { defineRepoContract, runRepoContract, serializeRun } from "../../../src/index.js"
-import { aiReview } from "../../../src/presets/ai-review.js"
+import { createAiReviewCheck } from "../../../src/presets/ai-review.js"
 import type { AiReviewOptions, AiReviewReply } from "../../../src/presets/ai-review.js"
 import type { CheckEvidence, PolicyResult } from "../../../src/types.js"
 import { testSpawn } from "../../helpers/test-spawn.js"
@@ -60,7 +60,7 @@ async function judge(
   evidence: Partial<CheckEvidence>,
   options: Partial<AiReviewOptions> = {},
 ): Promise<PolicyResult> {
-  const check = aiReview({ agent: ["agent"], ...options })
+  const check = createAiReviewCheck({ agent: ["agent"], ...options })
   return check.policy(fakeContext(fakeCheckEvidence(evidence)))
 }
 
@@ -72,9 +72,9 @@ async function judge(
 const output = (stdout: string, options: Partial<AiReviewOptions> = {}) =>
   judge({ stdout }, options)
 
-describe("aiReview: the check it builds", () => {
+describe("createAiReviewCheck: the check it builds", () => {
   it("appends the default prompt to the agent, sets a 10-minute timeout and an empty env, and nothing else", () => {
-    const check = aiReview({ agent: ["agent", "--json"] })
+    const check = createAiReviewCheck({ agent: ["agent", "--json"] })
     expect(check.run).toEqual(["agent", "--json", DEFAULT_PROMPT])
     expect(check.env).toStrictEqual({})
     expect(check.timeoutMs).toBe(600_000)
@@ -82,7 +82,7 @@ describe("aiReview: the check it builds", () => {
   })
 
   it("puts the prompt wherever an argument holds {prompt}, every time, and appends nothing", () => {
-    const check = aiReview({
+    const check = createAiReviewCheck({
       agent: ["claude", "-p", "{prompt}", "--note={prompt}|{prompt}", "--plain"],
       prompt: "P",
     })
@@ -90,12 +90,15 @@ describe("aiReview: the check it builds", () => {
   })
 
   it("inserts the prompt literally, even when it holds replacement patterns such as $& and $'", () => {
-    const check = aiReview({ agent: ["agent", "{prompt}"], prompt: "cost $& and $' and $$" })
+    const check = createAiReviewCheck({
+      agent: ["agent", "{prompt}"],
+      prompt: "cost $& and $' and $$",
+    })
     expect(check.run).toEqual(["agent", "cost $& and $' and $$"])
   })
 
   it("sends a custom string prompt as written", () => {
-    expect(aiReview({ agent: ["agent"], prompt: "Find bugs." }).run).toEqual([
+    expect(createAiReviewCheck({ agent: ["agent"], prompt: "Find bugs." }).run).toEqual([
       "agent",
       "Find bugs.",
     ])
@@ -103,9 +106,10 @@ describe("aiReview: the check it builds", () => {
 
   it("lists `files` after a string prompt, and the default prompt too", () => {
     expect(
-      aiReview({ agent: ["agent"], prompt: "Find bugs.", files: ["a.ts", "b/c.ts"] }).run,
+      createAiReviewCheck({ agent: ["agent"], prompt: "Find bugs.", files: ["a.ts", "b/c.ts"] })
+        .run,
     ).toEqual(["agent", "Find bugs.\nReview only these files:\n- a.ts\n- b/c.ts"])
-    expect(aiReview({ agent: ["agent"], files: ["a.ts"] }).run).toEqual([
+    expect(createAiReviewCheck({ agent: ["agent"], files: ["a.ts"] }).run).toEqual([
       "agent",
       `${DEFAULT_PROMPT}\nReview only these files:\n- a.ts`,
     ])
@@ -121,25 +125,27 @@ describe("aiReview: the check it builds", () => {
   })
 
   it("adds no file list for an empty `files`", () => {
-    expect(aiReview({ agent: ["agent"], prompt: "Find bugs.", files: [] }).run).toEqual([
+    expect(createAiReviewCheck({ agent: ["agent"], prompt: "Find bugs.", files: [] }).run).toEqual([
       "agent",
       "Find bugs.",
     ])
   })
 
   it("hands the agent the path of a `{ file }` prompt, appended or at {prompt}", () => {
-    expect(aiReview({ agent: ["agent"], prompt: { file: "review.txt" } }).run).toEqual([
+    expect(createAiReviewCheck({ agent: ["agent"], prompt: { file: "review.txt" } }).run).toEqual([
       "agent",
       "review.txt",
     ])
     expect(
-      aiReview({ agent: ["agent", "--prompt-file", "{prompt}", "-q"], prompt: { file: "r.md" } })
-        .run,
+      createAiReviewCheck({
+        agent: ["agent", "--prompt-file", "{prompt}", "-q"],
+        prompt: { file: "r.md" },
+      }).run,
     ).toEqual(["agent", "--prompt-file", "r.md", "-q"])
   })
 
   it("passes credentials that have a value through `env`, never through the command line", () => {
-    const check = aiReview({
+    const check = createAiReviewCheck({
       agent: ["agent", "{prompt}"],
       credentials: { API_KEY: "s3cret-value", OTHER: "x2", UNSET: undefined, EMPTY: "" },
     })
@@ -148,21 +154,23 @@ describe("aiReview: the check it builds", () => {
   })
 
   it("sets `cwd` and `timeoutMs` when given", () => {
-    const check = aiReview({ agent: ["agent"], cwd: "packages/app", timeoutMs: 5000 })
+    const check = createAiReviewCheck({ agent: ["agent"], cwd: "packages/app", timeoutMs: 5000 })
     expect(check.cwd).toBe("packages/app")
     expect(check.timeoutMs).toBe(5000)
     expect(Object.keys(check).sort()).toEqual(["cwd", "env", "policy", "run", "timeoutMs"])
   })
 })
 
-describe("aiReview: misconfiguration", () => {
+describe("createAiReviewCheck: misconfiguration", () => {
   it.each([-0.01, 1.01, Number.NaN, "0.5"])(
     "fails before reading the output when errorThreshold is %s",
     async (errorThreshold) => {
       const result = await output(reply(), { errorThreshold: errorThreshold as number })
       expect(result).toEqual({
         outcome: "fail",
-        rationale: "aiReview is misconfigured:\n- errorThreshold must be a number from 0 to 1",
+        fix: expect.anything() as unknown,
+        rationale:
+          "createAiReviewCheck is misconfigured:\n- errorThreshold must be a number from 0 to 1",
       })
     },
   )
@@ -174,8 +182,9 @@ describe("aiReview: misconfiguration", () => {
     } as unknown as AiReviewReply
     expect(await output("not json", { fallback })).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
-        "aiReview is misconfigured:",
+        "createAiReviewCheck is misconfigured:",
         "- fallback.summary.score must be a number from 0 to 1",
         "- fallback.findings[0].rule must be a string",
       ].join("\n"),
@@ -190,8 +199,9 @@ describe("aiReview: misconfiguration", () => {
     })
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
-        "aiReview is misconfigured:",
+        "createAiReviewCheck is misconfigured:",
         "- errorThreshold must be a number from 0 to 1",
         "- files needs a string prompt; with { file } the agent reads its prompt from that file",
       ].join("\n"),
@@ -205,7 +215,7 @@ describe("aiReview: misconfiguration", () => {
   })
 })
 
-describe("aiReview: a process that did not run to its exit", () => {
+describe("createAiReviewCheck: a process that did not run to its exit", () => {
   it("reads ENOENT only from a spawn error: a completed run that carries the code is judged on its output", async () => {
     expect(await judge({ stdout: reply(finding("info", 0.4)), spawnErrorCode: "ENOENT" })).toEqual({
       outcome: "pass",
@@ -223,6 +233,7 @@ describe("aiReview: a process that did not run to its exit", () => {
     })
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "The AI reviewer could not be started: `claude` was not found. Install it, or change `agent`.",
     })
@@ -240,6 +251,7 @@ describe("aiReview: a process that did not run to its exit", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Reviewer could not be started: spawn agent EACCES.",
     })
   })
@@ -248,6 +260,7 @@ describe("aiReview: a process that did not run to its exit", () => {
     const result = await judge({ status: "timed_out", exitCode: null }, { label: "Claude" })
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "Claude did not finish: its process exceeded the configured timeout and was terminated.",
     })
@@ -262,7 +275,7 @@ describe("aiReview: a process that did not run to its exit", () => {
   })
 })
 
-describe("aiReview: reading the output", () => {
+describe("createAiReviewCheck: reading the output", () => {
   it("parses the whole output as JSON first", async () => {
     expect(await output(reply(finding("info", 0.4)))).toEqual({
       outcome: "pass",
@@ -317,6 +330,20 @@ describe("aiReview: reading the output", () => {
   it("trusts a well-formed reply even when the agent exits non-zero", async () => {
     const result = await judge({ stdout: reply(finding("error", 0.9)), exitCode: 1 })
     expect(result.outcome).toBe("fail")
+  })
+
+  it("keeps the review's own verdict when a failing review comes with a non-zero exit", async () => {
+    const result = await judge({ stdout: reply(finding("error", 0.9)), exitCode: 1 })
+    expect(result.rationale).not.toContain("exited")
+    expect(result.rationale).toContain("error-rule")
+  })
+
+  it("fails a passing review when the agent exited non-zero, naming the exit code", async () => {
+    expect(await judge({ stdout: reply(), exitCode: 2 })).toEqual({
+      outcome: "fail",
+      fix: expect.anything() as unknown,
+      rationale: "The AI reviewer exited 2 so this run has no review to trust.",
+    })
   })
 
   it("never slices JSON that parsed whole but is off-shape", async () => {
@@ -471,6 +498,12 @@ describe("aiReview: reading the output", () => {
     })
   })
 
+  it("links a failing review to its section of the guide", async () => {
+    expect((await output(reply(finding("error", 1)))).fix).toEqual({
+      docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#ai-review-checks",
+    })
+  })
+
   it("judges a custom fallback in place of the default", async () => {
     const blocking: AiReviewReply = {
       findings: [finding("error", 1, { rule: "no-review", file: "", reason: "no usable review" })],
@@ -478,6 +511,7 @@ describe("aiReview: reading the output", () => {
     }
     expect(await output("garbage", { fallback: blocking })).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
         `The AI reviewer's output could not be parsed (exit code 0): ${UNPARSED}. The fallback review applies.`,
         "1 error finding(s) at or above confidence 0.8:",
@@ -494,7 +528,7 @@ describe("aiReview: reading the output", () => {
   })
 })
 
-describe("aiReview: the policy", () => {
+describe("createAiReviewCheck: the policy", () => {
   it("fails on an error finding at the threshold, listing blocking findings, then advisory ones, never info", async () => {
     const stdout = reply(
       finding("warn", 0.9, { rule: "w", line: 2 }),
@@ -505,6 +539,7 @@ describe("aiReview: the policy", () => {
     )
     expect(await output(stdout)).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
         "2 error finding(s) at or above confidence 0.8:",
         "- src/a.ts [e1] error, confidence 0.8: a error reason",
@@ -564,7 +599,7 @@ describe("aiReview: the policy", () => {
   })
 })
 
-describe("aiReview: credentials", () => {
+describe("createAiReviewCheck: credentials", () => {
   it("turns a pass into a warn when a credential has no value, naming every such credential", async () => {
     const result = await output(reply(), {
       credentials: { SET: "set-value-1", MISSING: undefined, EMPTY: "" },
@@ -626,7 +661,7 @@ describe("aiReview: credentials", () => {
       'const f = { rule: "token", file: "", line: 0, severity: "info", score: 1, reason: ok ? "present" : "absent" }',
       "process.stdout.write(JSON.stringify({ findings: [f], summary: { score: 1 } }))",
     ].join("\n")
-    const check = aiReview({
+    const check = createAiReviewCheck({
       agent: [process.execPath, "-e", script],
       credentials: { AI_TOKEN: "tok-9f3a" },
     })

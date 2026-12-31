@@ -14,7 +14,7 @@
  * @param root - the fixture's isolated repository root.
  * @returns an environment object safe to pass as `execFileSync`'s/`spawnSync`'s `env`.
  */
-export function isolatedGitEnv(root: string): NodeJS.ProcessEnv {
+export function createIsolatedGitEnv(root: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_CEILING_DIRECTORIES: root }
   delete env.GIT_DIR
   delete env.GIT_WORK_TREE

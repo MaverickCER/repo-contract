@@ -7,11 +7,12 @@ import type { CheckDefinitionConfig } from "../../../src/types.js"
 import {
   AGENT_COMMAND,
   DIST_OUTPUT,
-  FACTORY_PRESETS,
+  getPresetFactoryName,
   PRESET_DEPENDENCIES,
   PUBLISHED_PACKAGE,
   NPM_LOCKFILE,
   NPM_SCRIPT,
+  OPT_IN,
   QUICK_START_BLOCK,
 } from "../../../bin/preset-catalog.mjs"
 
@@ -60,6 +61,7 @@ function expectedPackageCell(dependency: string | readonly string[] | null): str
   if (dependency === QUICK_START_BLOCK) return "none (a marked README block)"
   if (dependency === NPM_LOCKFILE) return "none (`package-lock.json`)"
   if (dependency === NPM_SCRIPT) return "none (the npm script you name)"
+  if (dependency === OPT_IN) return "none (opt-in)"
   return `\`${dependency}\``
 }
 
@@ -68,8 +70,9 @@ function expectedPackageCell(dependency: string | readonly string[] | null): str
  * Each value is itself the placeholder the table shows, so the comparison stays exact.
  */
 const REQUIRED_OPTIONS: Readonly<Record<string, unknown>> = {
-  aiReview: { agent: ["<agent>"] },
-  npmScript: { script: "<script>" },
+  createAiReviewCheck: { agent: ["<agent>"] },
+  createNpmScriptCheck: { script: "<script>" },
+  createCommandCheck: { id: "<id>", run: ["<run>"] },
 }
 
 /**
@@ -85,7 +88,7 @@ function presetDefinition(name: string): CheckDefinitionConfig {
 }
 
 /**
- * The command a preset runs, as GUIDE.md's "Wraps" column names it. `license` runs `node -e` with a
+ * The command a preset runs, as GUIDE.md's "Wraps" column names it. `createLicenseCheck()` runs `node -e` with a
  * launcher that starts licensee in-process, so the command it wraps is that package and the
  * arguments the launcher hands it.
  * @param run - A preset's `run`.
@@ -131,18 +134,18 @@ describe("GUIDE.md's preset table", () => {
     const shown = Object.fromEntries(guidePresetRows().map((row) => [row.name, row.packageCell]))
     const expected = Object.fromEntries(
       Object.entries(dependencies).map(([name, dependency]) => [
-        name,
+        getPresetFactoryName(name),
         expectedPackageCell(dependency),
       ]),
     )
     expect(shown).toEqual(expected)
   })
 
-  it("writes `name(options?)` for exactly the factory presets bin/preset-catalog.mjs lists", () => {
-    const factories = guidePresetRows()
-      .filter((row) => row.factory)
+  it("writes every preset as a call, because every preset is a factory", () => {
+    const bare = guidePresetRows()
+      .filter((row) => !row.factory)
       .map((row) => row.name)
-    expect(factories.sort()).toEqual([...FACTORY_PRESETS].sort())
+    expect(bare).toEqual([])
   })
 
   it("writes `name(options)`, with no `?`, for exactly the presets that require an option", () => {
@@ -151,7 +154,7 @@ describe("GUIDE.md's preset table", () => {
     )
     expect(shown.sort()).toEqual(Object.keys(REQUIRED_OPTIONS).sort())
     const unknown = guidePresetRows().filter(
-      (row) => row.parameter !== undefined && !["options", "options?"].includes(row.parameter),
+      (row) => row.parameter !== undefined && !["", "options", "options?"].includes(row.parameter),
     )
     expect(unknown).toEqual([])
   })
@@ -184,14 +187,15 @@ describe("GUIDE.md's preset table", () => {
 })
 
 describe("GUIDE.md's AI review checks section", () => {
-  it("shows the JSON example the aiReview preset's default prompt sends", () => {
+  it("shows the JSON example the createAiReviewCheck preset's default prompt sends", () => {
     const guide = readFileSync(path.join(root, "GUIDE.md"), "utf8")
     const section = guide.slice(
       guide.indexOf("\n## AI review checks"),
       guide.indexOf("\n## Presets"),
     )
     const shown = /```json\n([\s\S]*?)```/.exec(section)?.[1] ?? ""
-    const prompt = (presets.aiReview({ agent: ["agent"] }).run as readonly string[])[1] ?? ""
+    const prompt =
+      (presets.createAiReviewCheck({ agent: ["agent"] }).run as readonly string[])[1] ?? ""
     // The example runs from the prompt's first `{` to the `}` that ends its own line.
     const sent = prompt.slice(prompt.indexOf("{"), prompt.lastIndexOf("}\n") + 1)
     expect(JSON.parse(shown)).toEqual(JSON.parse(sent))

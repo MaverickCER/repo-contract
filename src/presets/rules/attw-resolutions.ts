@@ -1,3 +1,5 @@
+import { getIsObject } from "../../parsing/get-is-object.js"
+
 /** A module resolution attw judges a package under. */
 export type AttwResolutionKind = "node10" | "node16-cjs" | "node16-esm" | "bundler"
 
@@ -22,7 +24,7 @@ export function checkResolutionKinds(
   const unknown = kinds.find((kind) => !RESOLUTION_KINDS.includes(kind))
   if (unknown !== undefined) {
     throw new RangeError(
-      `arethetypeswrong: ignoreResolutions accepts "node10", "node16-cjs", "node16-esm" and "bundler", got ${JSON.stringify(unknown)}.`,
+      `createArethetypeswrongCheck: ignoreResolutions accepts "node10", "node16-cjs", "node16-esm" and "bundler", got ${JSON.stringify(unknown)}.`,
     )
   }
   return kinds
@@ -40,9 +42,9 @@ export function dropResolutionProblems(
   report: unknown,
   kinds: readonly AttwResolutionKind[],
 ): unknown {
-  if (kinds.length === 0 || typeof report !== "object" || report === null) return report
-  const problems = (report as { problems?: unknown }).problems
-  if (typeof problems !== "object" || problems === null) return report
+  if (kinds.length === 0 || !getIsObject(report)) return report
+  const { problems } = report
+  if (!getIsObject(problems)) return report
 
   const ignored = new Set<unknown>(kinds)
   const kept: Record<string, unknown> = {}
@@ -53,10 +55,7 @@ export function dropResolutionProblems(
       continue
     }
     const remaining = group.filter(
-      (problem: unknown) =>
-        typeof problem !== "object" ||
-        problem === null ||
-        !ignored.has((problem as { resolutionKind?: unknown }).resolutionKind),
+      (problem: unknown) => !getIsObject(problem) || !ignored.has(problem.resolutionKind),
     )
     if (remaining.length > 0) kept[kind] = remaining
   }

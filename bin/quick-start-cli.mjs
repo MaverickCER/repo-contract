@@ -9,6 +9,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { checkDirectory } from "./cli-options.mjs"
+import { ownErrorCode } from "./fs-present.mjs"
 
 export const QUICK_START_USAGE = `Usage: repo-contract quick-start [options]
 
@@ -43,7 +44,6 @@ const INSTALLERS = new Map([
   ["npm", new Set(["install", "i", "add"])],
   ["pnpm", new Set(["add", "install", "i"])],
   ["yarn", new Set(["add"])],
-  ["bun", new Set(["add", "install", "i"])],
 ])
 const TAIL_LINES = 20
 
@@ -173,7 +173,7 @@ function tail(output) {
  * @returns {Promise<object>} The report, without `schemaVersion` and `readme`.
  */
 async function runIn(input) {
-  const { dir, work, commands, packageName, exec, shell, now, timeoutMs } = input
+  const { dir, work, commands, packageName, exec, shell, getNow, timeoutMs } = input
   const packDir = path.join(work, "tarball")
   const project = path.join(work, "project")
   await mkdir(packDir)
@@ -192,17 +192,17 @@ async function runIn(input) {
   if (plan.installs === 0) {
     return {
       state: "no-install",
-      message: `no command installs ${packageName} with npm, pnpm, yarn or bun, so the quick start would not run the packed tarball.`,
+      message: `no command installs ${packageName} with npm, pnpm or yarn, so the quick start would not run the packed tarball.`,
     }
   }
   await writeFile(
     path.join(project, "package.json"),
     `${JSON.stringify({ name: "quick-start", version: "1.0.0" }, null, 2)}\n`,
   )
-  const deadline = now() + timeoutMs
+  const deadline = getNow() + timeoutMs
   const ran = []
   for (const command of plan.commands) {
-    const started = now()
+    const started = getNow()
     const remaining = deadline - started
     const result =
       remaining > 0
@@ -212,7 +212,7 @@ async function runIn(input) {
       command,
       exitCode: result.exitCode,
       timedOut: result.timedOut,
-      durationMs: now() - started,
+      durationMs: getNow() - started,
     })
     if (result.timedOut || result.exitCode !== 0) {
       return { state: "failed", commands: ran, output: tail(result.output) }
@@ -249,7 +249,7 @@ function render(report, timeoutMs) {
  * @param {Function} input.exec - Runs a program with arguments: `{ exitCode, stdout, stderr }`.
  * @param {Function} input.shell - Runs one command line in a shell with a time limit:
  *   `{ exitCode, timedOut, output }`.
- * @param {() => number} input.now - The current time in milliseconds.
+ * @param {() => number} input.getNow - The current time, in epoch milliseconds.
  * @returns {Promise<number>} The exit status.
  */
 export async function runQuickStart(input) {
@@ -316,13 +316,18 @@ async function quickStartReport(input) {
       packageName,
       exec: input.exec,
       shell: input.shell,
-      now: input.now,
+      getNow: input.getNow,
       timeoutMs: options.timeoutMs,
     })
   } finally {
-    // Best effort: Windows can hold a file a just-ended process wrote, and the OS reaps tmpdir.
+    // Best effort: Windows can hold a file a just-ended process wrote, and the OS reaps tmpdir. A folder left behind
+    // is named on stderr, with the system's code, so it can be removed by hand; the exit status stays the report's.
     await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(
-      () => undefined,
+      (error) => {
+        input.stderr(
+          `repo-contract quick-start: could not remove the temporary folder ${work} (${ownErrorCode(error) ?? "UNKNOWN"}); remove it by hand.\n`,
+        )
+      },
     )
   }
 }

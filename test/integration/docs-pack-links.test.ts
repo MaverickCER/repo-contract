@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { listPublishedFiles } from "../helpers/published-files.js"
 
 /**
  * The README and every document it links to are read from `node_modules`, from the published tarball and
@@ -11,32 +11,6 @@ import { describe, expect, it } from "vitest"
  * examples, workflows) must be an absolute URL.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
-
-interface PackResult {
-  files: { path: string }[]
-}
-
-function publishedFiles(): string[] {
-  const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-    cwd: root,
-    encoding: "utf8",
-    shell: process.platform === "win32",
-    // stderr stays visible so a failing `npm pack` explains itself.
-    stdio: ["ignore", "pipe", "inherit"],
-    // npm colours its JSON when the runner forces colour on, which is not parseable.
-    env: {
-      ...process.env,
-      NO_COLOR: "1",
-      FORCE_COLOR: "0",
-      npm_config_color: "false",
-      npm_config_ignore_scripts: "true",
-    },
-  })
-  // Whatever else printed first (a lifecycle script, a notice), the report is the last JSON array.
-  const start = output.lastIndexOf("\n[\n")
-  const [result] = JSON.parse(start === -1 ? output : output.slice(start + 1)) as PackResult[]
-  return (result?.files ?? []).map((file) => file.path)
-}
 
 /** The link target with percent-encoding decoded, or `undefined` when the encoding is malformed. */
 function decodeTarget(target: string): string | undefined {
@@ -49,7 +23,50 @@ function decodeTarget(target: string): string | undefined {
 
 const LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)|^ {0,3}\[[^\]]+\]:\s*(\S+)/g
 
-/** Relative link targets (anchor stripped) with the 1-based line they appear on; code fences are skipped. */
+/**
+ * CommonMark code spans: a run of backticks opens one, and the next run of the same length closes
+ * it. Markdown makes no link inside a span, so each span is blanked to spaces of the same length.
+ * A run with no matching closer stays as text.
+ * @param text - One line of Markdown.
+ * @returns The line with every code span blanked.
+ */
+function withoutCodeSpans(text: string): string {
+  let out = ""
+  let index = 0
+  while (index < text.length) {
+    if (text[index] !== "`") {
+      out += text.charAt(index)
+      index += 1
+      continue
+    }
+    let run = 0
+    while (text[index + run] === "`") run += 1
+    let close = -1
+    for (let at = index + run; at < text.length;) {
+      if (text[at] !== "`") {
+        at += 1
+        continue
+      }
+      let length = 0
+      while (text[at + length] === "`") length += 1
+      if (length === run) {
+        close = at
+        break
+      }
+      at += length
+    }
+    if (close === -1) {
+      out += text.slice(index, index + run)
+      index += run
+      continue
+    }
+    out += " ".repeat(close + run - index)
+    index = close + run
+  }
+  return out
+}
+
+/** Relative link targets (anchor stripped) with the 1-based line they appear on; code fences and code spans are skipped. */
 function relativeLinks(markdown: string): { line: number; target: string }[] {
   const links: { line: number; target: string }[] = []
   // CommonMark: a fence opens with three or more backticks or tildes and closes only with the same
@@ -70,7 +87,7 @@ function relativeLinks(markdown: string): { line: number; target: string }[] {
       fence = { char: opener.slice(0, 1), length: opener.length }
       continue
     }
-    for (const match of text.matchAll(LINK)) {
+    for (const match of withoutCodeSpans(text).matchAll(LINK)) {
       const target = (match[1] ?? match[2] ?? "").split("#")[0] ?? ""
       if (target === "" || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("//")) continue
       links.push({ line: index + 1, target })
@@ -116,10 +133,20 @@ describe("relativeLinks", () => {
     ])
     expect(relativeLinks("    [code]: ./code.md")).toEqual([])
   })
+  it("reads no link inside a code span, and still reads one beside it", () => {
+    expect(relativeLinks("`[\"'](./chunk.js)` and [real](./real.md)")).toEqual([
+      { line: 1, target: "./real.md" },
+    ])
+    expect(relativeLinks("``a ` [x](./in.md)`` [y](./out.md)")).toEqual([
+      { line: 1, target: "./out.md" },
+    ])
+    // A backtick run with no closing run of the same length is plain text, not a span.
+    expect(relativeLinks("` [z](./z.md)")).toEqual([{ line: 1, target: "./z.md" }])
+  })
 })
 
 describe("published documentation links", () => {
-  const published = publishedFiles()
+  const published = listPublishedFiles(root)
   const documents = published.filter((file) => file.endsWith(".md"))
 
   it("publishes a meaningful number of documents", () => {
@@ -137,7 +164,9 @@ describe("published documentation links", () => {
     const unexpected = documents.filter(
       (file) =>
         !file.startsWith("node_modules/") &&
-        !/^(?:[^/]+\.md|(?:specs|skills|benchmarks|examples|docs\/api-report)\/.+\.md)$/.test(file),
+        !/^(?:[^/]+\.md|docs\/(?:concepts|errors)\.md|(?:specs|skills|benchmarks|examples|docs\/(?:api-report|compare|migrations|recipes))\/.+\.md)$/.test(
+          file,
+        ),
     )
     expect(
       unexpected,

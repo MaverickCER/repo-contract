@@ -146,7 +146,7 @@ export function evaluateLintPolicy({
   return { outcome: "fail", rationale: sections.join("\n") }
 }
 
-export const lint: CheckDefinitionConfig = {
+export const LINT_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/check-lint.mjs"],
   output: { format: "json" },
   policy: ({ result }) => {

@@ -1,13 +1,23 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import { getIsObject } from "../parsing/get-is-object.js"
+import { requiringExit } from "./shared/tool-run.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
+import { ownOptions } from "./rules/option-checks.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { ownFields } from "../parsing/own-fields.js"
 
-/** Options accepted by {@link quickStart}. */
+/** Options accepted by {@link createQuickStartCheck}. */
 export interface QuickStartOptions {
-  /** The Markdown file that holds the marked quick start, relative to the working directory. Defaults to `"README.md"`. */
+  /**
+   * The Markdown file that holds the marked quick start, relative to the working directory. Defaults to `"README.md"`.
+   * @defaultValue `"README.md"`
+   */
   readonly readme?: string
-  /** Time all of the quick start's commands together may take, in milliseconds. Defaults to `300000` (five minutes). */
+  /**
+   * Time all of the quick start's commands together may take, in milliseconds. Defaults to `300000` (five minutes).
+   * @defaultValue `300000` (five minutes)
+   */
   readonly timeoutMs?: number
 }
 
@@ -39,14 +49,12 @@ type QuickStartReport =
  * @param value - one parsed entry.
  * @returns `true` when it names a command and how it ended.
  */
-function isCommandResult(value: unknown): value is CommandResult {
-  // Parsed JSON is never `undefined`, and any other non-object fails the field checks below.
-  if (value === null) return false
-  const entry = value as Record<string, unknown>
+function getIsCommandResult(value: unknown): value is CommandResult {
   return (
-    typeof entry.command === "string" &&
-    (typeof entry.exitCode === "number" || entry.exitCode === null) &&
-    typeof entry.timedOut === "boolean"
+    getIsObject(value) &&
+    typeof value.command === "string" &&
+    (typeof value.exitCode === "number" || value.exitCode === null) &&
+    typeof value.timedOut === "boolean"
   )
 }
 
@@ -56,15 +64,13 @@ function isCommandResult(value: unknown): value is CommandResult {
  * @returns the report, or `undefined` when it is not well formed.
  */
 function readReport(value: unknown): QuickStartReport | undefined {
-  // Parsed JSON is never `undefined`, and any other non-object fails the field checks below.
-  if (value === null) return undefined
-  const report = value as Record<string, unknown>
-  const { readme, state, commands, output, message } = report
-  if (report.schemaVersion !== 1 || typeof readme !== "string") return undefined
+  if (!getIsObject(value)) return undefined
+  const { schemaVersion, readme, state, commands, output, message } = value
+  if (schemaVersion !== 1 || typeof readme !== "string") return undefined
   if (MESSAGE_STATES.has(state)) {
     return typeof message === "string" ? { state: "stopped", message } : undefined
   }
-  if (!Array.isArray(commands) || !commands.every(isCommandResult)) return undefined
+  if (!Array.isArray(commands) || !commands.every(getIsCommandResult)) return undefined
   if (state === "passed") return { state, readme, count: commands.length }
   const failed = commands.at(-1)
   return state === "failed" && failed !== undefined && typeof output === "string"
@@ -96,56 +102,70 @@ function howItEnded(command: CommandResult, timeoutMs: number): string {
  * @param options - configuration for this check; see {@link QuickStartOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
+ * @example
+ * ```ts
+ * import { createQuickStartCheck } from "repo-contract/presets"
+ *
+ * export const checks = {
+ *   "quick-start": createQuickStartCheck({ readme: "README.md" }),
+ * }
+ * ```
  * @beta
  */
-export function quickStart(options: QuickStartOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("quickStart", options)
+export function createQuickStartCheck(options: QuickStartOptions = {}): CheckDefinitionConfig {
+  options = ownOptions("createQuickStartCheck", options)
   const { readme = "README.md", timeoutMs = 300_000 } = options
 
-  return {
-    run: [
-      "repo-contract",
-      "quick-start",
-      "--json",
-      "--readme",
-      readme,
-      "--timeout",
-      String(timeoutMs),
-    ],
-    output: { format: "json" },
-    timeoutMs: timeoutMs + PACK_ALLOWANCE_MS,
-    policy: ({ result }): PolicyResult => {
-      const missing = checkDependencyInstalled(result, "repo-contract")
-      if (missing) return missing
+  return withFixOnFail(
+    {
+      run: [
+        "repo-contract",
+        "quick-start",
+        "--json",
+        "--readme",
+        readme,
+        "--timeout",
+        String(timeoutMs),
+      ],
+      output: { format: "json" },
+      timeoutMs: timeoutMs + PACK_ALLOWANCE_MS,
+      policy: requiringExit("repo-contract quick-start", [0], ({ result }): PolicyResult => {
+        const missing = checkDependencyInstalled(result, "repo-contract")
+        if (missing) return missing
 
-      const terminated = checkTerminatedAbnormally(result, "The quick-start command")
-      if (terminated) return terminated
+        const terminated = checkTerminatedAbnormally(result, "The quick-start command")
+        if (terminated) return terminated
 
-      if (!result.output?.success) {
+        if (!result.output?.success) {
+          return {
+            outcome: "fail",
+            rationale: `The quick-start command's output could not be parsed as JSON.\n${result.stderr.trim()}`,
+          }
+        }
+        const report = readReport(ownFields(result.output.value))
+        if (report === undefined) {
+          return {
+            outcome: "fail",
+            rationale: "The quick-start command produced an invalid report.",
+          }
+        }
+        if (report.state === "stopped") return { outcome: "fail", rationale: report.message }
+        if (report.state === "passed") {
+          return {
+            outcome: "pass",
+            rationale: `${report.readme}'s quick start ran ${String(report.count)} command(s) against the packed tarball in an empty project.`,
+          }
+        }
+        const output = report.output === "" ? "(none)" : report.output
         return {
           outcome: "fail",
-          rationale: `The quick-start command's output could not be parsed as JSON.\n${result.stderr.trim()}`,
+          rationale: [
+            `${report.readme}'s quick start failed at command ${String(report.count)}, \`${report.failed.command}\`: ${howItEnded(report.failed, timeoutMs)}. Its last output:`,
+            ...output.split("\n").map((line) => `  ${line}`),
+          ].join("\n"),
         }
-      }
-      const report = readReport(result.output.value)
-      if (report === undefined) {
-        return { outcome: "fail", rationale: "The quick-start command produced an invalid report." }
-      }
-      if (report.state === "stopped") return { outcome: "fail", rationale: report.message }
-      if (report.state === "passed") {
-        return {
-          outcome: "pass",
-          rationale: `${report.readme}'s quick start ran ${String(report.count)} command(s) against the packed tarball in an empty project.`,
-        }
-      }
-      const output = report.output === "" ? "(none)" : report.output
-      return {
-        outcome: "fail",
-        rationale: [
-          `${report.readme}'s quick start failed at command ${String(report.count)}, \`${report.failed.command}\`: ${howItEnded(report.failed, timeoutMs)}. Its last output:`,
-          ...output.split("\n").map((line) => `  ${line}`),
-        ].join("\n"),
-      }
+      }),
     },
-  }
+    guideFix("run-the-readmes-quick-start"),
+  )
 }

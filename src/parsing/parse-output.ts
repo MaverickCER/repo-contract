@@ -20,7 +20,7 @@ import { parseText } from "./parse-text.js"
  * @param format - which parser to dispatch to.
  * @param stdout - the check's raw stdout to parse.
  * @param checkId - identifies which check's output is being parsed, used in a thrown `StandardSchemaValidateThrewError`.
- * @param schema - an optional Standard Schema-compliant validator to run against a successful parse's value.
+ * @param schema - an optional Standard Schema-conforming validator to run against a successful parse's value.
  * @returns the parsed (and, if `schema` was supplied and validation succeeded, schema-transformed) output.
  */
 export async function parseOutput(

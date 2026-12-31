@@ -4,9 +4,10 @@
 // import keeps the two in step. A comment saying "matches vitest.config.ts"
 // could drift unnoticed.
 
-export const COVERAGE_THRESHOLDS = {
+// Frozen, as its declaration's readonly fields say: an importer cannot lower one for the others.
+export const COVERAGE_THRESHOLDS = Object.freeze({
   branches: 85,
   functions: 95,
   lines: 90,
   statements: 90,
-}
+})

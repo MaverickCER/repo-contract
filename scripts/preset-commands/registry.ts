@@ -27,7 +27,7 @@ export const PRESET_COMMAND_EXCEPTION_SCHEMA: ExceptionRegistrySchema<PresetComm
   {
     namespace: "preset-command:",
     metadataKeys: ["command"],
-    validateRecord(core, raw, index, errors) {
+    validateRecord({ core, raw, index, errors }) {
       const at = `exceptions[${String(index)}]`
       const { command } = raw
 

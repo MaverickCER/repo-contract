@@ -130,7 +130,7 @@ describe("loadCompilerOptions", () => {
           reason: "tsconfig",
           file: "tsconfig.json",
           to: "full",
-          detail: "extends './missing.json', which could not be read",
+          detail: "extends './missing.json', which does not exist",
         },
       })
     })
@@ -139,7 +139,7 @@ describe("loadCompilerOptions", () => {
       expect(await load({ "tsconfig.json": '{ "extends": "@tsconfig/node22" }' })).toMatchObject({
         because: {
           reason: "tsconfig",
-          detail: "extends '@tsconfig/node22', which could not be read",
+          detail: "extends '@tsconfig/node22', which does not exist",
         },
       })
     })
@@ -150,13 +150,47 @@ describe("loadCompilerOptions", () => {
       ).toMatchObject({ because: { file: "base.json", detail: "could not be parsed" } })
     })
 
+    it("widens, naming the file and code, when a config exists but cannot be read", async () => {
+      const files: Record<string, string> = { "tsconfig.json": '{ "extends": "./base.json" }' }
+      const loaded = await loadCompilerOptions({
+        ts,
+        readFile: async (path) => {
+          if (path === "base.json") throw Object.assign(new Error("denied"), { code: "EACCES" })
+          return files[path]
+        },
+      })
+      expect(loaded).toEqual({
+        because: {
+          reason: "read-failed",
+          file: "base.json",
+          to: "full",
+          detail: "could not be read (EACCES)",
+        },
+      })
+    })
+
+    it("widens, rather than using defaults, when the default tsconfig exists but cannot be read", async () => {
+      const loaded = await loadCompilerOptions({
+        ts,
+        readFile: () => Promise.reject(Object.assign(new Error("denied"), { code: "EIO" })),
+      })
+      expect(loaded).toEqual({
+        because: {
+          reason: "read-failed",
+          file: "tsconfig.json",
+          to: "full",
+          detail: "could not be read (EIO)",
+        },
+      })
+    })
+
     it("reports a file that was asked for but is missing", async () => {
       expect(await load({}, "tsconfig.app.json")).toEqual({
         because: {
           reason: "tsconfig",
           file: "tsconfig.app.json",
           to: "full",
-          detail: "could not be read",
+          detail: "does not exist",
         },
       })
     })

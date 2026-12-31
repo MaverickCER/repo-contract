@@ -4,7 +4,7 @@
 // stdout and diagnostics to stderr. Exit 0 when the config loaded, 1 when it could not, 2 for a
 // usage error.
 
-import { existsSync } from "node:fs"
+import { getHasPath } from "./fs-present.mjs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { checkDirectory, commandDirectory, messageOf, parseCommandOptions } from "./cli-options.mjs"
@@ -129,14 +129,14 @@ export async function runExplain(input) {
     const directoryProblem = checkDirectory(root)
     if (directoryProblem !== undefined) throw new ExplainError(directoryProblem)
     const name =
-      options.config ?? DEFAULT_CONFIGS.find((candidate) => existsSync(path.join(root, candidate)))
+      options.config ?? DEFAULT_CONFIGS.find((candidate) => getHasPath(path.join(root, candidate)))
     if (name === undefined) {
       throw new ExplainError(
         `no ${DEFAULT_CONFIGS.slice(0, -1).join(", ")} or ${DEFAULT_CONFIGS.at(-1)} in ${root}. Name one with --config, or run \`repo-contract init --preset <tier>\`.`,
       )
     }
     const file = path.resolve(root, name)
-    if (!existsSync(file)) throw new ExplainError(`${name} does not exist.`)
+    if (!getHasPath(file)) throw new ExplainError(`${name} does not exist.`)
 
     let loaded
     try {

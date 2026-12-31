@@ -5,9 +5,13 @@
 //
 // Two checks:
 //   1. Every *.test.ts file under test/ belongs to exactly one of the four
-//      category directories.
+//      categories, by the directories each category owns.
 //   2. Each category's vitest config `include` array only references that
-//      category's directory.
+//      category's directories.
+//
+// `unit` also owns two folders the fleet shares between packages: test/helpers (each shared helper
+// sits beside its own test) and test/meta (meta tests copied byte for byte from the fleet reference,
+// such as skip-list.test.ts). Keeping their fleet paths lets each copy be diffed against its reference.
 //
 // Invoked by scripts/check-architecture.mjs as a second, clearly separate
 // section of the `architecture` check's evidence. Test-category boundaries
@@ -17,15 +21,25 @@
 
 import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
+import { getIsMain } from "./is-main.mjs"
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 const CATEGORY_DIRS = {
-  unit: "test/unit",
-  integration: "test/integration",
-  property: "test/property",
-  e2e: "test/e2e",
+  unit: ["test/unit", "test/helpers", "test/meta"],
+  integration: ["test/integration"],
+  property: ["test/property"],
+  e2e: ["test/e2e"],
+}
+
+/**
+ * @param {readonly string[]} dirs - a category's directories.
+ * @returns {string} them for a message: `a/`, `a/ or b/`, `a/, b/ or c/`.
+ */
+function describeDirs(dirs) {
+  const named = dirs.map((dir) => `${dir}/`)
+  return named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} or ${named.at(-1)}`
 }
 
 function walkTestFiles(root) {
@@ -51,7 +65,9 @@ function checkFileOwnership(files) {
   const violations = []
 
   for (const file of files) {
-    const owners = Object.entries(CATEGORY_DIRS).filter(([, dir]) => file.startsWith(`${dir}/`))
+    const owners = Object.entries(CATEGORY_DIRS).filter(([, dirs]) =>
+      dirs.some((dir) => file.startsWith(`${dir}/`)),
+    )
 
     if (owners.length !== 1) {
       violations.push(
@@ -66,7 +82,7 @@ function checkFileOwnership(files) {
 function checkConfigIncludes(root) {
   const violations = []
 
-  for (const [name, dir] of Object.entries(CATEGORY_DIRS)) {
+  for (const [name, dirs] of Object.entries(CATEGORY_DIRS)) {
     const configPath = path.join(root, `vitest.${name}.config.ts`)
     const text = readFileSync(configPath, "utf8")
     const match = /include:\s*\[([^\]]*)\]/.exec(text)
@@ -87,9 +103,9 @@ function checkConfigIncludes(root) {
       // A `..` segment lets a pattern that *starts* with `${dir}/` still climb
       // back out (`test/unit/../integration/**`), so reject traversal outright.
       const escapesViaTraversal = pattern.split("/").includes("..")
-      if (escapesViaTraversal || !pattern.startsWith(`${dir}/`)) {
+      if (escapesViaTraversal || !dirs.some((dir) => pattern.startsWith(`${dir}/`))) {
         violations.push(
-          `vitest.${name}.config.ts's "include" pattern "${pattern}" does not stay within ${dir}/`,
+          `vitest.${name}.config.ts's "include" pattern "${pattern}" does not stay within ${describeDirs(dirs)}`,
         )
       }
     }
@@ -116,7 +132,7 @@ export function checkTestBoundaries(root = DEFAULT_ROOT) {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const result = checkTestBoundaries()
 
   if (!result.ok) {

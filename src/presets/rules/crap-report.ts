@@ -1,3 +1,4 @@
+import { getIsObject } from "../../parsing/get-is-object.js"
 import type { PolicyResult } from "../../types.js"
 import { shownValue } from "./option-checks.js"
 
@@ -17,6 +18,12 @@ interface ScoredFunction extends CrapFunction {
 }
 
 const FIX = "Split each function or cover its branches."
+
+/**
+ * @param value - a reported score.
+ * @returns whether it is a number other than NaN and the infinities.
+ */
+const getIsFiniteNumber = (value: unknown): value is number => Number.isFinite(value)
 
 /**
  * @param fn - one reported function.
@@ -44,10 +51,7 @@ export function evaluateCrapReport(
   limits: { readonly threshold: number; readonly maxComplexity: number },
 ): PolicyResult {
   const { threshold, maxComplexity } = limits
-  const listed: unknown =
-    typeof report === "object" && report !== null
-      ? (report as { functions?: unknown }).functions
-      : undefined
+  const listed = getIsObject(report) ? report.functions : undefined
   if (!Array.isArray(listed)) {
     return {
       outcome: "fail",
@@ -55,19 +59,23 @@ export function evaluateCrapReport(
     }
   }
   const entries: readonly unknown[] = listed
-  if (!entries.every((entry) => typeof entry === "object" && entry !== null)) {
-    return {
-      outcome: "fail",
-      rationale: "crap4ts produced an invalid report: a function entry is not an object.",
+  // An unreadable score is an unjudged function; leaving it out could hide one above a ceiling.
+  const scored: ScoredFunction[] = []
+  const unreadable: CrapFunction[] = []
+  for (const entry of entries) {
+    if (!getIsObject(entry)) {
+      return {
+        outcome: "fail",
+        rationale: "crap4ts produced an invalid report: a function entry is not an object.",
+      }
+    }
+    const { file, name, startLine, complexity, crap } = entry
+    if (getIsFiniteNumber(crap) && getIsFiniteNumber(complexity)) {
+      scored.push({ file, name, startLine, complexity, crap })
+    } else {
+      unreadable.push({ file, name, startLine, complexity, crap })
     }
   }
-  const functions = entries as readonly CrapFunction[]
-
-  // An unreadable score is an unjudged function; leaving it out could hide one above a ceiling.
-  // `Number.isFinite` is false for anything that is not a number, so it needs no type guard.
-  const unreadable = functions.filter(
-    (fn) => !Number.isFinite(fn.crap) || !Number.isFinite(fn.complexity),
-  )
   if (unreadable.length > 0) {
     return {
       outcome: "fail",
@@ -81,8 +89,6 @@ export function evaluateCrapReport(
       ].join("\n"),
     }
   }
-  const scored = functions as readonly ScoredFunction[]
-
   const overCrap = scored.filter((fn) => fn.crap > threshold).sort((a, b) => b.crap - a.crap)
   const overComplexity = scored
     .filter((fn) => fn.complexity > maxComplexity)
@@ -126,7 +132,9 @@ export function checkCrapLimits(limits: {
 }): { readonly threshold: number; readonly maxComplexity: number } {
   for (const [name, value] of Object.entries(limits)) {
     if (!(Number.isFinite(value) && value > 0)) {
-      throw new RangeError(`crap: ${name} must be a number above 0, got ${shownValue(value)}.`)
+      throw new RangeError(
+        `createCrapCheck: ${name} must be a number above 0, got ${shownValue(value)}.`,
+      )
     }
   }
   return limits

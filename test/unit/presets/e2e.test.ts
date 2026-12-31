@@ -1,43 +1,51 @@
 import { describe, expect, it } from "vitest"
-import { e2e } from "../../../src/presets/e2e.js"
+import { createE2eCheck } from "../../../src/presets/e2e.js"
 import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
+
+/** A well-formed entry; each malformed case below breaks one field of it. */
+const SPEC = { title: "t", ok: false, tests: [] }
 
 describe("e2e preset", () => {
   it("shells out to playwright test --reporter=json", () => {
-    expect(e2e.run).toEqual(["playwright", "test", "--reporter=json"])
-    expect(e2e.output).toEqual({ format: "json" })
+    expect(createE2eCheck().run).toEqual(["playwright", "test", "--reporter=json"])
+    expect(createE2eCheck().output).toEqual({ format: "json" })
   })
 
   it("fails with an actionable message when @playwright/test is not installed", async () => {
-    const result = await e2e.policy(fakeContext(enoentEvidence("playwright")))
+    const result = await createE2eCheck().policy(fakeContext(enoentEvidence("playwright")))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("`@playwright/test`")
   })
 
   it("fails when output could not be parsed as JSON", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "bad" } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright output could not be parsed as JSON.",
     })
   })
 
   it("fails when output is entirely absent (not just success: false)", async () => {
-    const result = await e2e.policy(fakeContext(fakeCheckEvidence({ output: undefined })))
+    const result = await createE2eCheck().policy(
+      fakeContext(fakeCheckEvidence({ output: undefined })),
+    )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright output could not be parsed as JSON.",
     })
   })
 
   it("fails when stats is missing from an otherwise-parsed report", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: {} } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright produced invalid JSON report data.",
     })
   })
@@ -46,17 +54,81 @@ describe("e2e preset", () => {
     ["null", null],
     ["a primitive", 42],
   ])("fails without throwing when the parsed value is %s", async (_label, value) => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
+      rationale: "Playwright produced invalid JSON report data.",
+    })
+  })
+
+  it.each([
+    ["suites is not a list", {}],
+    ["a suite is null", [null]],
+    ["a suite has no title", [{ specs: [] }]],
+    ["a suite's specs is not a list", [{ title: "s", specs: {} }]],
+    ["a spec is null", [{ title: "s", specs: [null] }]],
+    ["a spec's ok is text", [{ title: "s", specs: [{ ...SPEC, ok: "no" }] }]],
+    ["a spec has no title", [{ title: "s", specs: [{ ...SPEC, title: undefined }] }]],
+    ["a spec's line is text", [{ title: "s", specs: [{ ...SPEC, line: "3" }] }]],
+    ["a spec's file is a number", [{ title: "s", specs: [{ ...SPEC, file: 3 }] }]],
+    ["a test is null", [{ title: "s", specs: [{ ...SPEC, tests: [null] }] }]],
+    [
+      "a test's results is not a list",
+      [
+        {
+          title: "s",
+          specs: [{ ...SPEC, tests: [{ results: 1 }] }],
+        },
+      ],
+    ],
+    [
+      "a result is null",
+      [
+        {
+          title: "s",
+          specs: [{ ...SPEC, tests: [{ results: [null] }] }],
+        },
+      ],
+    ],
+    [
+      "an error message is a number",
+      [
+        {
+          title: "s",
+          specs: [
+            {
+              ...SPEC,
+              tests: [{ results: [{ error: { message: 5 } }] }],
+            },
+          ],
+        },
+      ],
+    ],
+    ["a nested suite is null", [{ title: "s", specs: [], suites: [null] }]],
+  ])("fails without throwing when %s", async (_label, suites) => {
+    const result = await createE2eCheck().policy(
+      fakeContext(
+        fakeCheckEvidence({
+          output: {
+            format: "json",
+            success: true,
+            value: { stats: { expected: 0, unexpected: 1, flaky: 0, skipped: 0 }, suites },
+          },
+        }),
+      ),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright produced invalid JSON report data.",
     })
   })
 
   it("passes when unexpected and flaky are both 0", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -77,7 +149,7 @@ describe("e2e preset", () => {
     ["no test matched", 0, "Playwright ran 0 tests (0 skipped)."],
     ["every test was skipped", 3, "Playwright ran 0 tests (3 skipped)."],
   ])("fails (not passes) when %s: 0 tests ran", async (_label, skipped, prefix) => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -90,12 +162,13 @@ describe("e2e preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: `${prefix} Check that testDir/testMatch, --grep and --project select the intended tests.`,
     })
   })
 
   it("reports 0 skipped when a 0-test report has no numeric skipped counter", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -111,7 +184,7 @@ describe("e2e preset", () => {
   })
 
   it("passes when only a flaky-free single test ran (the 0-test guard counts every run test)", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -130,7 +203,7 @@ describe("e2e preset", () => {
     ["equal expected and flaky counts", { expected: 1, unexpected: 0, flaky: 1 }, "warn"],
     ["only flaky tests", { expected: 0, unexpected: 0, flaky: 1 }, "warn"],
   ])("does not treat a report with %s as a 0-test run", async (_label, counts, outcome) => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -146,7 +219,7 @@ describe("e2e preset", () => {
   })
 
   it("fails as invalid data when stats.expected is not a number", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -159,12 +232,13 @@ describe("e2e preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright produced invalid JSON report data.",
     })
   })
 
   it("warns when unexpected is 0 but flaky is greater than 0", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -185,7 +259,7 @@ describe("e2e preset", () => {
     // A data inconsistency by construction (stats say 1 unexpected, but no
     // spec in the tree is actually !ok): proves collectFailingSpecs
     // genuinely starts from an empty list, not a placeholder.
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -198,6 +272,7 @@ describe("e2e preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright reported 1 unexpected failure(s):",
     })
   })
@@ -231,7 +306,7 @@ describe("e2e preset", () => {
         },
       ],
     }
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
 
@@ -261,7 +336,7 @@ describe("e2e preset", () => {
         },
       ],
     }
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
 
@@ -291,7 +366,7 @@ describe("e2e preset", () => {
         },
       ],
     }
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
 
@@ -305,7 +380,7 @@ describe("e2e preset", () => {
   })
 
   it("treats a report with no suites field at all as zero failing specs, not a throw", async () => {
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -318,6 +393,7 @@ describe("e2e preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Playwright reported 1 unexpected failure(s):",
     })
   })
@@ -339,7 +415,7 @@ describe("e2e preset", () => {
         },
       ],
     }
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
     expect(result.rationale).toBe(
@@ -371,7 +447,7 @@ describe("e2e preset", () => {
         },
       ],
     }
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
 
@@ -389,7 +465,7 @@ describe("e2e preset", () => {
         },
       ],
     }
-    const result = await e2e.policy(
+    const result = await createE2eCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value: report } })),
     )
 

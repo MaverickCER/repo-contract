@@ -1,10 +1,15 @@
+import path from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { passWhenPrivate } from "../../../src/tiers/not-applicable.js"
 import type { CheckDefinitionConfig } from "../../../src/types.js"
 import { fakeCheckEvidence, fakeContext } from "../presets/fixtures.js"
 
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
-vi.mock("node:fs/promises", () => ({ readFile }))
+// The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
+vi.mock("node:fs/promises", async () => {
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, open: openOver(readFile), realpath: realpathOver }
+})
 
 const WRAPPED_RESULT = { outcome: "fail", rationale: "publint found 2 problems." } as const
 
@@ -37,10 +42,20 @@ describe("R1 passWhenPrivate", () => {
   it("passes as not applicable when package.json says private: true", async () => {
     expect(await judge(JSON.stringify({ name: "app", private: true }))).toEqual({
       outcome: "pass",
+      skipped: true,
       rationale:
         'Packaging is not applicable: package.json sets "private": true, so the package is never published.',
     })
     expect(readFile).toHaveBeenCalledWith("package.json", "utf8")
+  })
+
+  it("reads package.json under the check's cwd when the check sets one", async () => {
+    readFile.mockResolvedValue(JSON.stringify({ private: true }))
+    const result = await passWhenPrivate("Packaging", wrapped).policy(
+      fakeContext(fakeCheckEvidence({ cwd: "packages/app" })),
+    )
+    expect(result.outcome).toBe("pass")
+    expect(readFile).toHaveBeenCalledWith(path.join("packages/app", "package.json"), "utf8")
   })
 
   it("runs the wrapped policy when package.json is not private", async () => {

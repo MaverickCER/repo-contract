@@ -51,7 +51,7 @@ export function parseExceptionsArgs(argv) {
  * @param {(text: string) => void} input.stdout - Writes to standard output.
  * @param {(text: string) => void} input.stderr - Writes to standard error.
  * @param {object} input.helpers - `readExceptionRegistries`, `summarizeExceptionRegistries`, `renderExceptionInventory`.
- * @param {() => Date} input.now - The clock `expires` is compared with.
+ * @param {() => number} input.getNow - The clock `expires` is compared with, in epoch milliseconds.
  * @returns {Promise<number>} The exit status.
  */
 export async function runExceptions(input) {
@@ -82,7 +82,11 @@ export async function runExceptions(input) {
   const { registries, errors } = await input.helpers.readExceptionRegistries(
     path.resolve(root, options.dir),
   )
-  const inventory = input.helpers.summarizeExceptionRegistries(registries, input.now(), errors)
+  const inventory = input.helpers.summarizeExceptionRegistries(
+    registries,
+    new Date(input.getNow()),
+    errors,
+  )
   input.stdout(
     options.json
       ? `${JSON.stringify(inventory, null, 2)}\n`

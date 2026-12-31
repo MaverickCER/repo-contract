@@ -1,0 +1,236 @@
+{
+  "standard": "OpenSSF Open Source Project Security Baseline (OSPS Baseline)",
+  "level": 1,
+  "source": "https://github.com/ossf/security-baseline/tree/4fde524604151efa4f5bbe5a08e49e866d2c7af9/baseline",
+  "commit": "4fde524604151efa4f5bbe5a08e49e866d2c7af9",
+  "read": "2026-12-23",
+  "ids": [
+    "OSPS-AC-01.01",
+    "OSPS-AC-02.01",
+    "OSPS-AC-03.01",
+    "OSPS-AC-03.02",
+    "OSPS-BR-01.01",
+    "OSPS-BR-01.02",
+    "OSPS-BR-01.03",
+    "OSPS-BR-03.01",
+    "OSPS-BR-03.02",
+    "OSPS-BR-07.01",
+    "OSPS-DO-01.01",
+    "OSPS-DO-02.01",
+    "OSPS-GV-02.01",
+    "OSPS-GV-03.01",
+    "OSPS-LE-02.01",
+    "OSPS-LE-02.02",
+    "OSPS-LE-03.01",
+    "OSPS-LE-03.02",
+    "OSPS-QA-01.01",
+    "OSPS-QA-01.02",
+    "OSPS-QA-02.01",
+    "OSPS-QA-04.01",
+    "OSPS-QA-05.01",
+    "OSPS-QA-05.02",
+    "OSPS-VM-02.01"
+  ],
+  "rows": [
+    {
+      "id": "OSPS-AC-01.01",
+      "control": "Use MFA for Sensitive Actions\n",
+      "requirement": "When a user attempts to read or modify a sensitive resource in the project's authoritative repository, the system MUST require the user to complete a multi-factor authentication process.",
+      "status": "duty",
+      "presets": [],
+      "how": "A forge setting: require multi-factor authentication for the organization or account. No preset can read it."
+    },
+    {
+      "id": "OSPS-AC-02.01",
+      "control": "Restrict Collaborator Permissions\n",
+      "requirement": "When a new collaborator is added, the version control system MUST require manual permission assignment, or restrict the collaborator permissions to the lowest available privileges by default.",
+      "status": "duty",
+      "presets": [],
+      "how": "A forge setting: new collaborators start with the least permission. No preset can read it."
+    },
+    {
+      "id": "OSPS-AC-03.01",
+      "control": "Protect the Primary Branch from Accidental Modification\n",
+      "requirement": "When a direct commit is attempted on the project's primary branch, an enforcement mechanism MUST prevent the change from being applied.",
+      "status": "partial",
+      "presets": ["createOpenssfScorecardCheck"],
+      "how": "`createOpenssfScorecardCheck()` with `checkMinimums: { \"Branch-Protection\": <score> }` fails when Scorecard's Branch-Protection result is under the floor. The protection itself is a forge setting you make."
+    },
+    {
+      "id": "OSPS-AC-03.02",
+      "control": "Protect the Primary Branch from Accidental Modification\n",
+      "requirement": "When an attempt is made to delete the project's primary branch, the version control system MUST treat this as a sensitive activity that requires explicit confirmation of intent.",
+      "status": "partial",
+      "presets": ["createOpenssfScorecardCheck"],
+      "how": "`createOpenssfScorecardCheck()` reads Scorecard's Branch-Protection result, which covers branch deletion. The protection itself is a forge setting you make."
+    },
+    {
+      "id": "OSPS-BR-01.01",
+      "control": "Prevent Untrusted Input When Building & Releasing\n",
+      "requirement": "When a CI/CD pipeline operates on untrusted metadata, those parameters MUST be sanitized and validated prior to use in the pipeline.",
+      "status": "partial",
+      "presets": ["createGithubActionsCheck"],
+      "how": "`createGithubActionsCheck()` runs zizmor when it is installed; zizmor's `template-injection` audit \"Detects potential sources of code injection via template expansion.\" Validating each input stays your workflow's job."
+    },
+    {
+      "id": "OSPS-BR-01.02",
+      "control": "Prevent Untrusted Input When Building & Releasing\n",
+      "requirement": "Retired in https://github.com/ossf/security-baseline/pull/443",
+      "status": "retired",
+      "presets": [],
+      "how": "Retired upstream (the baseline's own text at commit 4fde52460415, read 2026-12-23); kept so the list matches the source."
+    },
+    {
+      "id": "OSPS-BR-01.03",
+      "control": "Prevent Untrusted Input When Building & Releasing\n",
+      "requirement": "When a CI/CD pipeline operates on untrusted code snapshots, it MUST prevent access to privileged CI/CD credentials or assets.",
+      "status": "partial",
+      "presets": ["createGithubActionsCheck"],
+      "how": "`createGithubActionsCheck()` fails a `pull_request_target` workflow that checks out the pull request head. Other ways to hand untrusted code a credential are yours to rule out."
+    },
+    {
+      "id": "OSPS-BR-03.01",
+      "control": "Use Encrypted Channels for Development & Release Activity\n",
+      "requirement": "When the project lists a URI as an official project channel, that URI MUST be exclusively delivered using encrypted channels.",
+      "status": "duty",
+      "presets": [],
+      "how": "Publish the project's links with `https:`. `createLockfileCheck()` checks the hosts dependencies come from, not the project's own channels."
+    },
+    {
+      "id": "OSPS-BR-03.02",
+      "control": "Use Encrypted Channels for Development & Release Activity\n",
+      "requirement": "When the project lists a URI as an official distribution channel, that channel MUST be protected from adversary-in-the-middle attacks using cryptographically authenticated channels.",
+      "status": "duty",
+      "presets": [],
+      "how": "Distribute through a registry or host that serves over TLS. No preset checks the project's own distribution channel."
+    },
+    {
+      "id": "OSPS-BR-07.01",
+      "control": "Secure Secrets and Credentials\n",
+      "requirement": "The project MUST prevent the unintentional storage of unencrypted sensitive data, such as secrets and credentials, in the version control system.",
+      "status": "partial",
+      "presets": ["createSecuritySecretsCheck"],
+      "how": "`createSecuritySecretsCheck()` fails when secretlint finds a secret in the scanned files. It finds one already written; preventing the commit needs it in a pre-commit hook or the forge's push protection."
+    },
+    {
+      "id": "OSPS-DO-01.01",
+      "control": "Publish User Guides for Basic Functionality\n",
+      "requirement": "When the project has made a release, the project documentation MUST include user guides for all basic functionality.",
+      "status": "partial",
+      "presets": ["createQuickStartCheck"],
+      "how": "`createQuickStartCheck()` runs the README's marked quick start against the packed package, so the first guide works. The guides themselves are yours to write."
+    },
+    {
+      "id": "OSPS-DO-02.01",
+      "control": "Provide Mechanisms for Reporting Defects\n",
+      "requirement": "When the project has made a release, the project documentation MUST include a guide for reporting defects.",
+      "status": "duty",
+      "presets": [],
+      "how": "Document how to report a defect, for example in CONTRIBUTING.md or an issue template."
+    },
+    {
+      "id": "OSPS-GV-02.01",
+      "control": "Provide Public Discussion Mechanisms\n",
+      "requirement": "The project MUST have one or more mechanisms for public discussions about proposed changes and usage obstacles.",
+      "status": "duty",
+      "presets": [],
+      "how": "Offer a public place to discuss changes, such as issues or discussions."
+    },
+    {
+      "id": "OSPS-GV-03.01",
+      "control": "Publish Contribution Guide\n",
+      "requirement": "The project documentation MUST include an explanation of the contribution process, or clearly state that public contributions are not accepted",
+      "status": "duty",
+      "presets": [],
+      "how": "Explain how to contribute, or say that contributions are not accepted."
+    },
+    {
+      "id": "OSPS-LE-02.01",
+      "control": "Ensure Project Licenses are Fully Open Source\n",
+      "requirement": "The license for the source code MUST meet the OSI Open Source Definition or the FSF Free Software Definition.",
+      "status": "duty",
+      "presets": [],
+      "how": "Choose an OSI or FSF license for the source. The `createLicenseCheck()` preset checks the licenses of your dependencies, not your own."
+    },
+    {
+      "id": "OSPS-LE-02.02",
+      "control": "Ensure Project Licenses are Fully Open Source\n",
+      "requirement": "The license for the released software assets MUST meet the OSI Open Source Definition or the FSF Free Software Definition.",
+      "status": "duty",
+      "presets": [],
+      "how": "License the released assets under an OSI or FSF license."
+    },
+    {
+      "id": "OSPS-LE-03.01",
+      "control": "Maintain and Release Licenses in a Well Known Location\n",
+      "requirement": "The license for the source code MUST be maintained in the corresponding repository's LICENSE file, COPYING file, LICENSES/ directory, or LICENSE/ directory.",
+      "status": "partial",
+      "presets": ["createOpenssfScorecardCheck"],
+      "how": "`createOpenssfScorecardCheck()` with a `License` floor fails when Scorecard finds no license file. Whether the license is the right one is yours to decide."
+    },
+    {
+      "id": "OSPS-LE-03.02",
+      "control": "Maintain and Release Licenses in a Well Known Location\n",
+      "requirement": "The license for the released software assets MUST be included in the released source code, or in a LICENSE file, COPYING file, or LICENSE/ directory alongside the corresponding release assets.",
+      "status": "duty",
+      "presets": [],
+      "how": "Ship the license with each release; npm includes a root LICENSE file in every package."
+    },
+    {
+      "id": "OSPS-QA-01.01",
+      "control": "Publish Source Code and Change History\n",
+      "requirement": "The project's source code repository MUST be publicly readable at a static URL.",
+      "status": "duty",
+      "presets": [],
+      "how": "Keep the repository public at a stable URL."
+    },
+    {
+      "id": "OSPS-QA-01.02",
+      "control": "Publish Source Code and Change History\n",
+      "requirement": "The version control system MUST contain a publicly readable record of all changes made, who made the changes, and when the changes were made.",
+      "status": "duty",
+      "presets": [],
+      "how": "Keep history public; the version control system records who changed what and when."
+    },
+    {
+      "id": "OSPS-QA-02.01",
+      "control": "Publish Software Dependencies\n",
+      "requirement": "When the package management system supports it, the source code repository MUST contain a dependency list that accounts for the direct language dependencies.",
+      "status": "checked",
+      "presets": ["createLockfileCheck", "createSbomCheck"],
+      "how": "`createLockfileCheck()` fails when `package-lock.json` is missing or does not cover every root dependency. `createSbomCheck()` keeps a CycloneDX list of every locked package current."
+    },
+    {
+      "id": "OSPS-QA-04.01",
+      "control": "Enforce Security Requirements on All Codebases\n",
+      "requirement": "Projects with multiple repositories MUST document a list of codebases that are part of the project.",
+      "status": "duty",
+      "presets": [],
+      "how": "List the project's repositories in its documentation."
+    },
+    {
+      "id": "OSPS-QA-05.01",
+      "control": "Prevent Executables in the Codebase\n",
+      "requirement": "The version control system MUST NOT contain generated executable artifacts.",
+      "status": "partial",
+      "presets": ["createOpenssfScorecardCheck"],
+      "how": "`createOpenssfScorecardCheck()` with a `Binary-Artifacts` floor fails when Scorecard finds generated executables in the repository."
+    },
+    {
+      "id": "OSPS-QA-05.02",
+      "control": "Prevent Executables in the Codebase\n",
+      "requirement": "The version control system MUST NOT contain unreviewable binary artifacts.",
+      "status": "partial",
+      "presets": ["createOpenssfScorecardCheck"],
+      "how": "`createOpenssfScorecardCheck()` with a `Binary-Artifacts` floor covers executables; other binary files are yours to keep out."
+    },
+    {
+      "id": "OSPS-VM-02.01",
+      "control": "Publish Contacts and Process for Reporting Vulnerabilities.\n",
+      "requirement": "The project documentation MUST contain security contacts.",
+      "status": "partial",
+      "presets": ["createOpenssfScorecardCheck"],
+      "how": "`createOpenssfScorecardCheck()` with a `Security-Policy` floor fails when Scorecard finds no SECURITY.md. The contacts in it are yours to write."
+    }
+  ]
+}

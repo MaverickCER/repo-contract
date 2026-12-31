@@ -14,7 +14,7 @@
 #   export default defineRepoContract({
 #     spawn,
 #     env: process.env,
-#     ...strict(report === undefined ? {} : { Mutation: { report } }),
+#     ...createStrictTier(report === undefined ? {} : { Mutation: { report } }),
 #   })
 #
 # The actions are pinned by commit SHA, as repo-contract's own workflows pin them.

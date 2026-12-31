@@ -1,15 +1,26 @@
-import { existsSync } from "node:fs"
+import { getHasPath } from "../helpers/read-if-present.js"
 import { normalizeSrcDir } from "./exclude.js"
 import type { EntryPoint, PackageManifest } from "./types.js"
 
-/** Options for {@link entries}. */
+/** Options for {@link listEntryPoints}. */
 export interface EntriesOptions {
-  /** The source file per `exports` subpath, where the convention does not hold. */
+  /**
+   * The source file per `exports` subpath, where the convention does not hold.
+   * Defaults to `{}`: `"."` is `<srcDir>/index.ts` and `"./x"` is `<srcDir>/x/index.ts`, else `<srcDir>/x.ts`.
+   * @defaultValue `{}`
+   */
   readonly sources?: Readonly<Record<string, string>>
-  /** The source directory. Defaults to `"src"`. */
+  /**
+   * The source directory. Defaults to `"src"`.
+   * @defaultValue `"src"`
+   */
   readonly srcDir?: string
-  /** Whether a file exists, relative to the working directory. Defaults to `node:fs`'s `existsSync`; tests pass their own. */
-  readonly exists?: (path: string) => boolean
+  /**
+   * Whether a file exists, relative to the working directory. Defaults to `getHasPath`, which answers `false` only
+   * when the file is not there and throws `FileUnreadableError` when it cannot be inspected; tests pass their own.
+   * @defaultValue `getHasPath` from `repo-contract/helpers`
+   */
+  readonly checkExists?: (path: string) => boolean
 }
 
 const JAVASCRIPT_FILE = /\.[cm]?jsx?$/
@@ -80,19 +91,19 @@ function builtName(target: string): string {
 /**
  * @param subpath - the `exports` key.
  * @param srcDir - the normalized source directory.
- * @param exists - the file-system probe.
+ * @param checkExists - the file-system probe.
  * @returns the conventional source file for the subpath.
  */
 function conventionalSource(
   subpath: string,
   srcDir: string,
-  exists: (path: string) => boolean,
+  checkExists: (path: string) => boolean,
 ): string {
   if (subpath === ".") return `${srcDir}/index.ts`
   // Node requires every subpath other than "." to start with "./".
   const rest = subpath.slice(2)
   const directoryIndex = `${srcDir}/${rest}/index.ts`
-  return exists(directoryIndex) ? directoryIndex : `${srcDir}/${rest}.ts`
+  return checkExists(directoryIndex) ? directoryIndex : `${srcDir}/${rest}.ts`
 }
 
 /**
@@ -105,12 +116,26 @@ function conventionalSource(
  * @returns the entry points in `exports` order.
  * @throws {Error} when `sources` names a subpath with no code entry, when a wildcard subpath has
  * a JavaScript target (one entry cannot stand for many files), or when two subpaths build one file.
+ * @throws {TypeError} when `options` has an `exists` key; the probe is `checkExists`.
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs"
+ * import { listEntryPoints } from "repo-contract/config"
+ *
+ * const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
+ * for (const entry of listEntryPoints(manifest as { exports?: unknown })) console.log(entry.source)
+ * ```
  */
-export function entries(
+export function listEntryPoints(
   manifest: PackageManifest,
   options: EntriesOptions = {},
 ): readonly EntryPoint[] {
-  const { sources = {}, exists = existsSync } = options
+  if (Object.hasOwn(options, "exists")) {
+    throw new TypeError(
+      'listEntryPoints takes no "exists" option; pass the file-system probe as "checkExists"',
+    )
+  }
+  const { sources = {}, checkExists = getHasPath } = options
   const srcDir = normalizeSrcDir(options.srcDir)
   const found: EntryPoint[] = []
   const subpathByName = new Map<string, string>()
@@ -120,7 +145,7 @@ export function entries(
     if (file === undefined) continue
     if (subpath.includes("*")) {
       throw new Error(
-        `entries cannot expand the wildcard subpath "${subpath}"; list each file in package.json exports`,
+        `listEntryPoints cannot expand the wildcard subpath "${subpath}"; list each file in package.json exports`,
       )
     }
     const name = builtName(file)
@@ -132,7 +157,7 @@ export function entries(
     found.push({
       subpath,
       name,
-      source: sources[subpath] ?? conventionalSource(subpath, srcDir, exists),
+      source: sources[subpath] ?? conventionalSource(subpath, srcDir, checkExists),
     })
   }
 

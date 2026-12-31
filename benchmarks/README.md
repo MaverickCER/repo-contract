@@ -22,11 +22,12 @@ Nothing in this folder implements timing, statistics or reporting.
 
 The history page on the project website and the pull-request summaries link back here.
 
-## Four suites, four hot paths
+## Five suites, five hot paths
 
-repo-contract is a check-execution engine, so its performance-sensitive surface is internal. Each suite
-benchmarks its own source (`src/`, run through `tsx`). It reaches into the repository the way a unit test
-does, not the way an external consumer imports it:
+repo-contract is a check-execution engine, so its performance-sensitive surface is internal. Four suites
+benchmark the package's own source (`src/`, run through `tsx`). They reach into the repository the way a unit
+test does, not the way an external consumer imports it. The startup suite is the exception: module loading is
+its subject, so it imports the built `dist/` in a fresh process, and `npm run benchmark:startup` builds first.
 
 | Suite                                                                    | What it measures                                                                                                                 | Unit of `n`       |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
@@ -34,17 +35,19 @@ does, not the way an external consumer imports it:
 | [performance-policy-evidence](performance-policy-evidence/BENCHMARKS.md) | `buildEvidence` and `runPolicies`: pure in-memory evidence assembly and policy evaluation, with quiet and chatty tool output.    | check results     |
 | [performance-api-contract](performance-api-contract/BENCHMARKS.md)       | The API-contract engine (load, normalize, classify with type-assignability) that gates every release.                            | exported symbols  |
 | [performance-exceptions](performance-exceptions/BENCHMARKS.md)           | The exception-registry and exception-policy helpers: load, write, reconcile, resolve, evaluate, validate and hash.               | entries           |
+| [performance-startup](performance-startup/BENCHMARKS.md)                 | A one-check run in a fresh process: import `dist/index.js` and `dist/presets.js`, load a config of n checks, run one of them.    | configured checks |
 
-Two ladders stop short of 10,240 and say why in their report:
+Three ladders stop short of 10,240 and say why in their report:
 
 - The checks suite stops at 2,560 (each check spawns a real process).
 - The API-contract suite stops at 1,280 (each size compiles a real TypeScript package and runs API
   Extractor).
+- The startup suite stops at 640 (each sample starts a fresh node process).
 
 ## Commands
 
 ```sh
-npm run benchmark                   # all four suites -> results.json + BENCHMARKS.md in each
+npm run benchmark                   # all five suites -> results.json + BENCHMARKS.md in each
 npm run benchmark -- --quick        # smoke test; never commit its output
 npm run benchmark -- --only <id>    # run a subset while developing
 npm run benchmark:check             # validate the suite's documentation; measures nothing
@@ -56,8 +59,11 @@ A suite is plain data plus the functions to run. Import the package's real funct
 the arguments to give them at size `n`; the contract does the rest.
 
 ```js
-import { defineSuite } from "internal-package-contract/benchmark"
+import { defineSuite } from "@maverickcer/internal-package-contract/benchmark"
 import { parse, validate } from "../dist/index.js"
+
+/** @param {number} n - the size. @returns the input at size `n`: `n` records. */
+const makeInput = (n) => Array.from({ length: n }, (_, index) => ({ id: index }))
 
 export default defineSuite({
   package: { name: "my-package", bundleFiles: ["dist/index.js"] },
@@ -65,11 +71,15 @@ export default defineSuite({
 
   endToEnd: {
     purpose: "What routing one operation through the package adds over a bare function.",
-    baseline: { description: "Empty function, no package.", call: (n) => n, input: (n) => [n] },
+    baseline: {
+      description: "Empty function, no package.",
+      call: (n) => n,
+      createInput: (n) => [n],
+    },
     withPackage: {
       description: "The same work through the package.",
       call: parse,
-      input: (n) => [makeInput(n)],
+      createInput: (n) => [makeInput(n)],
     },
     variables: [{ name: "records", how: "swept", description: "The tier axis." }],
   },
@@ -84,7 +94,7 @@ export default defineSuite({
       complexityReason: "...",
       variables: [{ name: "records", how: "swept", description: "The tier axis." }],
       call: validate, // the imported function under test
-      input: (n) => [makeInput(n)], // its arguments at size n  ->  validate(...input(n))
+      createInput: (n) => [makeInput(n)], // its arguments at size n  ->  validate(...createInput(n))
       inEndToEnd: { callsPerOperation: 1, description: "Once per operation." },
     },
   ],
@@ -98,7 +108,7 @@ export default defineSuite({
 | `tiers`                                                                 | no       | The size ladder; defaults to `20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10240`.            |
 | `endToEnd.purpose`, `.baseline`, `.withPackage`, `.variables`           | yes      | The total-impact comparison with empty or minimal functions on both sides.                    |
 | `functions[]`                                                           | yes      | One entry per function. Each is documented (below) and runnable.                              |
-| `call` + `input(n, variantOptions)`                                     | one form | The function and its arguments at size `n`. Or use `setup(n)` + `run(ctx)` for stateful work. |
+| `call` + `createInput(n, variantOptions)`                               | one form | The function and its arguments at size `n`. Or use `setup(n)` + `run(ctx)` for stateful work. |
 | `fresh`                                                                 | no       | Build new state for every sample (for work that consumes its own input).                      |
 | `variants[]`                                                            | no       | Named alternatives (cache hit/miss, input shapes), each measured over the whole ladder.       |
 | `tiers` + `tiersReason` (per function)                                  | no       | A shorter ladder for a function that cannot take the largest sizes, with the reason.          |
@@ -115,7 +125,7 @@ child process.
 ## The output: `results.json`
 
 `results.json` has three parts. The shape is fixed (`schemaVersion` 3) and checked on every run by
-`validateResults`, which `internal-package-contract/benchmark` also exports.
+`validateResults`, which `@maverickcer/internal-package-contract/benchmark` also exports.
 
 ```text
 metadata   package, workload, tiers, environment (CPU, cores, memory, Node), git, bundleSizes,

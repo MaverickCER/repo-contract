@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { entries } from "../../../src/tool-config/entries.js"
+import { type EntriesOptions, listEntryPoints } from "../../../src/tool-config/entries.js"
 import type { PackageManifest } from "../../../src/tool-config/types.js"
 
 /** A probe that knows only the listed files, so no test depends on the real tree. */
@@ -28,7 +28,7 @@ describe("R3 entries from exports", () => {
   it("maps . to src/index.ts", () => {
     const manifest: PackageManifest = { exports: { ".": dualConditions("index") } }
 
-    expect(entries(manifest, { exists: filesOnly() })).toEqual([
+    expect(listEntryPoints(manifest, { checkExists: filesOnly() })).toEqual([
       { subpath: ".", name: "index", source: "src/index.ts" },
     ])
   })
@@ -42,7 +42,7 @@ describe("R3 entries from exports", () => {
       },
     }
 
-    expect(entries(manifest, { exists: filesOnly("src/runtime/index.ts") })).toEqual([
+    expect(listEntryPoints(manifest, { checkExists: filesOnly("src/runtime/index.ts") })).toEqual([
       { subpath: "./runtime", name: "runtime/index", source: "src/runtime/index.ts" },
       { subpath: "./runtime/cache", name: "runtime/cache", source: "src/runtime/cache.ts" },
     ])
@@ -53,12 +53,14 @@ describe("R3 entries from exports", () => {
       exports: { ".": dualConditions("index"), "./build": dualConditions("build") },
     }
     const probed: string[] = []
-    const exists = (path: string): boolean => {
+    const checkExists = (path: string): boolean => {
       probed.push(path)
       return path === "src/build/index.ts"
     }
 
-    expect(entries(manifest, { sources: { ".": "src/runtime/index.ts" }, exists })).toEqual([
+    expect(
+      listEntryPoints(manifest, { sources: { ".": "src/runtime/index.ts" }, checkExists }),
+    ).toEqual([
       { subpath: ".", name: "index", source: "src/runtime/index.ts" },
       { subpath: "./build", name: "build", source: "src/build/index.ts" },
     ])
@@ -76,12 +78,9 @@ describe("R3 entries from exports", () => {
       },
     }
 
-    expect(entries(manifest, { exists: filesOnly() }).map((entry) => entry.name)).toEqual([
-      "eslint-plugin/index",
-      "config/tsup",
-      "cli",
-      "flat",
-    ])
+    expect(
+      listEntryPoints(manifest, { checkExists: filesOnly() }).map((entry) => entry.name),
+    ).toEqual(["eslint-plugin/index", "config/tsup", "cli", "flat"])
   })
 
   it("skips JSON and ./package.json targets", () => {
@@ -97,18 +96,20 @@ describe("R3 entries from exports", () => {
       },
     }
 
-    expect(entries(manifest, { exists: filesOnly() }).map((entry) => entry.subpath)).toEqual(["."])
+    expect(
+      listEntryPoints(manifest, { checkExists: filesOnly() }).map((entry) => entry.subpath),
+    ).toEqual(["."])
   })
 
   it("reads a string exports and a conditions object alike", () => {
-    const viaString = entries({ exports: "./dist/index.js" }, { exists: filesOnly() })
-    const viaConditions = entries(
+    const viaString = listEntryPoints({ exports: "./dist/index.js" }, { checkExists: filesOnly() })
+    const viaConditions = listEntryPoints(
       { exports: { import: "./dist/index.js", require: "./dist/index.cjs" } },
-      { exists: filesOnly() },
+      { checkExists: filesOnly() },
     )
-    const viaFallbackArray = entries(
+    const viaFallbackArray = listEntryPoints(
       { exports: { ".": [{ worker: "./dist/index.worker.json" }, "./dist/index.js"] } },
-      { exists: filesOnly() },
+      { checkExists: filesOnly() },
     )
 
     const expected = [{ subpath: ".", name: "index", source: "src/index.ts" }]
@@ -118,33 +119,33 @@ describe("R3 entries from exports", () => {
   })
 
   it("returns . alone from main when exports is absent", () => {
-    expect(entries({ main: "./dist/main.cjs" }, { exists: filesOnly() })).toEqual([
+    expect(listEntryPoints({ main: "./dist/main.cjs" }, { checkExists: filesOnly() })).toEqual([
       { subpath: ".", name: "main", source: "src/index.ts" },
     ])
-    expect(entries({ module: "./dist/index.mjs" }, { exists: filesOnly() })).toEqual([
+    expect(listEntryPoints({ module: "./dist/index.mjs" }, { checkExists: filesOnly() })).toEqual([
       { subpath: ".", name: "index", source: "src/index.ts" },
     ])
   })
 
   it("reads main without a leading ./ and falls back to it when exports is null", () => {
-    expect(entries({ main: "dist/esm/index.js" }, { exists: filesOnly() })).toEqual([
+    expect(listEntryPoints({ main: "dist/esm/index.js" }, { checkExists: filesOnly() })).toEqual([
       { subpath: ".", name: "esm/index", source: "src/index.ts" },
     ])
-    expect(entries({ exports: null, main: "./dist/index.cjs" }, { exists: filesOnly() })).toEqual([
-      { subpath: ".", name: "index", source: "src/index.ts" },
-    ])
+    expect(
+      listEntryPoints({ exports: null, main: "./dist/index.cjs" }, { checkExists: filesOnly() }),
+    ).toEqual([{ subpath: ".", name: "index", source: "src/index.ts" }])
   })
 
   it("walks conditions nested 32 deep and rejects one level more", () => {
     const nested = (depth: number): unknown =>
       depth === 0 ? "./dist/index.js" : { default: nested(depth - 1) }
 
-    expect(entries({ exports: { ".": nested(32) } }, { exists: filesOnly() })).toEqual([
-      { subpath: ".", name: "index", source: "src/index.ts" },
-    ])
-    expect(() => entries({ exports: { ".": nested(33) } }, { exists: filesOnly() })).toThrow(
-      "package.json exports nests conditions deeper than 32 levels",
+    expect(listEntryPoints({ exports: { ".": nested(32) } }, { checkExists: filesOnly() })).toEqual(
+      [{ subpath: ".", name: "index", source: "src/index.ts" }],
     )
+    expect(() =>
+      listEntryPoints({ exports: { ".": nested(33) } }, { checkExists: filesOnly() }),
+    ).toThrow("package.json exports nests conditions deeper than 32 levels")
   })
 
   it("rejects exports that mixes subpaths and conditions", () => {
@@ -152,15 +153,15 @@ describe("R3 entries from exports", () => {
       exports: { ".": "./dist/index.js", import: "./dist/index.js" },
     }
 
-    expect(() => entries(manifest, { exists: filesOnly() })).toThrow(
+    expect(() => listEntryPoints(manifest, { checkExists: filesOnly() })).toThrow(
       "package.json exports mixes subpaths and conditions",
     )
   })
 
   it("returns nothing when the manifest names no code entry", () => {
-    expect(entries({ name: "empty" }, { exists: filesOnly() })).toEqual([])
-    expect(entries({ exports: "./data.json" }, { exists: filesOnly() })).toEqual([])
-    expect(entries({ exports: {} }, { exists: filesOnly() })).toEqual([])
+    expect(listEntryPoints({ name: "empty" }, { checkExists: filesOnly() })).toEqual([])
+    expect(listEntryPoints({ exports: "./data.json" }, { checkExists: filesOnly() })).toEqual([])
+    expect(listEntryPoints({ exports: {} }, { checkExists: filesOnly() })).toEqual([])
   })
 
   it("honours srcDir", () => {
@@ -168,26 +169,26 @@ describe("R3 entries from exports", () => {
       exports: { ".": dualConditions("index"), "./node": dualConditions("node") },
     }
 
-    expect(entries(manifest, { srcDir: "./lib/", exists: filesOnly("lib/node/index.ts") })).toEqual(
-      [
-        { subpath: ".", name: "index", source: "lib/index.ts" },
-        { subpath: "./node", name: "node", source: "lib/node/index.ts" },
-      ],
-    )
+    expect(
+      listEntryPoints(manifest, { srcDir: "./lib/", checkExists: filesOnly("lib/node/index.ts") }),
+    ).toEqual([
+      { subpath: ".", name: "index", source: "lib/index.ts" },
+      { subpath: "./node", name: "node", source: "lib/node/index.ts" },
+    ])
   })
 
   it("rejects a sources key that exports does not list", () => {
     const manifest: PackageManifest = { exports: { ".": dualConditions("index") } }
 
-    expect(() => entries(manifest, { sources: { "./runtim": "src/runtime/index.ts" } })).toThrow(
-      'sources names "./runtim", which package.json exports does not list',
-    )
+    expect(() =>
+      listEntryPoints(manifest, { sources: { "./runtim": "src/runtime/index.ts" } }),
+    ).toThrow('sources names "./runtim", which package.json exports does not list')
   })
 
   it("rejects a wildcard subpath with a JavaScript target", () => {
     const manifest: PackageManifest = { exports: { "./utils/*": "./dist/utils/*.js" } }
 
-    expect(() => entries(manifest, { exists: filesOnly() })).toThrow(
+    expect(() => listEntryPoints(manifest, { checkExists: filesOnly() })).toThrow(
       'cannot expand the wildcard subpath "./utils/*"',
     )
   })
@@ -197,8 +198,38 @@ describe("R3 entries from exports", () => {
       exports: { ".": "./dist/index.js", "./main": "./dist/index.js" },
     }
 
-    expect(() => entries(manifest, { exists: filesOnly() })).toThrow(
+    expect(() => listEntryPoints(manifest, { checkExists: filesOnly() })).toThrow(
       '"./main" and "." both build "index"',
     )
+  })
+})
+
+/**
+ * An `exists` key, which no options type allows. Only this one field is cast, so the rest of each options object the
+ * refusal tests build is still type-checked.
+ */
+function withLegacyExists(probe: (path: string) => boolean): object {
+  return { exists: probe }
+}
+
+describe("listEntryPoints options", () => {
+  const manifest: PackageManifest = { exports: "./dist/index.js" }
+  const EXISTS_REFUSAL =
+    'listEntryPoints takes no "exists" option; pass the file-system probe as "checkExists"'
+
+  it("refuses an exists key, so a probe under that name is never silently ignored", () => {
+    const options: EntriesOptions = { ...withLegacyExists(filesOnly("src/index.ts")) }
+    expect(() => listEntryPoints(manifest, options)).toThrow(new TypeError(EXISTS_REFUSAL))
+  })
+
+  it("refuses an exists key even when checkExists is given too", () => {
+    const options: EntriesOptions = { checkExists: filesOnly(), ...withLegacyExists(filesOnly()) }
+    expect(() => listEntryPoints(manifest, options)).toThrow(new TypeError(EXISTS_REFUSAL))
+  })
+
+  it("accepts checkExists alone", () => {
+    expect(listEntryPoints(manifest, { checkExists: filesOnly() })).toEqual([
+      { subpath: ".", name: "index", source: "src/index.ts" },
+    ])
   })
 })

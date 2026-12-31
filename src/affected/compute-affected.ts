@@ -4,7 +4,7 @@ import { analyzeModule, EMPTY_MODULE } from "./analyze-module.js"
 import type { ExportTarget, ModuleInfo } from "./analyze-module.js"
 import { append, listOf, memoizeBy, valuesOf } from "./memo.js"
 import { Worklist } from "./worklist.js"
-import { required } from "./required.js"
+import { required } from "../parsing/required.js"
 import {
   allKey,
   anyKey,
@@ -32,15 +32,22 @@ export const isModulePath = (path: string): boolean => MODULE_FILE.test(path)
 
 const MODULE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
-/** Files whose change can alter how every test behaves, so nothing narrower than a full run is sound. */
+/**
+ * Files whose change can alter how every test behaves, so nothing narrower than a full run is sound.
+ * @example
+ * ```ts
+ * import { DEFAULT_TRIGGERS } from "repo-contract/affected"
+ *
+ * // Add a repository file that should force a full run.
+ * const triggers = [...DEFAULT_TRIGGERS, "scripts/build.mjs"]
+ * ```
+ */
 export const DEFAULT_TRIGGERS: readonly string[] = [
   "**/package.json",
   "package-lock.json",
   "npm-shrinkwrap.json",
   "pnpm-lock.yaml",
   "yarn.lock",
-  "bun.lock",
-  "bun.lockb",
   "**/tsconfig*.json",
   "**/vitest*.config.*",
   "**/vitest.workspace.*",
@@ -56,7 +63,15 @@ export const DEFAULT_TRIGGERS: readonly string[] = [
   ".npmrc",
 ]
 
-/** Files that cannot influence a test and so are not worth a full run. */
+/**
+ * Files that cannot influence a test and so are not worth a full run.
+ * @example
+ * ```ts
+ * import { DEFAULT_IGNORE } from "repo-contract/affected"
+ *
+ * const ignore = [...DEFAULT_IGNORE, "docs/**"]
+ * ```
+ */
 export const DEFAULT_IGNORE: readonly string[] = [
   ".changeset/**",
   "CHANGELOG.md",
@@ -64,10 +79,26 @@ export const DEFAULT_IGNORE: readonly string[] = [
   "CODEOWNERS",
 ]
 
-/** Test entry points: the files a runner is asked to execute. */
+/**
+ * Test entry points: the files a runner is asked to execute.
+ * @example
+ * ```ts
+ * import { DEFAULT_TESTS } from "repo-contract/affected"
+ *
+ * const tests = [...DEFAULT_TESTS, "e2e/*.ts"]
+ * ```
+ */
 export const DEFAULT_TESTS: readonly string[] = ["**/*.test.*", "**/*.spec.*"]
 
-/** Files that are not mutation targets. */
+/**
+ * Files that are not mutation targets.
+ * @example
+ * ```ts
+ * import { DEFAULT_NOT_MUTATED } from "repo-contract/affected"
+ *
+ * const notMutated = [...DEFAULT_NOT_MUTATED, "src/generated/**"]
+ * ```
+ */
 export const DEFAULT_NOT_MUTATED: readonly string[] = [
   ...DEFAULT_TESTS,
   "**/test/**",
@@ -114,6 +145,19 @@ const matches = (path: string, patterns: readonly string[]): boolean =>
  * a sound answer, never a guess.
  * @param input - Module contents, the diff, and the TypeScript compiler API.
  * @returns The affected sets, with provenance for every test (see `explainAffected`).
+ * @example
+ * ```ts
+ * import ts from "typescript"
+ * import { computeAffected } from "repo-contract/affected"
+ *
+ * const result = computeAffected({
+ *   ts,
+ *   files: new Map([["src/math.ts", "export const double = (n: number) => n * 2\n"]]),
+ *   baseFiles: new Map([["src/math.ts", "export const double = (n: number) => n + n\n"]]),
+ *   changed: [{ path: "src/math.ts", kind: "modified" }],
+ * })
+ * console.log(result.scope, result.affectedTests)
+ * ```
  */
 export function computeAffected(input: ComputeAffectedInput): AffectedResult {
   return new Computation(input).run()

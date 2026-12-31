@@ -193,7 +193,7 @@ export function evaluateArchitecturePolicy({
 // structurally well-formed (scripts/check-adr-structure.mjs)? See
 // scripts/architecture/evidence-types.ts for the three-section evidence
 // shape this policy interprets.
-export const architecture: CheckDefinitionConfig = {
+export const ARCHITECTURE_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/check-architecture.mjs"],
   output: { format: "json" },
   policy: ({ result }) => {

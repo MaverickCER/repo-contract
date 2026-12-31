@@ -1,0 +1,42 @@
+# repo-contract
+
+> Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. A policy-as-code quality gate for the CI checks you already run.
+
+Run the contract with `npm run --silent contract -- --json` for the evidence and verdict as JSON. Each `fail`
+and `warn` in `verdict.checks` has a rationale, and a preset's `fail` also names a next step in `fix`.
+
+## Start
+
+- [README](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/README.md): what it is, how to install it and where it fits
+- [Guide](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/GUIDE.md): the whole manual as one Markdown file
+- [Agent skill](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/skills/repo-contract/SKILL.md): how an agent writes checks and reads a verdict
+- [API summary](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/skills/repo-contract/references/api.md): every export with its signature
+
+## Guide sections
+
+- [The model](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#the-model)
+- [Supplying spawn and env](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#supplying-spawn-and-env)
+- [The runner and CI integration](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#the-runner-and-ci-integration)
+- [Reporting while a run is going](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#reporting-while-a-run-is-going)
+- [Persisting a run and publishing a summary](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#persisting-a-run-and-publishing-a-summary)
+- [Defining checks](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#defining-checks)
+- [A fuller example: cross-check policy](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#a-fuller-example-cross-check-policy)
+- [AI review checks](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#ai-review-checks)
+- [Presets](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#presets)
+- [Tiers](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers)
+- [Tool config helpers](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tool-config-helpers)
+- [Running less: affected scope, cache and speed](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#running-less-affected-scope-cache-and-speed)
+- [Regression detection](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#regression-detection)
+- [Files repo-contract keeps on disk](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#files-repo-contract-keeps-on-disk)
+- [Errors](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#errors)
+- [Troubleshooting](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#troubleshooting)
+- [Evidence and Verdict shapes](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#evidence-and-verdict-shapes)
+- [Runtime support](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#runtime-support)
+- [Accessibility](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#accessibility)
+- [Advanced: governed exceptions](https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#advanced-governed-exceptions)
+
+## Documents and errors
+
+- [Evidence schema](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/schemas/evidence.schema.json): JSON Schema for the evidence document
+- [Verdict schema](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/schemas/verdict.schema.json): JSON Schema for the verdict document
+- [Error codes](https://raw.githubusercontent.com/MaverickCER/repo-contract/main/docs/errors.md): every error `code`, what causes it and what to do

@@ -8,15 +8,15 @@
     },
     "./presets": {
       "source": "src/presets/",
-      "environment": "Node (`crap`, `duplication`, `markdownlint`, `securitySecrets` and `test` read their own report file through `node:fs`; `mutation` reads the Stryker report and its registry; `brokenLinks` checks that local links exist on disk)",
+      "environment": "Node (`createCrapCheck()`, `createDuplicationCheck()`, `createMarkdownlintCheck()`, `createSecuritySecretsCheck()` and `createTestCheck()` read their own report file through `node:fs`; `createMutationCheck()` reads the Stryker report and its registry; `createBrokenLinksCheck()` checks that local links exist on disk)",
       "tier": "Experimental",
-      "purpose": "Ready-made checks for common tools: `typecheck`, `lint`, `format`, `test`, `securityDeps`, `license` and others, to spread and override"
+      "purpose": "Ready-made checks for common tools: `createTypecheckCheck()`, `createLintCheck()`, `createFormatCheck()`, `createTestCheck()`, `createSecurityDepsCheck()`, `createLicenseCheck()` and others, to spread and override"
     },
     "./helpers": {
       "source": "src/helpers/",
       "environment": "Node: node:crypto and node:fs/promises (the file system is injectable)",
       "tier": "Stable",
-      "purpose": "Governed exceptions: `loadExceptionRegistry`, `reconcileExceptions`, `evaluateExceptionRecord`, the v2 record (`validateExceptionRegistry`, `loadAndReconcileExceptionRegistry`) and the registry inventory; `repoContractLogs` and its two hooks are beta"
+      "purpose": "Governed exceptions: `loadExceptionRegistry`, `reconcileExceptions`, `evaluateExceptionRecord`, the v2 record (`validateExceptionRegistry`, `loadAndReconcileExceptionRegistry`) and the registry inventory; `createRepoContractLogs` and its two hooks are beta"
     },
     "./affected": {
       "source": "src/affected/",
@@ -28,7 +28,7 @@
       "source": "src/metrics/",
       "environment": "Node >=22; pure",
       "tier": "Experimental",
-      "purpose": "Run records and what they prove: `createRunRecord`, `serializeRunRecord`, `summarizeRuns`, `pillarCoverage`, `maturityLevel`, `buildEvidenceManifest`, `verifyEvidenceManifest`"
+      "purpose": "Run records and what they prove: `createRunRecord`, `serializeRunRecord`, `summarizeRuns`, `getPillarCoverage`, `getMaturityLevel`, `buildEvidenceManifest`, `verifyEvidenceManifest`"
     },
     "./tiers": {
       "source": "src/tiers/",
@@ -40,37 +40,37 @@
       "source": "src/tool-config/index.ts",
       "environment": "Node (`entries` checks that a source file exists through `node:fs`)",
       "tier": "Experimental",
-      "purpose": "The shared inputs of the tool config helpers: `entries` from package.json `exports`, and one exclude list (`excludeGlobs`, `negateGlobs`, `DEFAULT_EXCLUDE`)"
+      "purpose": "The shared inputs of the tool config helpers: `listEntryPoints` from package.json `exports`, and one exclude list (`mergeExcludeGlobs`, `createExclusionGlobs`, `DEFAULT_EXCLUDE`)"
     },
     "./config/tsup": {
       "source": "src/tool-config/tsup.ts",
       "environment": "Node; imports nothing from tsup",
       "tier": "Experimental",
-      "purpose": "`tsupConfig`: one tsup entry per code subpath of `exports`"
+      "purpose": "`createTsupConfig`: one tsup entry per code subpath of `exports`"
     },
     "./config/typedoc": {
       "source": "src/tool-config/typedoc.ts",
       "environment": "Node; imports nothing from TypeDoc",
       "tier": "Experimental",
-      "purpose": "`typedocConfig`: TypeDoc entry points from `exports`, and the shared exclude list"
+      "purpose": "`createTypedocConfig`: TypeDoc entry points from `exports`, and the shared exclude list"
     },
     "./config/knip": {
       "source": "src/tool-config/knip.ts",
       "environment": "Node; imports nothing from knip",
       "tier": "Experimental",
-      "purpose": "`knipConfig`: knip entries from `exports`, and a project glob without the shared exclude list"
+      "purpose": "`createKnipConfig`: knip entries from `exports`, and a project glob without the shared exclude list"
     },
     "./config/vitest": {
       "source": "src/tool-config/vitest.ts",
       "environment": "Node; imports nothing from Vitest",
       "tier": "Experimental",
-      "purpose": "`vitestConfig`: coverage settings that write the reports the `coverage` and `crap` presets read"
+      "purpose": "`createVitestConfig`: coverage settings that write the reports the `createCoverageCheck()` and `createCrapCheck()` presets read"
     },
     "./config/stryker": {
       "source": "src/tool-config/stryker.ts",
       "environment": "Node; imports nothing from Stryker",
       "tier": "Experimental",
-      "purpose": "`strykerConfig`: a non-incremental Stryker config whose `mutate` set leaves out the shared exclude list"
+      "purpose": "`createStrykerConfig`: a non-incremental Stryker config whose `mutate` set leaves out the shared exclude list"
     },
     "./schema": {
       "source": "schemas/",
@@ -80,6 +80,8 @@
     }
   },
   "dependencies": {
+    "@types/node": "Only to type-check code that imports repo-contract: the published types use Node's own `spawn` and `process.env`. Running the contract does not load it.",
     "typescript": "Only for `repo-contract/affected` and the `repo-contract affected` command, which read the project's own compiler API to follow imports (GUIDE.md's runtime support lists the versions). Nothing else loads it."
-  }
+  },
+  "legalSurface": []
 }

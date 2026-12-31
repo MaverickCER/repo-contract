@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { createAdr, nextAdrNumber, toKebabSlug } from "../../../scripts/adr-new.mjs"
+import { createAdr, computeNextAdrNumber, createKebabSlug } from "../../../scripts/adr-new.mjs"
 import { checkAdrStructure } from "../../../scripts/check-adr-structure.mjs"
 
 /**
@@ -44,25 +44,25 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-describe("toKebabSlug", () => {
+describe("createKebabSlug", () => {
   it("lowercases, collapses non-alphanumerics, and trims dashes", () => {
-    expect(toKebabSlug("  The Decision: use dependsOn, not retries!  ")).toBe(
+    expect(createKebabSlug("  The Decision: use dependsOn, not retries!  ")).toBe(
       "the-decision-use-dependson-not-retries",
     )
   })
 })
 
-describe("nextAdrNumber", () => {
+describe("computeNextAdrNumber", () => {
   it("is highest existing + 1, zero-padded", () => {
-    expect(nextAdrNumber(["0001-a.md", "0008-b.md", "0015-c.md", "README.md"])).toBe("0016")
+    expect(computeNextAdrNumber(["0001-a.md", "0008-b.md", "0015-c.md", "README.md"])).toBe("0016")
   })
 
   it("ignores numbering gaps rather than filling them", () => {
-    expect(nextAdrNumber(["0001-a.md", "0003-b.md"])).toBe("0004")
+    expect(computeNextAdrNumber(["0001-a.md", "0003-b.md"])).toBe("0004")
   })
 
   it("starts at 0001 in an empty directory", () => {
-    expect(nextAdrNumber([])).toBe("0001")
+    expect(computeNextAdrNumber([])).toBe("0001")
   })
 })
 
@@ -78,7 +78,8 @@ describe("createAdr", () => {
     expect(path.basename(filePath)).toBe("0003-adopt-a-scaffold-for-records.md")
 
     const contents = await readFile(filePath, "utf8")
-    expect(contents.startsWith("# 0003: Adopt a scaffold for records\n")).toBe(true)
+    // The title gives the number without leading zeros, as specs/decisions/ writes it.
+    expect(contents.startsWith("# ADR 3: Adopt a scaffold for records\n")).toBe(true)
 
     expect(checkAdrStructure(root)).toEqual({ ok: true, filesScanned: 3, violations: [] })
   })

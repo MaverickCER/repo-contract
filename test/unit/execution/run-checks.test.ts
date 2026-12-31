@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { getEventListeners } from "node:events"
-import { existsSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -41,6 +41,25 @@ async function withoutNativeAbortSignalAny(run: () => Promise<void>): Promise<vo
   }
 }
 
+/**
+ * Starts a TypeScript fixture as a real host process: plain `node` with tsx's loader, so a signal
+ * sent to the returned child reaches the fixture itself. The tsx command line is a wrapper process
+ * instead. On SIGINT it waits 30 ms for the inner process to acknowledge the signal, relays it,
+ * waits 30 ms more, then sends SIGKILL. Under load that SIGKILL lands before the fixture's own
+ * handler runs, so the cleanup under test never starts and a check process outlives it.
+ *
+ * @param fixture - absolute path of the fixture file
+ * @param args - arguments passed to the fixture after its path
+ * @returns the fixture's process, with stdout and stderr piped
+ */
+function spawnTsFixture(fixture: string, args: readonly string[]): ReturnType<typeof spawn> {
+  const repoRoot = path.join(here, "..", "..", "..")
+  return spawn(process.execPath, ["--import", "tsx", fixture, ...args], {
+    cwd: repoRoot,
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+}
+
 describe("runChecks", () => {
   it("returns an empty array for zero checks", async () => {
     const results = await runChecks({}, 4, execution, undefined)
@@ -58,25 +77,39 @@ describe("runChecks", () => {
   })
 
   it("tells onEvidence about each check as it finishes, with that check's own evidence, once", async () => {
+    // The slow check waits until the hook has seen the fast one, so the order never rests on timing.
+    // A run that reports only at the end never writes the flag: the slow check then gives up after
+    // 10 s and the order comes out wrong.
+    const directory = mkdtempSync(path.join(os.tmpdir(), "rc-on-evidence-"))
+    const flag = path.join(directory, "fast-reported")
+    const waitForFlag = [
+      "const fs = require('node:fs')",
+      "const started = Date.now()",
+      "const tick = () => fs.existsSync(process.argv[1]) || Date.now() - started > 10000",
+      "  ? process.stdout.write('slow') : setTimeout(tick, 20)",
+      "tick()",
+    ].join("\n")
     const checks: CheckSchema = {
-      slow: {
-        run: [process.execPath, "-e", "setTimeout(() => process.stdout.write('slow'), 150)"],
-        policy: okPolicy,
-      },
+      slow: { run: [process.execPath, "-e", waitForFlag, flag], policy: okPolicy },
       fast: { run: [process.execPath, "-e", "process.stdout.write('fast')"], policy: okPolicy },
     }
     const seen: [string, string][] = []
-    const results = await runChecks(checks, 4, execution, {
-      onEvidence: (checkId, evidence) => {
-        seen.push([checkId, evidence.stdout])
-      },
-    })
-    // The fast check is reported before the slow one has finished, not after the whole run.
-    expect(seen).toEqual([
-      ["fast", "fast"],
-      ["slow", "slow"],
-    ])
-    expect(results).toHaveLength(2)
+    try {
+      const results = await runChecks(checks, 4, execution, {
+        onEvidence: (checkId, evidence) => {
+          seen.push([checkId, evidence.stdout])
+          if (checkId === "fast") writeFileSync(flag, "")
+        },
+      })
+      // The fast check is reported before the slow one has finished, not after the whole run.
+      expect(seen).toEqual([
+        ["fast", "fast"],
+        ["slow", "slow"],
+      ])
+      expect(results).toHaveLength(2)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 
   it("gives an onEvidence hook its own copy: what it assigns does not reach what the run returns", async () => {
@@ -161,7 +194,7 @@ describe("runChecks", () => {
       ]),
     )
     // Process-level parallelism is measured directly in concurrency-pool.test.ts;
-    // policies run in their own strictly-phased stage (ADR 0001), never
+    // policies run in their own strictly-phased stage (specs/execution.md), never
     // concurrently with execution, so a counter in the policy callback would
     // only ever see 1. This test's job is that the whole fan-out still
     // completes correctly under a real concurrency cap.
@@ -341,7 +374,7 @@ describe("runChecks", () => {
     )
     // `fastSolo`, declared after `slowSolo`, waits for it to fully complete before starting. An
     // isolated check is a full barrier at its declared position. It waits for *every* check
-    // declared earlier, isolated or not (see ADR 0002). Two isolated checks are therefore always
+    // declared earlier, isolated or not (see specs/execution.md). Two isolated checks are therefore always
     // sequential relative to each other now. In the old position-independent model, neither waited
     // for the other.
     expect(new Date(byId.fastSolo!.startedAt).getTime()).toBeGreaterThanOrEqual(
@@ -524,7 +557,12 @@ describe("runChecks", () => {
     const checks: CheckSchema = {
       a: { run: [process.execPath, "-e", ""], policy: okPolicy },
     }
-    await expect(runChecks(checks, 4, execution, { checks: ["nonexistent"] })).rejects.toThrow(
+    const error = await runChecks(checks, 4, execution, { checks: ["nonexistent"] }).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    )
+    expect(error).toBeInstanceOf(Error)
+    expect(error instanceof Error ? error.message : error).toMatch(
       /options\.checks names "nonexistent"/,
     )
   })
@@ -540,7 +578,12 @@ describe("runChecks", () => {
       a: { run: [process.execPath, "-e", ""], dependsOn: ["b"], policy: okPolicy },
       b: { run: [process.execPath, "-e", ""], dependsOn: ["a"], policy: okPolicy },
     }
-    await expect(runChecks(checks, 4, execution, { checks: ["a"] })).rejects.toThrow(
+    const error = await runChecks(checks, 4, execution, { checks: ["a"] }).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    )
+    expect(error).toBeInstanceOf(Error)
+    expect(error instanceof Error ? error.message : error).toMatch(
       /stalled before starting\. The dependency graph passed in is not acyclic/,
     )
   })
@@ -548,19 +591,18 @@ describe("runChecks", () => {
   itSkipOnWindows(
     "SIGINT while checks are in flight kills every spawned process tree before the host process exits",
     async () => {
-      // Runs run-checks.ts inside a child Node process, via tsx so the
+      // Runs run-checks.ts inside a child Node process, with tsx's loader so the
       // fixture can import the TypeScript source with no build step. The test
       // sends that child a SIGINT and asserts the grandchild check process it
       // spawned is also gone. Vitest's process is the host for every other
       // test here. So this is the only way to exercise "the *host* process
       // receiving SIGINT".
       const fixture = path.join(here, "fixtures", "sigint-cleanup.ts")
-      const tsxBin = path.join(here, "..", "..", "..", "node_modules", ".bin", "tsx")
       const pidFilePath = path.join(
         os.tmpdir(),
         `repo-contract-sigint-test-${String(process.pid)}-${String(Date.now())}.pid`,
       )
-      const child = spawn(tsxBin, [fixture, pidFilePath], { stdio: ["ignore", "pipe", "pipe"] })
+      const child = spawnTsFixture(fixture, [pidFilePath])
 
       try {
         const grandchildPid = await new Promise<number>((resolve, reject) => {
@@ -638,13 +680,10 @@ describe("runChecks", () => {
       // freed. With concurrency: 1 and two checks declared, `second` can only start once `first`'s
       // slot frees. That is the window this test exercises.
       const fixture = path.join(here, "fixtures", "sigint-cleanup-queued.ts")
-      const tsxBin = path.join(here, "..", "..", "..", "node_modules", ".bin", "tsx")
       const runId = `${String(process.pid)}-${String(Date.now())}`
       const pidFilePath = path.join(os.tmpdir(), `repo-contract-sigint-queued-pid-${runId}`)
       const queuedMarkerPath = path.join(os.tmpdir(), `repo-contract-sigint-queued-marker-${runId}`)
-      const child = spawn(tsxBin, [fixture, pidFilePath, queuedMarkerPath], {
-        stdio: ["ignore", "pipe", "pipe"],
-      })
+      const child = spawnTsFixture(fixture, [pidFilePath, queuedMarkerPath])
 
       try {
         const firstPid = await new Promise<number>((resolve, reject) => {
@@ -793,5 +832,119 @@ describe("runChecks fail-fast", () => {
     }
     const results = await runChecks(checks, 4, execution, { failFast: true })
     expect(byId(results, "tests")).toMatchObject({ status: "aborted", skipReason: "fail-fast" })
+  })
+})
+
+describe("runChecks dedupe", () => {
+  const command = ["node", "-e", "console.log('shared')"]
+  const policy = okPolicy
+  const counting = (): {
+    execution: ExecutionCapability & { dedupe: boolean }
+    spawned: () => number
+  } => {
+    let count = 0
+    return {
+      execution: {
+        ...execution,
+        dedupe: true,
+        spawn: (...args: Parameters<typeof testSpawn>) => {
+          count += 1
+          return testSpawn(...args)
+        },
+      },
+      spawned: () => count,
+    }
+  }
+
+  it("spawns two identical checks once and gives both the same evidence", async () => {
+    const { execution: counted, spawned } = counting()
+    const checks: CheckSchema = {
+      a: { run: command, policy },
+      b: { run: command, policy },
+    }
+    const entries = await runChecks(checks, 4, counted)
+    expect(spawned()).toBe(1)
+    expect(entries.map(([id]) => id)).toEqual(["a", "b"])
+    expect(entries[1]?.[2].stdout).toBe(entries[0]?.[2].stdout)
+    expect(entries[0]?.[2].stdout).toBe("shared\n")
+  })
+
+  it("says in the reusing check's evidence whose spawn it shares and the time that saved", async () => {
+    const { execution: counted } = counting()
+    const checks: CheckSchema = { a: { run: command, policy }, b: { run: command, policy } }
+    const [first, second] = await runChecks(checks, 4, counted)
+    expect(first?.[2]).not.toHaveProperty("reusedFrom")
+    expect(first?.[2]).not.toHaveProperty("savedMs")
+    expect(second?.[2]).toMatchObject({ reusedFrom: "a", savedMs: first?.[2].durationMs })
+  })
+
+  it("records the owner's time as saved in every check that reuses its spawn", async () => {
+    const { execution: counted } = counting()
+    const checks: CheckSchema = {
+      a: { run: command, policy },
+      b: { run: command, policy },
+      c: { run: command, policy },
+    }
+    const entries = await runChecks(checks, 4, counted)
+    const owner = entries[0]?.[2].durationMs
+    expect(entries.map(([, , evidence]) => evidence.savedMs)).toEqual([undefined, owner, owner])
+  })
+
+  it("spawns identical checks separately when dedupe is off", async () => {
+    const { execution: counted, spawned } = counting()
+    const checks: CheckSchema = { a: { run: command, policy }, b: { run: command, policy } }
+    await runChecks(checks, 4, { ...counted, dedupe: false })
+    expect(spawned()).toBe(2)
+  })
+
+  it("spawns separately when env, cwd, timeout, output format or argv differ", async () => {
+    const variants: Partial<CheckSchema[string]>[] = [
+      { env: { X: "1" } },
+      { cwd: here },
+      { timeoutMs: 60_000 },
+      { output: { format: "json" } },
+      { run: ["node", "-e", "console.log('other')"] },
+      { shell: false, inheritEnv: false },
+      { expensive: true },
+    ]
+    for (const variant of variants) {
+      const { execution: counted, spawned } = counting()
+      const checks: CheckSchema = {
+        a: { run: command, policy },
+        b: { run: command, policy, ...variant },
+      }
+      await runChecks(checks, 4, counted)
+      expect(spawned()).toBe(2)
+    }
+  })
+
+  it("never shares an isolated check, whichever side it is on", async () => {
+    for (const order of [
+      ["isolated", "plain"],
+      ["plain", "isolated"],
+    ] as const) {
+      const { execution: counted, spawned } = counting()
+      const checks: CheckSchema = {
+        first: { run: command, policy, isolated: order[0] === "isolated" },
+        second: { run: command, policy, isolated: order[1] === "isolated" },
+      }
+      await runChecks(checks, 4, counted)
+      expect(spawned()).toBe(2)
+    }
+  })
+
+  it("reports each shared check to onEvidence on its own", async () => {
+    const { execution: counted } = counting()
+    const checks: CheckSchema = {
+      a: { run: command, policy },
+      b: { run: command, policy },
+    }
+    const seen: string[] = []
+    await runChecks(checks, 4, counted, {
+      onEvidence: (id) => {
+        seen.push(id)
+      },
+    })
+    expect(seen.sort()).toEqual(["a", "b"])
   })
 })

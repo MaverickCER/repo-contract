@@ -106,6 +106,14 @@
           "const": "fail-fast",
           "description": "Present only when the check never spawned because the run opted in to fail-fast (`RunRepoContractOptions.failFast`) and a cheaper check had already failed (see `CheckDefinitionConfig.expensive`). Such a check has `status: \"aborted\"`: it did not run, so a policy must never read it as a pass."
         },
+        "reusedFrom": {
+          "type": "string",
+          "description": "Present only when `dedupe` gave this check another check's result instead of spawning again: the id of the check whose spawn it shares."
+        },
+        "savedMs": {
+          "type": "number",
+          "description": "Present with `reusedFrom`: the milliseconds the shared spawn took, which this check did not spend again."
+        },
         "spawnError": {
           "type": "string",
           "description": "Populated only for `status === \"spawn_error\"`: the underlying Node error message (e.g. \"spawn foo ENOENT\"). Never populated for any other status."
@@ -113,6 +121,10 @@
         "spawnErrorCode": {
           "type": "string",
           "description": "Populated only for `status === \"spawn_error\"`: the underlying Node `ErrnoException`'s structured `.code` (e.g. `\"ENOENT\"`, `\"EACCES\"`), when Node provides one. Never populated for any other status. Distinguishes \"the executable does not exist\" from other spawn failures (permission denied, invalid executable format, etc.) without parsing `spawnError`'s free-text message."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "The check's `cwd`, as its config gives it, when it sets one. A policy resolves a file the command wrote, such as a report, against it. Absent when the check ran in the run's own directory."
         },
         "output": {
           "$ref": "#/definitions/ParsedOutput%3Cunknown%3E",
@@ -211,7 +223,7 @@
           "description": "Always `true`."
         },
         "value": {
-          "description": "The parsed value."
+          "description": "The parsed value. For `format: \"json\"` it is plain parsed JSON, ordinary objects with `Object.prototype`, so it works with any schema or library. A field the JSON leaves out reads through the prototype, so a policy that reads an optional field should test it with `Object.hasOwn(value, \"field\")` first, or copy the value; the bundled presets copy it to own fields before reading it."
         }
       },
       "required": [

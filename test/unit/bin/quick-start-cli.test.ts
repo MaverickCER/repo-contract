@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -101,10 +109,11 @@ describe("installTarball()", () => {
         `npm i ${tarball}`,
         `pnpm add -D ${tarball}`,
         `yarn add ${tarball}`,
-        `bun add ${tarball}`,
+        // Bun is not a supported package manager, so its install line is left as written.
+        "bun add x",
         "npx x init",
       ],
-      installs: 5,
+      installs: 4,
     })
   })
 
@@ -225,6 +234,8 @@ async function invoke(
       Record<string, { exitCode: number | null; timedOut: boolean; output: string }>
     >
     readonly tick?: number
+    /** Runs in the project folder after each command, as a command's side effects would. */
+    readonly onCommand?: (cwd: string) => void
   } = {},
 ) {
   const out: string[] = []
@@ -247,9 +258,10 @@ async function invoke(
       shellCalls.push({ command, cwd, timeoutMs })
       projectFiles.push(readFileSync(path.join(cwd, "package.json"), "utf8"))
       clock += options.tick ?? 10
+      options.onCommand?.(cwd)
       return options.results?.[command] ?? { exitCode: 0, timedOut: false, output: "fine\n" }
     },
-    now: () => clock,
+    getNow: () => clock,
   })
   return { code, out: out.join(""), err: err.join(""), shellCalls, execCalls, projectFiles }
 }
@@ -368,7 +380,7 @@ describe("runQuickStart()", () => {
     expect(JSON.parse(noInstall.out)).toMatchObject({
       state: "no-install",
       message:
-        "no command installs x with npm, pnpm, yarn or bun, so the quick start would not run the packed tarball.",
+        "no command installs x with npm, pnpm or yarn, so the quick start would not run the packed tarball.",
     })
     const packFailed = await invoke(["--json"], packageDir("pack-failed", passing), {
       pack: { exitCode: 1, stdout: "", stderr: "npm error nope\n" },
@@ -454,3 +466,44 @@ describe("runQuickStart()", () => {
     })
   })
 })
+
+// chmod has no effect on Windows, and root removes through it.
+describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "runQuickStart() when its temporary folder cannot be removed",
+  () => {
+    it("warns once on stderr, naming the folder and the code, and keeps the report's exit status", async () => {
+      const locked: string[] = []
+      const dir = packageDir(
+        "unremovable",
+        block("npm install --save-dev x tsx\nnpx x init\nnpm run contract"),
+      )
+      try {
+        const run = await invoke(["--json"], dir, {
+          // A command leaves a folder whose files cannot be deleted: rm fails with EACCES.
+          onCommand: (cwd) => {
+            const folder = path.join(cwd, "locked")
+            if (existsSync(folder)) return
+            mkdirSync(folder)
+            writeFileSync(path.join(folder, "kept.txt"), "")
+            chmodSync(folder, 0o500)
+            locked.push(folder)
+          },
+        })
+        expect(JSON.parse(run.out)).toMatchObject({ state: "passed" })
+        expect(run.code).toBe(0)
+        const lines = run.err.split("\n").filter((line) => line !== "")
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toMatch(
+          /^repo-contract quick-start: could not remove the temporary folder .*repo-contract-quick-start-\S+ \(EACCES\); remove it by hand\.$/,
+        )
+      } finally {
+        for (const folder of locked) {
+          chmodSync(folder, 0o700)
+          const work = folder.slice(0, folder.indexOf("repo-contract-quick-start-"))
+          const leftover = folder.slice(work.length).split(path.sep)[0] ?? ""
+          rmSync(path.join(work, leftover), { recursive: true, force: true })
+        }
+      }
+    })
+  },
+)

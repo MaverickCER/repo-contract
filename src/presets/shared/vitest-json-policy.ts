@@ -1,4 +1,7 @@
 import type { ParsedOutput, PolicyResult } from "../../types.js"
+import { ownFields } from "../../parsing/own-fields.js"
+import { getIsObject } from "../../parsing/get-is-object.js"
+import { getIsStringList } from "../../parsing/get-is-string-list.js"
 
 // The parts of Vitest's `--reporter=json` output this evaluator reads, declared here rather than
 // imported from Vitest. The output is untrusted parsed JSON. The types Vitest exports for it moved
@@ -13,7 +16,7 @@ interface VitestJsonAssertion {
 
 interface VitestJsonTestSuite {
   readonly name: string
-  readonly assertionResults: readonly VitestJsonAssertion[]
+  readonly assertionResults?: readonly VitestJsonAssertion[]
 }
 
 interface VitestJsonReport {
@@ -25,9 +28,80 @@ interface VitestJsonReport {
   readonly testResults: readonly VitestJsonTestSuite[]
 }
 
+const COUNTERS = [
+  "numFailedTests",
+  "numFailedTestSuites",
+  "numPassedTests",
+  "numTotalTests",
+  "numTotalTestSuites",
+] as const
+
+/**
+ * @param value - one assertion, untrusted.
+ * @returns whether it has a status and full name, and its failure messages and location, when
+ *   present, have Vitest's types.
+ */
+function getIsAssertion(value: unknown): value is VitestJsonAssertion {
+  if (!getIsObject(value)) return false
+  const { failureMessages, location } = value
+  return (
+    typeof value.status === "string" &&
+    typeof value.fullName === "string" &&
+    (failureMessages === undefined ||
+      failureMessages === null ||
+      getIsStringList(failureMessages)) &&
+    (location === undefined ||
+      location === null ||
+      (getIsObject(location) &&
+        typeof location.line === "number" &&
+        typeof location.column === "number"))
+  )
+}
+
+/**
+ * @param value - one suite, untrusted.
+ * @returns whether it has a name and its assertions, when present, are well formed.
+ */
+function getIsSuite(value: unknown): value is VitestJsonTestSuite {
+  if (!getIsObject(value) || typeof value.name !== "string") return false
+  const { assertionResults } = value
+  if (assertionResults === undefined) return true
+  if (!Array.isArray(assertionResults)) return false
+  const listed: readonly unknown[] = assertionResults
+  return listed.every(getIsAssertion)
+}
+
+/**
+ * @param value - the parsed report, untrusted.
+ * @returns the report, or `undefined` when a counter, suite or assertion is not of Vitest's shape.
+ */
+function readReport(value: unknown): VitestJsonReport | undefined {
+  if (!getIsObject(value) || !Array.isArray(value.testResults)) return undefined
+  const suites: readonly unknown[] = value.testResults
+  const [failed, failedSuites, passed, total, totalSuites] = COUNTERS.map((key) => value[key])
+  if (
+    typeof failed !== "number" ||
+    typeof failedSuites !== "number" ||
+    typeof passed !== "number" ||
+    typeof total !== "number" ||
+    typeof totalSuites !== "number" ||
+    !suites.every(getIsSuite)
+  ) {
+    return undefined
+  }
+  return {
+    numFailedTests: failed,
+    numFailedTestSuites: failedSuites,
+    numPassedTests: passed,
+    numTotalTests: total,
+    numTotalTestSuites: totalSuites,
+    testResults: suites,
+  }
+}
+
 /**
  * Interprets Vitest's `--reporter=json` output shape, and nothing else. The
- * `test` preset uses it for a single, un-categorized `vitest run
+ * `createTestCheck()` preset uses it for a single, un-categorized `vitest run
  * --reporter=json`. This repository's `test-unit`, `test-integration`,
  * `test-property` and `test-e2e` checks use it too. Their `run` splits tests
  * into four mutually exclusive categories via scripts/run-test-category.mjs,
@@ -46,26 +120,15 @@ export function evaluateVitestJsonPolicy(output: ParsedOutput<unknown> | undefin
     return { outcome: "fail", rationale: "Vitest output could not be parsed as JSON." }
   }
 
-  // `output.value` is `unknown`. Valid JSON that isn't Vitest's reporter
-  // shape must produce a fail verdict. Examples are `null`, a primitive, a
-  // wrapper that printed `{}`, a config dump, a future schema change. Otherwise a TypeError
-  // escapes the policy, `runPolicies` rethrows it as `PolicyThrewError`, and
-  // the whole `runRepoContract()` promise rejects with it. `numFailedTests`/
-  // `numFailedTestSuites` being `undefined` (not `0`) already falls through the
-  // pass branch below, so `testResults` must be guarded before it is walked.
-  //
-  // One guard covers every such value. `null` and `undefined` have no `testResults` (the `?.`). A
-  // primitive, a string or any object without a `testResults` array fails the `Array.isArray` test.
-  const report = output.value as Partial<VitestJsonReport> | null | undefined
-  if (!Array.isArray(report?.testResults)) {
+  // `output.value` is `unknown`. Valid JSON that isn't Vitest's reporter shape (`null`, a
+  // primitive, a wrapper that printed `{}`, a config dump, a future schema change, a suite or
+  // assertion of the wrong type) must produce a fail verdict, not a TypeError out of the policy.
+  const report = readReport(ownFields(output.value))
+  if (report === undefined) {
     return { outcome: "fail", rationale: "Vitest produced invalid JSON report data." }
   }
 
   if (report.numFailedTests === 0 && report.numFailedTestSuites === 0) {
-    if (typeof report.numPassedTests !== "number") {
-      return { outcome: "fail", rationale: "Vitest produced invalid JSON report data." }
-    }
-
     // With nothing failed, the passed count is the number of tests that ran.
     // A run that executed nothing (no test file matched, a filter that
     // selected nothing, every test skipped) has 0 failures by construction.
@@ -83,26 +146,23 @@ export function evaluateVitestJsonPolicy(output: ParsedOutput<unknown> | undefin
     }
   }
 
-  // `Partial<>` because the elements are untrusted parsed JSON, not a guaranteed
-  // `JsonTestResult`. A suite missing `assertionResults` entirely (a partial or
-  // older reporter shape) must not throw out of the policy. It only contributes
-  // no failure detail lines.
-  const failures = report.testResults.flatMap(
-    (suite: Partial<VitestJsonTestSuite>): string[] =>
-      suite.assertionResults
-        ?.filter((test: VitestJsonAssertion) => test.status === "failed")
-        .map((test: VitestJsonAssertion) => {
-          const location = test.location
-            ? `:${String(test.location.line)}:${String(test.location.column)}`
-            : ""
+  // A suite without `assertionResults` (a partial or older reporter shape) only contributes no
+  // failure detail lines.
+  const failures = report.testResults.flatMap((suite): string[] =>
+    (suite.assertionResults ?? [])
+      .filter((test) => test.status === "failed")
+      .map((test) => {
+        const location = test.location
+          ? `:${String(test.location.line)}:${String(test.location.column)}`
+          : ""
 
-          const messages = (test.failureMessages ?? [])
-            .map((message: string) => message.trim())
-            .filter(Boolean)
-            .join(" | ")
+        const messages = (test.failureMessages ?? [])
+          .map((message) => message.trim())
+          .filter(Boolean)
+          .join(" | ")
 
-          return [`${suite.name}${location}`, test.fullName, messages].filter(Boolean).join(": ")
-        }) ?? [],
+        return [`${suite.name}${location}`, test.fullName, messages].filter(Boolean).join(": ")
+      }),
   )
 
   return {

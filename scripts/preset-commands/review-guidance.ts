@@ -10,7 +10,7 @@
  * Repo-contract never bundles these tools, and a consumer installs and trusts each one
  * separately. Nothing here can see what is on PATH when a preset runs. The question is
  * instead a specific thing that command's documentation answers. See
- * specs/decisions/0007-no-network-surface.md's Decision section.
+ * specs/capabilities.md's Decision section.
  */
 interface PresetCommandGuidance {
   readonly command: string
@@ -74,6 +74,12 @@ const PRESET_COMMAND_GUIDANCE: readonly PresetCommandGuidance[] = [
       "Whether a custom rule this repository's config loads can execute code with capabilities beyond linting Markdown text, and where such a rule could be loaded from.",
   },
   {
+    command: "cspell",
+    docs: "https://github.com/streetsidesoftware/cspell/tree/main/packages/cspell#readme",
+    reviewFor:
+      "Whether the cspell config this repository loads imports a dictionary or setting from a remote source, and what an imported config can run.",
+  },
+  {
     command: "licensee",
     docs: "https://github.com/jslicense/licensee.js#readme",
     reviewFor:
@@ -128,7 +134,7 @@ const BY_COMMAND: ReadonlyMap<string, PresetCommandGuidance> = new Map(
  * @param command - The preset command name.
  * @returns A one-line reviewer prompt.
  */
-export function guidanceFor(command: string): string {
+export function getGuidanceFor(command: string): string {
   const entry = BY_COMMAND.get(command)
   if (entry === undefined) {
     return `Reviewing a spawn of "${command}": document what network or code-execution capability this command has under the exact flags the preset passes it, and why repo-contract spawning it on a consumer's behalf is acceptable.`

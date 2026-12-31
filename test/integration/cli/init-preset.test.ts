@@ -11,13 +11,12 @@ import {
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { distBuilt } from "../../helpers/dist-built.js"
+import { requireBuilt } from "../../helpers/dist-built.js"
 
 // The real bin in a scratch project. `init --preset` reads the tier's checks from dist/tiers.js,
 // so these cases need a build.
 const root = path.resolve(__dirname, "../../..")
 const bin = path.join(root, "bin", "repo-contract.mjs")
-const tiersBuilt = distBuilt(["tiers.js"])
 
 const scratch: string[] = []
 afterEach(() => {
@@ -36,7 +35,8 @@ const run = (cwd: string, args: string[]) =>
 
 const read = (dir: string, file: string): string => readFileSync(path.join(dir, file), "utf8")
 
-describe.skipIf(!tiersBuilt)("repo-contract init --preset", () => {
+describe("repo-contract init --preset", () => {
+  requireBuilt(["tiers.js"])
   it("writes a config spreading the tier, the runner and scripts.contract, and no workflow", () => {
     const dir = project({ name: "p", devDependencies: { tsx: "^4.0.0", eslint: "^9.0.0" } })
     const result = run(dir, ["init", "--preset", "strict"])
@@ -44,8 +44,8 @@ describe.skipIf(!tiersBuilt)("repo-contract init --preset", () => {
     expect(result.status).toBe(0)
 
     const config = read(dir, "repo-contract.config.mts")
-    expect(config).toContain('import { strict } from "repo-contract/tiers"')
-    expect(config).toMatch(/^ {2}\.\.\.strict\(\),$/m)
+    expect(config).toContain('import { createStrictTier } from "repo-contract/tiers"')
+    expect(config).toMatch(/^ {2}\.\.\.createStrictTier\(\),$/m)
     expect(read(dir, "scripts/contract.mjs")).toContain("runRepoContract")
     expect(
       (JSON.parse(read(dir, "package.json")) as { scripts: { contract: string } }).scripts.contract,
@@ -62,7 +62,7 @@ describe.skipIf(!tiersBuilt)("repo-contract init --preset", () => {
     const dir = project({ name: "p", devDependencies: { tsx: "^4.0.0" } })
     const result = run(dir, ["init", "--preset=basic"])
     expect(result.status).toBe(0)
-    expect(read(dir, "repo-contract.config.mts")).toContain("...basic(),")
+    expect(read(dir, "repo-contract.config.mts")).toContain("...createBasicTier(),")
     expect(result.stdout).not.toContain("Coverage needs")
   })
 
@@ -86,11 +86,11 @@ describe.skipIf(!tiersBuilt)("repo-contract init --preset", () => {
     const result = run(dir, ["init", "--preset=strict"])
     expect(result.stderr).toBe("")
     expect(result.status).toBe(0)
-    expect(read(dir, "repo-contract.config.mts")).toContain("...app(),")
+    expect(read(dir, "repo-contract.config.mts")).toContain("...createAppTier(),")
     expect(result.stdout).toContain(
       "repo-contract init: kept the existing repo-contract.config.mts, which spreads tier app, not strict.",
     )
-    expect(result.stdout).toContain("spread strict() in place of app()")
+    expect(result.stdout).toContain("spread createStrictTier() in place of createAppTier()")
     expect(result.stdout).toContain("Tier app runs")
     expect(result.stdout).not.toContain("initialized")
     expect(result.stdout).not.toContain("Mutation needs")
@@ -184,7 +184,7 @@ describe("repo-contract init without --preset", () => {
     const result = run(dir, ["init"])
     expect(result.status).toBe(0)
     const config = read(dir, "repo-contract.config.mts")
-    expect(config).toContain("    test,")
+    expect(config).toContain("    test: createTestCheck(),")
     expect(config).not.toMatch(/coverage|crap|mutation/)
     expect(result.stdout).toMatch(/- coverage \(.*init --preset app.*\)/)
     expect(result.stdout).toMatch(/- mutation \(.*init --preset strict.*\)/)

@@ -57,7 +57,7 @@ export function createSocketStub(alert: NormalizedSocketAlert, id: string): Sock
 export const SOCKET_EXCEPTION_SCHEMA: ExceptionRegistrySchema<SocketExceptionRecord> = {
   namespace: "socket:",
   metadataKeys: [...SECURITY_EXCEPTION_FIELD_KEYS, "package", "packageVersion", "type", "severity"],
-  validateRecord(core, raw, index, errors) {
+  validateRecord({ core, raw, index, errors }) {
     const at = `exceptions[${String(index)}]`
     const { package: pkg, packageVersion, type, severity } = raw
 
@@ -74,7 +74,12 @@ export const SOCKET_EXCEPTION_SCHEMA: ExceptionRegistrySchema<SocketExceptionRec
       )
     }
 
-    const security = validateSecurityExceptionFields(raw, index, ALLOWED_EXCEPTION_TYPES, errors)
+    const security = validateSecurityExceptionFields({
+      raw,
+      index,
+      allowedExceptionTypes: ALLOWED_EXCEPTION_TYPES,
+      errors,
+    })
 
     if (!pkgValid || !versionValid || !typeValid || !severityValid || security === undefined) {
       return undefined

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { npmScript } from "../../../src/presets/npm-script.js"
+import { createNpmScriptCheck } from "../../../src/presets/npm-script.js"
 import type { NpmScriptOptions } from "../../../src/presets/npm-script.js"
 import type { CheckEvidence } from "../../../src/types.js"
 import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
@@ -18,15 +18,15 @@ const report = (fields: Record<string, unknown> = {}) => ({
 const reportEvidence = (value: unknown): CheckEvidence =>
   fakeCheckEvidence({ output: { format: "json", success: true, value } })
 
-describe("R7b npmScript preset", () => {
+describe("R7b createNpmScriptCheck preset", () => {
   it("runs repo-contract npm-script <script> --json with --must-not-change per path", () => {
-    expect(npmScript({ script: "build" }).run).toEqual([
+    expect(createNpmScriptCheck({ script: "build" }).run).toEqual([
       "repo-contract",
       "npm-script",
       "build",
       "--json",
     ])
-    const check = npmScript({
+    const check = createNpmScriptCheck({
       script: "docs:api:report",
       mustNotChange: ["docs/api-report", "README.md"],
     })
@@ -45,7 +45,7 @@ describe("R7b npmScript preset", () => {
   })
 
   it("passes --timeout to the command and gives the check a minute more", () => {
-    const check = npmScript({ script: "size", timeoutMs: 90_000 })
+    const check = createNpmScriptCheck({ script: "size", timeoutMs: 90_000 })
     expect(check.run).toEqual([
       "repo-contract",
       "npm-script",
@@ -59,14 +59,14 @@ describe("R7b npmScript preset", () => {
 
   it("uses the script name as the label by default", async () => {
     expect(
-      await npmScript({ script: "build" }).policy(fakeContext(reportEvidence(report()))),
+      await createNpmScriptCheck({ script: "build" }).policy(fakeContext(reportEvidence(report()))),
     ).toEqual({
       outcome: "pass",
       rationale: "build: `npm run build` exited 0 and changed no watched path.",
     })
     expect(
       (
-        await npmScript({ script: "build", label: "Build" }).policy(
+        await createNpmScriptCheck({ script: "build", label: "Build" }).policy(
           fakeContext(reportEvidence(report({ exitCode: 1 }))),
         )
       ).rationale,
@@ -74,16 +74,25 @@ describe("R7b npmScript preset", () => {
   })
 
   it("skips a missing script by default and fails it with whenMissing fail", async () => {
-    const missing = reportEvidence(report({ state: "missing", exitCode: null }))
-    expect((await npmScript({ script: "build" }).policy(fakeContext(missing))).outcome).toBe("pass")
+    // The command exits 1 for a missing script, as the real CLI does.
+    const missing = {
+      ...reportEvidence(report({ state: "missing", exitCode: null })),
+      exitCode: 1,
+    }
     expect(
-      (await npmScript({ script: "build", whenMissing: "fail" }).policy(fakeContext(missing)))
-        .outcome,
+      (await createNpmScriptCheck({ script: "build" }).policy(fakeContext(missing))).outcome,
+    ).toBe("pass")
+    expect(
+      (
+        await createNpmScriptCheck({ script: "build", whenMissing: "fail" }).policy(
+          fakeContext(missing),
+        )
+      ).outcome,
     ).toBe("fail")
   })
 
   it("fails with an actionable message when repo-contract is not on PATH", async () => {
-    const result = await npmScript({ script: "build" }).policy(
+    const result = await createNpmScriptCheck({ script: "build" }).policy(
       fakeContext(enoentEvidence("repo-contract")),
     )
     expect(result.outcome).toBe("fail")
@@ -91,7 +100,7 @@ describe("R7b npmScript preset", () => {
   })
 
   it("fails with the command's error when it printed no JSON", async () => {
-    const result = await npmScript({ script: "build" }).policy(
+    const result = await createNpmScriptCheck({ script: "build" }).policy(
       fakeContext(
         fakeCheckEvidence({
           exitCode: 1,
@@ -102,6 +111,9 @@ describe("R7b npmScript preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.objectContaining({
+        docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#run-an-npm-script-as-a-check",
+      }) as unknown,
       rationale:
         "build: `repo-contract npm-script` printed no readable report.\nrepo-contract npm-script: cannot read package.json",
     })
@@ -109,7 +121,7 @@ describe("R7b npmScript preset", () => {
 
   it("trims stderr, and adds no line when stderr is empty, when it printed no JSON", async () => {
     const unreadable = (stderr: string) =>
-      npmScript({ script: "build" }).policy(
+      createNpmScriptCheck({ script: "build" }).policy(
         fakeContext(
           fakeCheckEvidence({
             exitCode: 1,
@@ -127,11 +139,12 @@ describe("R7b npmScript preset", () => {
   })
 
   it("names the label and the npm command when it timed out", async () => {
-    const result = await npmScript({ script: "build", label: "Build" }).policy(
+    const result = await createNpmScriptCheck({ script: "build", label: "Build" }).policy(
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "Build: `npm run build` did not finish: its process exceeded the configured timeout and was terminated.",
     })
@@ -142,8 +155,8 @@ describe("R7b npmScript preset", () => {
     ["blank", " ", '" "'],
     ["missing", undefined, "undefined"],
   ])("throws RangeError when the config loads, on a script that is %s", (_label, script, shown) => {
-    expect(() => npmScript({ script } as NpmScriptOptions)).toThrow(
-      new RangeError(`npmScript: script must name an npm script, got ${shown}.`),
+    expect(() => createNpmScriptCheck({ script } as NpmScriptOptions)).toThrow(
+      new RangeError(`createNpmScriptCheck: script must name an npm script, got ${shown}.`),
     )
   })
 
@@ -154,30 +167,30 @@ describe("R7b npmScript preset", () => {
     ["NaN", Number.NaN],
     ['"1000"', "1000"],
   ])("throws RangeError when the config loads, on a timeoutMs of %s", (shown, timeoutMs) => {
-    expect(() => npmScript({ script: "build", timeoutMs } as NpmScriptOptions)).toThrow(
+    expect(() => createNpmScriptCheck({ script: "build", timeoutMs } as NpmScriptOptions)).toThrow(
       new RangeError(
-        `npmScript: timeoutMs must be a whole number of milliseconds above 0, got ${shown}.`,
+        `createNpmScriptCheck: timeoutMs must be a whole number of milliseconds above 0, got ${shown}.`,
       ),
     )
   })
 
   it("accepts a timeoutMs of 1", () => {
-    expect(() => npmScript({ script: "build", timeoutMs: 1 })).not.toThrow()
+    expect(() => createNpmScriptCheck({ script: "build", timeoutMs: 1 })).not.toThrow()
   })
 
   it.each([
     ["--x", "--x"],
     ["-C", "-C"],
   ])("throws RangeError when the config loads, on a script of %j", (_label, script) => {
-    expect(() => npmScript({ script })).toThrow(
+    expect(() => createNpmScriptCheck({ script })).toThrow(
       new RangeError(
-        `npmScript: script must not start with "-", which the command reads as an option, got "${script}".`,
+        `createNpmScriptCheck: script must not start with "-", which the command reads as an option, got "${script}".`,
       ),
     )
   })
 
   it("accepts a script with a dash after its first character", () => {
-    expect(() => npmScript({ script: "build-docs" })).not.toThrow()
+    expect(() => createNpmScriptCheck({ script: "build-docs" })).not.toThrow()
   })
 
   it.each([
@@ -187,8 +200,12 @@ describe("R7b npmScript preset", () => {
   ])(
     "throws RangeError when the config loads, on a mustNotChange that is %s",
     (_label, mustNotChange, shown) => {
-      expect(() => npmScript({ script: "build", mustNotChange } as NpmScriptOptions)).toThrow(
-        new RangeError(`npmScript: mustNotChange must be a list of paths, got ${shown}.`),
+      expect(() =>
+        createNpmScriptCheck({ script: "build", mustNotChange } as NpmScriptOptions),
+      ).toThrow(
+        new RangeError(
+          `createNpmScriptCheck: mustNotChange must be a list of paths, got ${shown}.`,
+        ),
       )
     },
   )
@@ -202,17 +219,21 @@ describe("R7b npmScript preset", () => {
   ])(
     "throws RangeError when the config loads, on a mustNotChange entry that is %s",
     (_label, mustNotChange, shown) => {
-      expect(() => npmScript({ script: "build", mustNotChange } as NpmScriptOptions)).toThrow(
+      expect(() =>
+        createNpmScriptCheck({ script: "build", mustNotChange } as NpmScriptOptions),
+      ).toThrow(
         new RangeError(
-          `npmScript: each mustNotChange entry must be a non-empty path not starting with "-", got ${shown}.`,
+          `createNpmScriptCheck: each mustNotChange entry must be a non-empty path not starting with "-", got ${shown}.`,
         ),
       )
     },
   )
 
   it("accepts an empty mustNotChange list and paths with a dash after the first character", () => {
-    expect(() => npmScript({ script: "build", mustNotChange: [] })).not.toThrow()
-    expect(() => npmScript({ script: "build", mustNotChange: ["docs/a-b", "./-c"] })).not.toThrow()
+    expect(() => createNpmScriptCheck({ script: "build", mustNotChange: [] })).not.toThrow()
+    expect(() =>
+      createNpmScriptCheck({ script: "build", mustNotChange: ["docs/a-b", "./-c"] }),
+    ).not.toThrow()
   })
 
   it.each([
@@ -220,8 +241,22 @@ describe("R7b npmScript preset", () => {
     ["a string", "build", '"build"'],
     ["missing", undefined, "undefined"],
   ])("throws TypeError when the config loads, on options that are %s", (_label, options, shown) => {
-    expect(() => npmScript(options as unknown as NpmScriptOptions)).toThrow(
-      new TypeError(`npmScript: options must be an object, got ${shown}.`),
+    expect(() => createNpmScriptCheck(options as unknown as NpmScriptOptions)).toThrow(
+      new TypeError(`createNpmScriptCheck: options must be an object, got ${shown}.`),
     )
+  })
+})
+
+describe("createNpmScriptCheck preset exit code", () => {
+  it("names the tool when it exits non-zero though its report reads clean", async () => {
+    const result = await createNpmScriptCheck({ script: "build" }).policy(
+      fakeContext({ ...reportEvidence(report()), exitCode: 5 }),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      fix: expect.anything() as unknown,
+      rationale:
+        "repo-contract npm-script exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
   })
 })

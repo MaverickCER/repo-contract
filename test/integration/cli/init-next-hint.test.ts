@@ -3,13 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { distBuilt } from "../../helpers/dist-built.js"
+import { requireBuilt } from "../../helpers/dist-built.js"
 
 // The real bin in a scratch project with no tsx. `init --preset` reads the tier's checks from
-// dist/tiers.js, so the tier cases need a build.
+// dist/tiers.js, so the file needs a build.
 const root = path.resolve(__dirname, "../../..")
 const bin = path.join(root, "bin", "repo-contract.mjs")
-const tiersBuilt = distBuilt(["tiers.js"])
 
 const scratch: string[] = []
 afterEach(() => {
@@ -33,7 +32,9 @@ function nextSteps(stdout: string): string[] {
 }
 
 describe("init's hint when tsx is missing", () => {
-  it.skipIf(!tiersBuilt).each([
+  requireBuilt(["tiers.js"])
+
+  it.each([
     [["--preset", "strict"], "npx repo-contract init --preset strict"],
     [["--preset=basic"], "npx repo-contract init --preset=basic"],
   ])("repeats %j in the rerun it suggests", (args, rerun) => {
@@ -42,8 +43,9 @@ describe("init's hint when tsx is missing", () => {
     expect(nextSteps(result.stdout)).toEqual([
       "npm install --save-dev tsx",
       rerun,
-      "npx repo-contract explain",
       "npm run contract",
+      "npx repo-contract explain",
+      "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
     ])
     expect(result.stdout).toContain(
       `install tsx as a devDependency, then run \`${rerun.slice("npx ".length)}\` again.`,
@@ -57,6 +59,8 @@ describe("init's hint when tsx is missing", () => {
       "npm install --save-dev tsx",
       "npx repo-contract init",
       "npm run contract",
+      "npx repo-contract explain",
+      "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#tiers",
     ])
     expect(result.stdout).toContain("then run `repo-contract init` again.")
   })

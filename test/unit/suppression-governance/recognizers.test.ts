@@ -187,6 +187,36 @@ describe("coverageRecognizer", () => {
   it("is reached through recognizeSuppression", () => {
     expect(recognizeSuppression("v8 ignore file")?.rule).toEqual(["v8-ignore-file"])
   })
+
+  // ast-v8-to-istanbul 1.0.7 (dist/index.mjs:192, sha256 855d3467) opens an ignored range at a start hint anywhere
+  // in a line, so a comment that only mentions one hides every line after it from coverage.
+  it("treats a start hint anywhere in a comment as a suppression, as the coverage converter does", () => {
+    expect(coverageRecognizer("the old note said v8 ignore start here")).toEqual({
+      domain: "coverage",
+      rule: ["v8-ignore-start"],
+      reason: "",
+    })
+    expect(coverageRecognizer("first line\nthen istanbul ignore start, quoted")?.rule).toEqual([
+      "istanbul-ignore-start",
+    ])
+    expect(coverageRecognizer("a note on v8 ignore stop")).toBeUndefined()
+    expect(coverageRecognizer("a note on v8 ignore next")).toBeUndefined()
+    expect(coverageRecognizer("a note on v8 ignore starting")).toBeUndefined()
+    // The converter needs only a non-word character after `start`, and no boundary before the tool name.
+    expect(coverageRecognizer("a note on v8\tignore  start-of-range")?.rule).toEqual([
+      "v8-ignore-start",
+    ])
+    expect(coverageRecognizer("xc8 ignore start")?.rule).toEqual(["c8-ignore-start"])
+  })
+
+  it("recognizes Node's node:coverage directives", () => {
+    expect(coverageRecognizer("node:coverage ignore next -- generated")).toEqual({
+      domain: "coverage",
+      rule: ["node-coverage-ignore-next"],
+      reason: "generated",
+    })
+    expect(coverageRecognizer("node:coverage ignore stop")).toBeUndefined()
+  })
 })
 
 describe("coverageRecognizer line counts", () => {

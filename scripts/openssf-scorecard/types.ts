@@ -32,7 +32,7 @@ export interface ScorecardProvenance {
   /** ISO 8601 timestamp of when this evaluation ran. */
   readonly date: string
   readonly repo: {
-    /** The `owner/repo` slug this evaluation ran against (`gh-api.ts`'s `repoSlug()`). */
+    /** The `owner/repo` slug this evaluation ran against (`gh-api.ts`'s `readRepoSlug()`). */
     readonly name: string
     /** The full commit SHA checked out when this evaluation ran (`scripts/diff-files.ts`'s `runGit(["rev-parse", "HEAD"], root)`). */
     readonly commit: string

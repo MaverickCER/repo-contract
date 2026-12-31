@@ -12,8 +12,9 @@
 
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { COVERAGE_THRESHOLDS } from "./coverage-thresholds.mjs"
+import { getIsMain } from "./is-main.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -54,7 +55,7 @@ export function reportCoverage() {
   return { lines }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const { lines } = reportCoverage()
   for (const line of lines) {
     console.log(`[report-coverage] ${line}`)

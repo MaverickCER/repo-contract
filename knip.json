@@ -18,7 +18,9 @@
     "scripts/schema-types.ts",
     "repo-contract.config.ts",
     "test/unit/execution/fixtures/sigint-cleanup.ts",
-    "test/unit/execution/fixtures/sigint-cleanup-queued.ts"
+    "test/unit/execution/fixtures/sigint-cleanup-queued.ts",
+    // Compile-time type tests: tsc reads them through tsconfig.json, and nothing imports them.
+    "test/**/*.test-d.ts"
   ],
   "project": [
     "src/**/*.ts",

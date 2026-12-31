@@ -1,5 +1,6 @@
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments"
 import js from "@eslint/js"
+import { createTypedConfig } from "@maverickcer/internal-package-contract/eslint-typed"
 import rnxKit from "@rnx-kit/eslint-plugin"
 import eslintConfigPrettier from "eslint-config-prettier/flat"
 import boundaries from "eslint-plugin-boundaries"
@@ -60,6 +61,20 @@ export default tseslint.config(
       "node_modules",
       "**/node_modules",
       "test/e2e/*/fixtures",
+      // A tool copied byte-identical into every package; test/unit/meta/pollution-sites.test.ts pins its sha, so it
+      // is never edited, and lint findings in it cannot be fixed here.
+      "test/support/pollution-sites.cjs",
+      // Copied tool, verified by sha: test/meta/peer-floors.test.ts pins peer-floors v2.
+      "test/support/peer-floors.cjs",
+      // Copied fleet tool, verified by sha: test/unit/meta/pollution-v5-copies.test.ts pins pollution v5.
+      "test/helpers/polluted-prototype.ts",
+      "test/helpers/prototype-writes.ts",
+      // Copied fleet tools, verified by sha: test/unit/meta/asvs-render-v5-copies.test.ts pins asvs-render v5.
+      "scripts/asvs-guard.mjs",
+      "scripts/asvs-guard.d.mts",
+      "scripts/asvs-render.mjs",
+      "scripts/asvs-render.d.mts",
+      "test/support/naming/check-verb-first.mjs",
       // A throwaway local scratch dir for manually testing `repo-contract init` (see
       // GUIDE.md/README.md's Quick Start). It is never tracked (see .gitignore) and never source.
       // Its generated files (an arbitrary consumer's package.json/scripts/contract.mjs) fit no
@@ -101,12 +116,12 @@ export default tseslint.config(
       ".repo-contract",
       // A static, zero-logic legacy-module-resolution compatibility shim for the `./presets`
       // subpath export (see
-      // specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md). It is not
+      // specs/surface.md). It is not
       // TypeScript or source in any sense `boundaries`'s element model applies to. It is never
       // hand-edited after its initial creation.
       "presets/package.json",
       // Same shim, same reasoning, for the `./helpers` subpath (see
-      // specs/decisions/0013-reusable-exception-policy-helper.md).
+      // specs/exceptions.md).
       "helpers/package.json",
       // Same shim, same reasoning, for the `./affected` subpath.
       "affected/package.json",
@@ -149,66 +164,68 @@ export default tseslint.config(
         typescript: { alwaysTryTypes: true },
       },
       "boundaries/elements": [
+        // Every pattern below names a folder at the repository root, so each sets partialMatch: false.
+        // The default matches any path that ends in the pattern, which would classify
+        // test/unit/scripts/ as scripts/ and test/unit/checks/ as checks/.
         // The layered src/ pipeline documented in
-        // specs/architecture.md#module-boundaries and enforced today by
+        // specs/architecture.md#module-layout and enforced today by
         // .dependency-cruiser.cjs, mirrored here.
-        { type: "config", pattern: "src/config" },
-        { type: "execution", pattern: "src/execution" },
-        { type: "evidence", pattern: "src/evidence" },
+        { type: "config", pattern: "src/config", partialMatch: false },
+        { type: "execution", pattern: "src/execution", partialMatch: false },
+        { type: "evidence", pattern: "src/evidence", partialMatch: false },
         // Not named in specs/architecture.md's module-boundaries diagram or in
         // .dependency-cruiser.cjs, but real. src/parsing/ is a foundational leaf: only
         // src/evidence/ consumes it, and it depends only on src/types.ts and src/errors.ts. Same
         // shape as src/config/, so it gets the same "must not depend on the layers built on top of
         // it" policy below.
-        { type: "parsing", pattern: "src/parsing" },
+        { type: "parsing", pattern: "src/parsing", partialMatch: false },
         // Hand-vendored, pure-type Standard Schema interface
-        // (specs/decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md):
+        // (specs/execution.md):
         // It is the most foundational leaf of all: it has zero imports, and src/types.ts,
         // src/index.ts and src/parsing consume it.
-        { type: "standard-schema", pattern: "src/standard-schema" },
-        { type: "policy", pattern: "src/policy" },
+        { type: "standard-schema", pattern: "src/standard-schema", partialMatch: false },
+        { type: "policy", pattern: "src/policy", partialMatch: false },
         // src/report/: pure renderers over a finished run (Markdown summary, stored JSON). Reached only
         // through src/index.ts; imports types only, so it cannot influence a run it reports on.
-        { type: "report", pattern: "src/report" },
+        { type: "report", pattern: "src/report", partialMatch: false },
         // src/presets/ (including src/presets/shared/) is production code like every other layer
         // above, but architecturally different. It is a second, independent public barrel
         // (src/presets/index.ts), not an internal layer reachable only through src/index.ts. So the
         // root-config policy below deliberately does NOT list "presets" among the layers
         // root-config must reach only through src/index.ts.
-        { type: "presets", pattern: "src/presets" },
+        { type: "presets", pattern: "src/presets", partialMatch: false },
         // src/helpers/ is a third, independent public barrel (src/helpers/index.ts), published
         // under its own `./helpers` subpath. It has the same architectural shape as src/presets/
-        // above (see specs/decisions/0013-reusable-exception-policy-helper.md), not an internal
+        // above (see specs/exceptions.md), not an internal
         // layer reachable only through src/index.ts.
-        { type: "helpers", pattern: "src/helpers" },
+        { type: "helpers", pattern: "src/helpers", partialMatch: false },
         // src/affected/ is a fourth independent public barrel (src/affected/index.ts), published
         // under `./affected`. It is pure analysis over data and injected capabilities: it spawns
         // nothing and reads nothing. So like src/helpers/ it is not an internal layer.
-        { type: "affected", pattern: "src/affected" },
+        { type: "affected", pattern: "src/affected", partialMatch: false },
         // src/metrics/ is a fifth independent public barrel (src/metrics/index.ts), published under
         // `./metrics`: pure record keeping and summaries over supplied data.
-        { type: "metrics", pattern: "src/metrics" },
+        { type: "metrics", pattern: "src/metrics", partialMatch: false },
         // src/tiers/ is a sixth independent published barrel (`./tiers`): tier functions built
         // from src/presets/.
-        { type: "tiers", pattern: "src/tiers" },
+        { type: "tiers", pattern: "src/tiers", partialMatch: false },
         // src/tool-config/ backs the seventh barrel (`./config`) and its five per-tool subpaths:
         // plain config objects derived from package.json data.
-        { type: "tool-config", pattern: "src/tool-config" },
+        { type: "tool-config", pattern: "src/tool-config", partialMatch: false },
         // checks/ (including checks/shared/), scripts/ (including its
         // suppression-governance/architecture/adr-governance subdirectories), and eslint-rules/ are
         // each one architectural unit. None needs a finer internal boundary than "the whole tree
         // participates in the policies below".
-        { type: "checks", pattern: "checks" },
-        { type: "scripts", pattern: "scripts" },
+        { type: "checks", pattern: "checks", partialMatch: false },
+        { type: "scripts", pattern: "scripts", partialMatch: false },
         // bin/repo-contract.mjs: the one published executable surface (see
-        // specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md's
-        // 2026-09-09 amendment). It is hand-written and unbundled, and imports nothing from src/.
-        // That amendment's ambient-capability constraints forbid such imports. The default "allow"
+        // specs/surface.md#the-command-line). It is hand-written and unbundled, and imports nothing from src/.
+        // The ambient-capability rules in specs/capabilities.md forbid such imports. The default "allow"
         // below is fine as-is; this entry only exists so boundaries/no-unknown-files doesn't reject
         // it.
-        { type: "bin", pattern: "bin" },
-        { type: "eslint-rules", pattern: "eslint-rules" },
-        { type: "test", pattern: "test" },
+        { type: "bin", pattern: "bin", partialMatch: false },
+        { type: "eslint-rules", pattern: "eslint-rules", partialMatch: false },
+        { type: "test", pattern: "test", partialMatch: false },
       ],
       "boundaries/files": [
         // src/index.ts, src/types.ts, src/errors.ts, src/run-repo-contract.ts: the four files
@@ -252,7 +269,7 @@ export default tseslint.config(
               from: { element: { type: "execution" } },
               disallow: { to: { element: { types: { anyOf: ["evidence", "policy"] } } } },
               message:
-                "src/execution must not import src/evidence or src/policy -- ADR 0001 requires execution and policy evaluation to stay strictly phased.",
+                "src/execution must not import src/evidence or src/policy -- specs/execution.md requires execution and policy evaluation to stay strictly phased.",
             },
             {
               from: { element: { type: "config" } },
@@ -375,7 +392,7 @@ export default tseslint.config(
                 },
               },
               message:
-                "Only src/index.ts -- this package's curated public barrel -- may be imported from outside src/; reach its internals through it, never directly (specs/architecture.md#module-boundaries).",
+                "Only src/index.ts -- this package's curated public barrel -- may be imported from outside src/; reach its internals through it, never directly (specs/architecture.md#module-layout).",
             },
             {
               from: [
@@ -417,7 +434,7 @@ export default tseslint.config(
                 },
               },
               message:
-                "checks/ and scripts/ must reach src/ only through src/index.ts (its curated public barrel), src/types.ts/src/errors.ts, src/presets/, or src/helpers/ -- never an internal layer (config/execution/evidence/parsing/policy/standard-schema) directly (specs/architecture.md#module-boundaries).",
+                "checks/ and scripts/ must reach src/ only through src/index.ts (its curated public barrel), src/types.ts/src/errors.ts, src/presets/, or src/helpers/ -- never an internal layer (config/execution/evidence/parsing/policy/standard-schema) directly (specs/architecture.md#module-layout).",
             },
           ],
         },
@@ -593,6 +610,23 @@ export default tseslint.config(
     },
   },
   {
+    // Tests run on the contributor's Node and on CI's Node 24, never on a consumer's floor. The
+    // plugin marks `import.meta.dirname` and `import.meta.filename` experimental until 22.16.0. Node's
+    // own doc says otherwise for 22.0.0: both are present there as "Stability: 1.2 - Release
+    // candidate", added in v21.2.0 and v20.11.0. Source: doc/api/esm.md at the v22.0.0 tag, read
+    // 2026-12-25, sha256 f57792dbe67b...; v22.16.0 (sha256 1719b434d290...) only drops the label,
+    // per nodejs/node#58011. https://raw.githubusercontent.com/nodejs/node/v22.0.0/doc/api/esm.md
+    // src/ keeps the strict rule because it ships to consumers on the floor.
+    files: ["test/**/*.ts"],
+    plugins: { n },
+    rules: {
+      "n/no-unsupported-features/node-builtins": [
+        "error",
+        { ignores: ["import.meta.dirname", "import.meta.filename"] },
+      ],
+    },
+  },
+  {
     // Both flagged for the same reason. `composeSignals` in src/execution/abort-signals.ts
     // feature-detects `AbortSignal.any` (`typeof AbortSignal.any === "function"`). It was added in
     // Node 20.3, after the Node 20 floor this package once had. Where it's absent, composeSignals
@@ -671,17 +705,17 @@ export default tseslint.config(
     },
   },
   {
-    // Same narrow carve-out as the scripts/ block above, for the same reason, scoped to six files
+    // Same narrow carve-out as the scripts/ block above, for the same reason, scoped to ten files
     // in src/helpers/: load-exception-registry.ts, write-exception-registry.ts,
-    // persist-exception-registry.ts, exception-inventory.ts, file-cache-store.ts and
-    // contract-logs.ts. The registry helpers
-    // (specs/decisions/0013-reusable-exception-policy-helper.md) take a caller-supplied `path`: the
+    // persist-exception-registry.ts, hold-exception-registry.ts, exception-inventory.ts, file-cache-store.ts, exclusive-cache-store.ts,
+    // write-file-atomically.ts, contract-logs.ts and no-follow.ts, which opens the paths the others are given. The registry helpers
+    // (specs/exceptions.md) take a caller-supplied `path`: the
     // calling application's registry-file location, e.g. from its check config. contract-logs.ts
     // writes under the caller's `directory` option, inside the caller's `cwd`. They access these
     // paths via their `readFile`/`writeFile`/`rename`/`lstat` capabilities, defaulting to
     // `node:fs/promises`. That `path` sits on the same trusted-capability boundary that
     // `RepoContractConfig.spawn`/`env` establish (see
-    // specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+    // specs/capabilities.md).
     // It is never derived from network/request input, which is the vulnerability this rule exists
     // to catch. Every other file under src/helpers/ keeps the rule at "error" (see the src/checks
     // block above). These files are the only structurally unavoidable exceptions, since their
@@ -696,24 +730,43 @@ export default tseslint.config(
       "src/helpers/contract-logs.ts",
       // Both take the caller's registry path or directory, as the two registry helpers above do.
       "src/helpers/persist-exception-registry.ts",
+      // Creates the caller's registry folder and the `<path>.lock` beside the registry the helpers above write.
+      "src/helpers/hold-exception-registry.ts",
       "src/helpers/exception-inventory.ts",
       // The cache directory is the caller's (`.repo-contract/cache` by default). Every path inside
       // it is validated segment by segment: no `..`, absolute, drive or backslash form.
       "src/helpers/file-cache-store.ts",
-      // The `crap` preset's `report` option: crap4ts writes there, and the policy reads it back.
-      "src/presets/crap.ts",
-      // The `mutation` preset reads the Stryker report its own `repo-contract mutation run` names.
-      "src/presets/mutation.ts",
-      // `brokenLinks` asks whether a local link linkinator reported broken exists on disk. The
-      // path comes from the repository's own docs and is checked for no `..`, absolute or drive
-      // form first (localLinkPath in src/presets/rules/link-results.ts).
-      "src/presets/broken-links.ts",
+      // The same cache directory: it hard-links a temporary file the file store wrote to a path that
+      // store validated, so the path is the caller's in the same way.
+      "src/helpers/exclusive-cache-store.ts",
+      // The caller's report path, written to a temporary file beside it and renamed into place.
+      "src/helpers/write-file-atomically.ts",
+      // The no-follow open the seven helpers above read and write through: the path is theirs.
+      "src/helpers/no-follow.ts",
+      // The one place a preset's policy reads a file its check's command wrote: a report at a
+      // path the preset or its options name (`createCrapCheck()`'s `report`, the Stryker report `mutation run`
+      // prints), or a local link `createBrokenLinksCheck()` checks, which has no `..`, absolute or drive form
+      // (localLinkPath in src/presets/rules/link-results.ts). Each is joined to the check's `cwd`.
+      "src/presets/shared/check-files.ts",
+      // createReportFolderStep creates the folder of the report path its caller gives, joined to the check's `cwd`.
+      "src/helpers/create-report-folder-step.ts",
+      // readTextIfPresent and getHasPath read or inspect exactly the path their caller gives, as the helpers above
+      // do, and tell "missing" (ENOENT/ENOTDIR) from "unreadable".
+      "src/helpers/read-if-present.ts",
     ],
     plugins: { "secure-coding": secureCoding, security },
     rules: {
       ...SECURITY_RULES,
       "security/detect-non-literal-fs-filename": "off",
     },
+  },
+  {
+    // getHasPath replaces `existsSync` behind contracts that are synchronous by design (`checkExists` in the
+    // tool-config helpers, `exists` in the CLI's `run`), so it is a sync call too. It is one stat, made once per
+    // candidate file while a config is built, never inside a run's event loop.
+    files: ["src/helpers/read-if-present.ts"],
+    plugins: { n },
+    rules: { "n/no-sync": "off" },
   },
   {
     // Development-time layer of the "no network calls" invariant (README's
@@ -724,7 +777,7 @@ export default tseslint.config(
     // AST-based scan run as its own repo-contract check (see checks/security-network.ts). It does
     // not invoke ESLint. So it still catches a violation even if this configuration were silently
     // weakened, or an eslint-disable comment suppressed it. See
-    // specs/decisions/0007-no-network-surface.md for the full threat model and rationale.
+    // specs/capabilities.md for the full threat model and rationale.
     //
     // This block deliberately does NOT add a suppression-governance policy override for these two
     // rule names. The "eslint" domain's default policy already applies to any rule with no specific
@@ -896,8 +949,9 @@ export default tseslint.config(
       // `@alpha`/`@beta`/`@public`/`@internal`, per api-extractor.com's doc-model convention.)
       // TypeScript has no equivalent concept. `typed: false` keeps every other structural check
       // this rule performs (unknown tag names, etc.). Only the TS-redundancy opinion is off, since
-      // it doesn't apply to this tag usage.
-      "jsdoc/check-tag-names": ["error", { typed: false }],
+      // it doesn't apply to this tag usage. `@defaultValue` is TSDoc's tag for an option's
+      // default, which IPC's DocComments check requires on every optional `*Options` field.
+      "jsdoc/check-tag-names": ["error", { typed: false, definedTags: ["defaultValue"] }],
     },
   },
   {
@@ -1059,12 +1113,20 @@ export default tseslint.config(
     // dynamic code execution anywhere in the package. `src/` has these rules above. The published
     // `bin/` must carry the same ban, or the promise stops at the library.
     files: ["bin/**/*.mjs"],
+    plugins: { security },
     rules: {
       "no-eval": "error",
       "no-implied-eval": "error",
       "no-new-func": "error",
+      // test/unit/docs/regex-backtracking.test.ts reads only literal patterns, so bin/ builds none
+      // at run time, as src/ does not.
+      "security/detect-non-literal-regexp": "error",
     },
   },
+  // The standard's typed tier: no-floating-promises, no-misused-promises and await-thenable as
+  // errors for src/, test/ and examples/. strictTypeChecked above already holds the first three for
+  // src/ and test/; the tier makes the standard's own block visible to its checks.
+  ...createTypedConfig({ tsconfigRootDir: import.meta.dirname }),
   // Last on purpose: turns off every core/stylistic rule that would
   // otherwise fight Prettier's own formatting decisions.
   eslintConfigPrettier,

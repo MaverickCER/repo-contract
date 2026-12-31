@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import {
-  nodeTypesFor,
-  rangeFloor,
+  resolveNodeTypes,
+  readRangeFloor,
   TYPESCRIPT_COMPAT_VERSIONS,
   TYPESCRIPT_FLOOR,
 } from "../../../scripts/typescript-compat-versions.mjs"
@@ -41,7 +41,7 @@ function documentedTypescriptRanges(): string[] {
 
 describe("the TypeScript compat matrix", () => {
   it("starts at the floor of the typescript peer range, so CI proves the oldest release it admits", () => {
-    expect(rangeFloor(manifest.peerDependencies.typescript)).toBe(TYPESCRIPT_FLOOR)
+    expect(readRangeFloor(manifest.peerDependencies.typescript)).toBe(TYPESCRIPT_FLOOR)
     expect(TYPESCRIPT_COMPAT_VERSIONS[0]).toBe(TYPESCRIPT_FLOOR)
   })
 
@@ -58,30 +58,30 @@ describe("the TypeScript compat matrix", () => {
   })
 })
 
-describe("rangeFloor()", () => {
+describe("readRangeFloor()", () => {
   it("reads the major and minor of a >= range", () => {
-    expect(rangeFloor(">=5.8.0")).toBe("5.8")
-    expect(rangeFloor(">=22.10.3")).toBe("22.10")
+    expect(readRangeFloor(">=5.8.0")).toBe("5.8")
+    expect(readRangeFloor(">=22.10.3")).toBe("22.10")
   })
 
   it.each(["^5.8.0", ">=5.8", "5.8.0", ">=5.8.0 <7", " >=5.8.0", ">=5.8.0 "])(
     "rejects %j, which has no single floor to test",
     (range) => {
-      expect(() => rangeFloor(range)).toThrow(
+      expect(() => readRangeFloor(range)).toThrow(
         `Expected a ">=<major>.<minor>.<patch>" range; got ${JSON.stringify(range)}.`,
       )
     },
   )
 })
 
-describe("nodeTypesFor()", () => {
+describe("resolveNodeTypes()", () => {
   it("pairs a pinned minor with the Node.js floor's types", () => {
-    expect(nodeTypesFor("5.8", manifest.engines.node)).toBe("22")
-    expect(nodeTypesFor("5.8", ">=24.1.0")).toBe("24")
+    expect(resolveNodeTypes("5.8", manifest.engines.node)).toBe("22")
+    expect(resolveNodeTypes("5.8", ">=24.1.0")).toBe("24")
   })
 
   it("gives a bare major the newest types", () => {
-    expect(nodeTypesFor("5", ">=22.0.0")).toBe("latest")
-    expect(nodeTypesFor("7", ">=22.0.0")).toBe("latest")
+    expect(resolveNodeTypes("5", ">=22.0.0")).toBe("latest")
+    expect(resolveNodeTypes("7", ">=22.0.0")).toBe("latest")
   })
 })

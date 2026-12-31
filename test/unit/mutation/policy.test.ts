@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mutation } from "../../../checks/mutation.js"
+import { MUTATION_CHECK } from "../../../checks/mutation.js"
 import { deriveSuppressionId } from "../../../scripts/suppression-governance/evidence-types.js"
 import type {
   SuppressionExceptionRecord,
@@ -10,12 +10,16 @@ import type { CheckEvidence, Evidence, PolicyContext } from "../../../src/types.
 // The wrapper and the preset under it read the Stryker report, and the preset reads the mutation
 // registry, through node:fs/promises. The real files are what `npm run contract` writes, so a
 // test must never touch them.
-// The registry loader probes for a symbolic link first; here no path exists to be one.
+// The registry loader probes for a symbolic link first; here no path exists to be one. Files
+// are read through a no-follow `open`, whose handle serves the `readFile` mock's bytes.
 const { readFile, lstat } = vi.hoisted(() => ({
   readFile: vi.fn(),
   lstat: () => Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
 }))
-vi.mock("node:fs/promises", () => ({ readFile, lstat }))
+vi.mock("node:fs/promises", async () => {
+  const { openOver, realpathOver } = await import("../../helpers/open-over-read-file.js")
+  return { readFile, lstat, open: openOver(readFile), realpath: realpathOver }
+})
 
 const REPORT = "reports/mutation/mutation.json"
 
@@ -182,7 +186,7 @@ const justified = (): Record<string, CheckEvidence> => ({
 
 describe("repo-contract's own mutation check: the preset at 100 plus two private rules", () => {
   it("runs the preset's command from bin/, at a score floor of 100, against stryker.config.mjs", () => {
-    expect(mutation.run).toEqual([
+    expect(MUTATION_CHECK.run).toEqual([
       "node",
       "bin/repo-contract.mjs",
       "mutation",
@@ -195,20 +199,20 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
       "--config",
       "stryker.config.mjs",
     ])
-    expect(mutation.isolated).toBe(true)
-    expect(mutation.output).toEqual({ format: "json" })
+    expect(MUTATION_CHECK.isolated).toBe(true)
+    expect(MUTATION_CHECK.output).toEqual({ format: "json" })
   })
 
   it("passes on killed mutants alone, with the preset's own rationale", async () => {
     serveReport(strykerReport([mutant("Killed")]))
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("pass")
     expect(result.rationale).toContain("score 100.00% of 1 scored mutants (minimum 100%)")
   })
 
   it("fails a single survivor: the floor is 100", async () => {
     serveReport(strykerReport([mutant("Killed"), mutant("Survived", { id: "3" })]))
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("Below the minimum score of 100%")
   })
@@ -223,7 +227,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         }),
       ]),
     )
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("pass")
     expect(result.rationale).toContain("static, skipped by ignoreStatic")
   })
@@ -235,7 +239,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         mutant("Ignored", { id: "8", statusReason: "Excluded by mutator.excludedMutations" }),
       ]),
     )
-    const result = await mutation.policy(context(justified()))
+    const result = await MUTATION_CHECK.policy(context(justified()))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("Ignored without a reviewed reason (1)")
     expect(result.rationale).toContain(
@@ -245,14 +249,14 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
 
   it("fails an Ignored mutant with no reason at all", async () => {
     serveReport(strykerReport([mutant("Killed"), mutant("Ignored", { id: "9" })]))
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("(no reason given)")
   })
 
   it("accepts a comment-ignored mutant when every Stryker-domain record is fully justified", async () => {
     serveReport(strykerReport([mutant("Killed"), commentIgnored()]))
-    const result = await mutation.policy(context(justified()))
+    const result = await MUTATION_CHECK.policy(context(justified()))
     expect(result.outcome).toBe("pass")
     expect(result.rationale).toContain("ignored by a Stryker disable comment")
   })
@@ -265,7 +269,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         pairs: [{ finding, record: strykerRecord(finding, { justification: "" }) }],
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("Under-justified or stale Stryker suppressions (1):")
     expect(result.rationale).toContain("src/example.ts:10")
@@ -280,7 +284,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         stale: [stale],
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain(
       `- stale: ${JSON.stringify(stale.id)} (directive gone; delete this entry)`,
@@ -296,7 +300,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         stale: [stale],
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("pass")
   })
 
@@ -315,13 +319,13 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         ],
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("pass")
   })
 
   it("rejects a comment-ignored mutant when suppression-governance left no evidence", async () => {
     serveReport(strykerReport([mutant("Killed"), commentIgnored()]))
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain(
       "Stryker suppression registry unverifiable: suppression-governance produced no usable evidence.",
@@ -335,7 +339,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         output: { format: "json", success: false, error: "Unexpected token" },
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("produced no usable evidence")
   })
@@ -348,7 +352,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         error: ".repo-contract/exceptions/disable-comments.json failed validation.",
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain(
       "Stryker suppression registry unverifiable: .repo-contract/exceptions/disable-comments.json failed validation.",
@@ -371,7 +375,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         ],
       }),
     }
-    const result = await mutation.policy(context(dependencies))
+    const result = await MUTATION_CHECK.policy(context(dependencies))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("src/unrelated-other-file.ts:999")
     expect(result.rationale).not.toContain("src/example.ts:10")
@@ -379,22 +383,28 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
 
   it("keeps the preset's failure and adds its own when both fail", async () => {
     serveReport(strykerReport([mutant("Survived", { id: "3" }), mutant("Ignored", { id: "8" })]))
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("Below the minimum score of 100%")
     expect(result.rationale).toContain("Ignored without a reviewed reason (1)")
   })
 
   it("returns the preset's verdict untouched, reading nothing, when the run reported an error", async () => {
-    const result = await mutation.policy(
+    const result = await MUTATION_CHECK.policy(
       context({}, runReport({ state: "error", message: "Stryker could not start." })),
     )
-    expect(result).toEqual({ outcome: "fail", rationale: "Mutation: Stryker could not start." })
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale: "Mutation: Stryker could not start.",
+      fix: {
+        docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#mutation-testing",
+      },
+    })
     expect(readFile).not.toHaveBeenCalled()
   })
 
   it("returns the preset's pass untouched when there was nothing to mutate", async () => {
-    const result = await mutation.policy(
+    const result = await MUTATION_CHECK.policy(
       context({}, runReport({ state: "nothing-to-mutate", message: "Nothing to mutate." })),
     )
     expect(result).toEqual({ outcome: "pass", rationale: "Mutation: Nothing to mutate." })
@@ -402,7 +412,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
   })
 
   it("returns the preset's verdict when the command printed no run report", async () => {
-    const result = await mutation.policy(context({}, { schemaVersion: 2 }))
+    const result = await MUTATION_CHECK.policy(context({}, { schemaVersion: 2 }))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("printed an invalid report")
     expect(readFile).not.toHaveBeenCalled()
@@ -411,7 +421,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
   it("returns the preset's verdict when the report cannot be read", async () => {
     serveReport(undefined)
     readFile.mockRejectedValue(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toBe(`Mutation: cannot read the Stryker report ${REPORT}.`)
   })
@@ -422,7 +432,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
         ? Promise.resolve(JSON.stringify(strykerReport([mutant("Killed")])))
         : Promise.reject(Object.assign(new Error(`ENOENT: ${file}`), { code: "ENOENT" })),
     )
-    const result = await mutation.policy(
+    const result = await MUTATION_CHECK.policy(
       context({}, runReport({ state: "adopted", report: "elsewhere.json" })),
     )
     expect(result.outcome).toBe("fail")
@@ -433,7 +443,7 @@ describe("repo-contract's own mutation check: the preset at 100 plus two private
 
   it("returns the preset's verdict when the report has no files object", async () => {
     serveReport({ schemaVersion: "1" })
-    const result = await mutation.policy(context())
+    const result = await MUTATION_CHECK.policy(context())
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toBe(
       'Mutation: The mutation report is not an object with a "files" object.',

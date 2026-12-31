@@ -7,8 +7,8 @@
  * Experimental. Published under its `./config` subpath.
  * @packageDocumentation
  */
-export { entries } from "./entries.js"
+export { listEntryPoints } from "./entries.js"
 export type { EntriesOptions } from "./entries.js"
-export { excludeGlobs, negateGlobs } from "./exclude.js"
+export { mergeExcludeGlobs, createExclusionGlobs } from "./exclude.js"
 export { DEFAULT_EXCLUDE } from "./types.js"
 export type { EntryPoint, PackageManifest, ToolConfigOptions } from "./types.js"

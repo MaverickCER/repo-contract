@@ -9,7 +9,7 @@ import { InvalidCheckConfigError } from "../../src/errors.js"
  * Each property states a precise, narrow claim (see
  * specs/verification-taxonomy.md's "security precision" note): this is NOT
  * a general "the tokenizer is secure against injection" claim, only the
- * specific argv-boundary-integrity and determinism guarantees the module's
+ * specific argv-boundary-integrity and determinism properties the module's
  * own doc comment already promises.
  */
 

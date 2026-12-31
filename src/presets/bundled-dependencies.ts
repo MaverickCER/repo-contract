@@ -1,5 +1,10 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
+import { requiringExit } from "./shared/tool-run.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { ownFields } from "../parsing/own-fields.js"
+import { getIsObject } from "../parsing/get-is-object.js"
+import { getIsStringList } from "../parsing/get-is-string-list.js"
 
 /** npm reads both spellings of the bundling field. */
 const FIELDS = ["bundleDependencies", "bundledDependencies"] as const
@@ -47,18 +52,14 @@ process.stdout.write(JSON.stringify(read()))
  * @param value - the parsed reader output.
  * @returns `true` when it is a well-formed reader report.
  */
-function isReport(value: unknown): value is ReaderReport {
-  // Parsed JSON is never `undefined`, and any other non-object fails the field checks below.
-  if (value === null) return false
-  const report = value as Record<string, unknown>
-  if (report.readable === false) return typeof report.error === "string"
+function getIsReport(value: unknown): value is ReaderReport {
+  if (!getIsObject(value)) return false
+  if (value.readable === false) return typeof value.error === "string"
   return (
-    report.readable === true &&
-    typeof report.fields === "object" &&
-    report.fields !== null &&
-    !Array.isArray(report.fields) &&
-    Array.isArray(report.dependencies) &&
-    report.dependencies.every((name) => typeof name === "string")
+    value.readable === true &&
+    getIsObject(value.fields) &&
+    !Array.isArray(value.fields) &&
+    getIsStringList(value.dependencies)
   )
 }
 
@@ -131,28 +132,45 @@ function evaluate(
  * manifest as `"*"`, and supply-chain scanners such as Socket report the mismatch as manifest
  * confusion. Passes a package that bundles nothing. Reads package.json in the working directory
  * with `node -e`; no external tool.
+ * @returns a new check definition on every call, so a config can spread it and override any field.
  * @beta
+ * @example
+ * ```ts
+ * import { spawn } from "node:child_process"
+ * import { defineRepoContract } from "repo-contract"
+ * import { createBundledDependenciesCheck } from "repo-contract/presets"
+ *
+ * export default defineRepoContract({ spawn, env: process.env, checks: { "bundled-dependencies": createBundledDependenciesCheck() } })
+ * ```
  */
-export const bundledDependencies: CheckDefinitionConfig = {
-  run: ["node", "-e", READER_SOURCE],
-  output: { format: "json" },
-  policy: ({ result }) => {
-    const terminated = checkTerminatedAbnormally(result, "The package.json reader")
-    if (terminated) return terminated
+export function createBundledDependenciesCheck(): CheckDefinitionConfig {
+  return withFixOnFail(
+    {
+      run: ["node", "-e", READER_SOURCE],
+      output: { format: "json" },
+      policy: requiringExit("The package.json reader", [0], ({ result }) => {
+        const terminated = checkTerminatedAbnormally(result, "The package.json reader")
+        if (terminated) return terminated
 
-    if (!result.output?.success) {
-      return {
-        outcome: "fail",
-        rationale: "The package.json reader's output could not be parsed as JSON.",
-      }
-    }
-    const value: unknown = result.output.value
-    if (!isReport(value)) {
-      return { outcome: "fail", rationale: "The package.json reader produced an invalid report." }
-    }
-    if (!value.readable) {
-      return { outcome: "fail", rationale: `package.json could not be read: ${value.error}` }
-    }
-    return evaluate(value.fields, value.dependencies)
-  },
+        if (!result.output?.success) {
+          return {
+            outcome: "fail",
+            rationale: "The package.json reader's output could not be parsed as JSON.",
+          }
+        }
+        const value: unknown = ownFields(result.output.value)
+        if (!getIsReport(value)) {
+          return {
+            outcome: "fail",
+            rationale: "The package.json reader produced an invalid report.",
+          }
+        }
+        if (!value.readable) {
+          return { outcome: "fail", rationale: `package.json could not be read: ${value.error}` }
+        }
+        return evaluate(value.fields, value.dependencies)
+      }),
+    },
+    guideFix("presets"),
+  )
 }

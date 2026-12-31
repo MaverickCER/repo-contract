@@ -8,11 +8,11 @@
 
 _Produced by `generateDocumentation()` from `@maverickcer/env-cap/build`._
 
-_Generated 2026-11-13T22:22:34.172Z_
+_Generated 2026-12-31T03:00:12.093Z_
 
 ## Changes since last report
 
-No changes.
+- **Added:** `IPC_CHROME_FETCH`
 
 ## Table of contents
 
@@ -31,7 +31,7 @@ No changes.
 
 ## ci-secrets
 
-Source: `node_modules/internal-package-contract/ci/env.schema.ts`
+Source: `node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`
 
 - Active: yes
 - Category: CI secrets
@@ -83,7 +83,7 @@ Set to 1, true or yes to force a full run. `resolveScope` then returns full over
 
 ### `REPO_CONTRACT_CACHE`
 
-off, ro or rw. `resolveCacheMode` reads it from the environment its caller passes, after the command line. The default is read-write, and a full run is always cold. Any other value throws.
+off, ro or rw. `resolveCacheMode` reads it from the environment its caller passes, after the command line. The default is read-write, off when CI is set (a restored cache can replay a planted pass), and a full run is always cold. Any other value throws.
 
 - Default: yes
 - Processor: no
@@ -109,11 +109,21 @@ auto, affected or full. `resolveScope` reads it from the environment its caller 
 - Processor: no
 - Validator: yes
 
+<a id="run-settings-vitest_max_workers"></a>
+
+### `VITEST_MAX_WORKERS`
+
+Vitest's own worker limit. `repo-contract mutation run` sets it to 1 for Stryker when it asks for any other number, and says so on stderr: with more workers, Stryker's Vitest runner can run no tests for a mutant and record it as survived.
+
+- Default: yes
+- Processor: no
+- Validator: yes
+
 <a id="contract-tool-settings"></a>
 
 ## tool-settings
 
-Source: `node_modules/internal-package-contract/ci/env.schema.ts`
+Source: `node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`
 
 - Active: yes
 - Category: Tool settings
@@ -133,6 +143,16 @@ A Chrome or Chromium to use for the accessibility scan, read when PUPPETEER_EXEC
 ### `CODE_SCANNING_MAX_PAGES`
 
 How many pages of code-scanning alerts to read before stopping.
+
+- Default: yes
+- Processor: no
+- Validator: yes
+
+<a id="tool-settings-ipc_chrome_fetch"></a>
+
+### `IPC_CHROME_FETCH`
+
+0 stops the accessibility scan fetching the pinned Chrome for Testing build when no Chrome is found; it then degrades as Accessibility:no-chrome.
 
 - Default: yes
 - Processor: no
@@ -184,20 +204,22 @@ How long to wait, in milliseconds, before asking Socket for a package score agai
 
 One row per unique variable name; more than one location means more than one feature declares it (see the package README's "Duplicate variables" section for how that's handled at runtime).
 
-| Variable                     | Declared in                                                                                                            |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `CHROME_PATH`                | [tool-settings (`node_modules/internal-package-contract/ci/env.schema.ts`)](#tool-settings-chrome_path)                |
-| `CI_FULL`                    | [run-settings (`ci/env.schema.ts`)](#run-settings-ci_full)                                                             |
-| `CODE_SCANNING_MAX_PAGES`    | [tool-settings (`node_modules/internal-package-contract/ci/env.schema.ts`)](#tool-settings-code_scanning_max_pages)    |
-| `IPC_LOGS`                   | [tool-settings (`node_modules/internal-package-contract/ci/env.schema.ts`)](#tool-settings-ipc_logs)                   |
-| `IPC_RELEASE`                | [tool-settings (`node_modules/internal-package-contract/ci/env.schema.ts`)](#tool-settings-ipc_release)                |
-| `PIN_SYNC_TOKEN`             | [ci-secrets (`node_modules/internal-package-contract/ci/env.schema.ts`)](#ci-secrets-pin_sync_token)                   |
-| `PUPPETEER_EXECUTABLE_PATH`  | [tool-settings (`node_modules/internal-package-contract/ci/env.schema.ts`)](#tool-settings-puppeteer_executable_path)  |
-| `REPO_CONTRACT_CACHE`        | [run-settings (`ci/env.schema.ts`)](#run-settings-repo_contract_cache)                                                 |
-| `REPO_CONTRACT_FAIL_FAST`    | [run-settings (`ci/env.schema.ts`)](#run-settings-repo_contract_fail_fast)                                             |
-| `REPO_CONTRACT_SCOPE`        | [run-settings (`ci/env.schema.ts`)](#run-settings-repo_contract_scope)                                                 |
-| `SOCKET_SCORE_RETRY_WAIT_MS` | [tool-settings (`node_modules/internal-package-contract/ci/env.schema.ts`)](#tool-settings-socket_score_retry_wait_ms) |
-| `SOCKET_SECURITY_API_KEY`    | [ci-secrets (`node_modules/internal-package-contract/ci/env.schema.ts`)](#ci-secrets-socket_security_api_key)          |
+| Variable                     | Declared in                                                                                                                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `CHROME_PATH`                | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-chrome_path)                |
+| `CI_FULL`                    | [run-settings (`ci/env.schema.ts`)](#run-settings-ci_full)                                                                          |
+| `CODE_SCANNING_MAX_PAGES`    | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-code_scanning_max_pages)    |
+| `IPC_CHROME_FETCH`           | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-ipc_chrome_fetch)           |
+| `IPC_LOGS`                   | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-ipc_logs)                   |
+| `IPC_RELEASE`                | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-ipc_release)                |
+| `PIN_SYNC_TOKEN`             | [ci-secrets (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#ci-secrets-pin_sync_token)                   |
+| `PUPPETEER_EXECUTABLE_PATH`  | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-puppeteer_executable_path)  |
+| `REPO_CONTRACT_CACHE`        | [run-settings (`ci/env.schema.ts`)](#run-settings-repo_contract_cache)                                                              |
+| `REPO_CONTRACT_FAIL_FAST`    | [run-settings (`ci/env.schema.ts`)](#run-settings-repo_contract_fail_fast)                                                          |
+| `REPO_CONTRACT_SCOPE`        | [run-settings (`ci/env.schema.ts`)](#run-settings-repo_contract_scope)                                                              |
+| `SOCKET_SCORE_RETRY_WAIT_MS` | [tool-settings (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#tool-settings-socket_score_retry_wait_ms) |
+| `SOCKET_SECURITY_API_KEY`    | [ci-secrets (`node_modules/@maverickcer/internal-package-contract/ci/env.schema.ts`)](#ci-secrets-socket_security_api_key)          |
+| `VITEST_MAX_WORKERS`         | [run-settings (`ci/env.schema.ts`)](#run-settings-vitest_max_workers)                                                               |
 
 ## Lifecycle report
 
@@ -213,14 +235,14 @@ One row per unique variable name; more than one location means more than one fea
 <a id="security-review"></a>
 
 - Total contracts: 3
-- Total variable declarations: 12 (12 from active contracts)
-- Unique variable names: 12
+- Total variable declarations: 14 (14 from active contracts)
+- Unique variable names: 14
 - Variables with `expiresAt` set: 0
   - Already expired: 0
   - Expiring within 30 days: 0
 - Variables marked `required: true`: 0
 - Variables with refresh instructions: 2
-- Variables with no assigned owner: 12
+- Variables with no assigned owner: 14
 - Variable names declared by more than one contract: 0
 - Undocumented contracts: 0
 - Undocumented variables: 0

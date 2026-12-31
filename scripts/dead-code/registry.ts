@@ -39,7 +39,7 @@ export function createDeadCodeStub(finding: DeadCodeFinding, id: string): DeadCo
 export const DEAD_CODE_EXCEPTION_SCHEMA: ExceptionRegistrySchema<DeadCodeExceptionRecord> = {
   namespace: "dead-code:",
   metadataKeys: ["kind", "name"],
-  validateRecord(core, raw, index, errors) {
+  validateRecord({ core, raw, index, errors }) {
     const at = `exceptions[${String(index)}]`
     const { kind, name } = raw
 

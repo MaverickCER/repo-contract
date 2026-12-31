@@ -58,7 +58,9 @@ describe("evaluateAdrGovernancePolicy", () => {
       }),
     })
     expect(result.outcome).toBe("fail")
-    expect(result.rationale).toContain("2 file(s) under src/execution/ or src/policy/")
+    expect(result.rationale).toContain(
+      "2 file(s) under src/execution/, src/policy/, src/affected/ or src/metrics/",
+    )
     expect(result.rationale).toContain("none of the 3 commit message(s)")
     expect(result.rationale).toContain("- src/execution/spawn-check.ts")
     expect(result.rationale).toContain("- src/policy/run-policies.ts")
@@ -74,7 +76,7 @@ describe("evaluateAdrGovernancePolicy", () => {
     })
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain(
-      'Add or amend an ADR under specs/decisions/, or reference one (e.g. "ADR 0002") in a commit message on this branch.',
+      'Add or amend an ADR under specs/decisions/, or reference one (for example "ADR 0002") in a commit message on this branch.',
     )
   })
 })

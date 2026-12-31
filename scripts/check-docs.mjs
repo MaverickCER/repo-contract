@@ -30,7 +30,8 @@
 
 import spawn from "cross-spawn"
 import { mkdir, readdir, readFile, rm } from "node:fs/promises"
-import { pathToFileURL } from "node:url"
+import { checkApiSiteLinks } from "./api-site-links.mjs"
+import { getIsMain } from "./is-main.mjs"
 
 const MARKDOWNLINT_REPORT_PATH = "reports/markdownlint.json"
 const REPORTS_DIR = "reports"
@@ -45,7 +46,7 @@ const DOCS_GLOBS = ["*.md", "specs/**/*.md", ".github/**/*.md"]
  * @param pattern - One of DOCS_GLOBS's two shapes: `"*.md"` (root directory only) or `"<dir>/**\/*.md"` (recursive within `<dir>`).
  * @returns Whether `pattern` matches at least one `.md` file on disk.
  */
-async function globHasMatch(pattern) {
+async function getHasGlobMatch(pattern) {
   if (pattern === "*.md") {
     const entries = await readdir(".")
     return entries.some((entry) => entry.endsWith(".md"))
@@ -121,8 +122,8 @@ async function runMarkdownlint() {
 //
 // README.md links the generated HTML API reference at its deployed GitHub
 // Pages URL. That is docs/api/, built by `npm run docs:api` with TypeDoc and
-// internal-package-contract's shared config (see specs/decisions/0008's
-// "a real, browsable HTML API reference" amendment).
+// internal-package-contract's shared config (see
+// specs/tooling.md#api-reference-and-baselines).
 // Pages serves docs/ only from `main`. By construction, that URL is never
 // verifiable from a PR branch's perspective. It is not flaky: it is
 // structurally unreachable until the PR that adds/changes it has
@@ -130,7 +131,7 @@ async function runMarkdownlint() {
 // whole maverickcer.github.io/repo-contract/ site. An unrelated broken link
 // to the already-live landing page is still caught.
 //
-// TypeDoc's default theme (docs/api/; see specs/decisions/0008's matching amendment) stamps a
+// TypeDoc's default theme (docs/api/; see specs/tooling.md#api-reference-and-baselines) stamps a
 // "Defined in" link on every documented symbol at
 // github.com/maverickcer/repo-contract/blob/<current HEAD SHA>/<path>. The `.githooks/pre-push`
 // hook runs the full `npm run contract`, including this crawl, before the push happens. That SHA
@@ -194,7 +195,7 @@ async function runLinkinatorOn(targets, extraArgs) {
 }
 
 async function runMarkdownLinkinator() {
-  const matches = await Promise.all(DOCS_GLOBS.map((pattern) => globHasMatch(pattern)))
+  const matches = await Promise.all(DOCS_GLOBS.map((pattern) => getHasGlobMatch(pattern)))
   const matchingGlobs = DOCS_GLOBS.filter((_pattern, index) => matches[index])
   return runLinkinatorOn(matchingGlobs, ["--markdown"])
 }
@@ -216,20 +217,54 @@ async function runHtmlLinkinator() {
   return runLinkinatorOn(["docs"], ["--recurse"])
 }
 
+// Links to the API reference site are skipped by both crawls (LINKINATOR_SKIP_PATTERNS): the
+// site serves main's build until a merge. Each one is checked here against the local build in
+// docs/api instead, which `npm run docs:api` writes before the contract runs, so a misspelled
+// symbol page or anchor fails the same way a broken relative link does.
+async function runApiSiteLinks() {
+  const listed = await runTool("git", [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+    "*.md",
+  ])
+  if (!listed.ok) return listed
+  const files = listed.stdout.split("\0").filter((file) => file !== "")
+  // A tracked page deleted in the working tree holds no links; any other read error stops the check.
+  const textOf = (file) =>
+    readFile(file, "utf8").catch((error) => {
+      if (error?.code === "ENOENT") return ""
+      throw error
+    })
+  const pages = await Promise.all(files.map(async (file) => ({ file, text: await textOf(file) })))
+  return { ok: true, value: { links: checkApiSiteLinks(pages, "docs/api") } }
+}
+
 async function runLinkinator() {
-  const [markdown, html] = await Promise.all([runMarkdownLinkinator(), runHtmlLinkinator()])
+  const [markdown, html, apiSite] = await Promise.all([
+    runMarkdownLinkinator(),
+    runHtmlLinkinator(),
+    runApiSiteLinks(),
+  ])
 
   if (!markdown.ok) return markdown
   if (!html.ok) return html
+  if (!apiSite.ok) return apiSite
 
-  return { ok: true, value: { links: [...markdown.value.links, ...html.value.links] } }
+  return {
+    ok: true,
+    value: { links: [...markdown.value.links, ...html.value.links, ...apiSite.value.links] },
+  }
 }
 
 // Run the two tools only when invoked as a script (`node scripts/check-docs.mjs`,
 // as repo-contract.config.ts's `docs` check does), not when imported. The tests
 // in test/unit/docs/ can then pull in LINKINATOR_SKIP_PATTERNS without spawning
 // markdownlint + a live linkinator crawl.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const [markdownlint, linkinator] = await Promise.all([runMarkdownlint(), runLinkinator()])
 
   process.stdout.write(JSON.stringify({ markdownlint, linkinator }))

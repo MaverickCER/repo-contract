@@ -195,6 +195,23 @@ describe("createRunRecord details", () => {
     })
   })
 
+  it("keeps whether a failed check named a next step, and refuses a value that is not a boolean", () => {
+    const record = createRunRecord({
+      ...base,
+      checks: [
+        { id: "a", durationMs: 1, verdict: "fail", nextStep: true },
+        { id: "b", durationMs: 1, verdict: "warn", nextStep: false },
+      ],
+    })
+    expect(record.checks.map((check) => check.nextStep)).toStrictEqual([true, false])
+    expect(() =>
+      createRunRecord({
+        ...base,
+        checks: [{ id: "a", durationMs: 1, verdict: "fail", nextStep: "yes" }],
+      } as never),
+    ).toThrow("checks[0].nextStep must be true or false.")
+  })
+
   it("keeps the optional fields it is given and drops unknown ones", () => {
     const record = createRunRecord({
       ...base,

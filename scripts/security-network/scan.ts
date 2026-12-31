@@ -1,393 +1,75 @@
-// Entry point for the "security-network" self-hosting check, invoked via
-// `run: ["tsx", "scripts/security-network/scan.ts"]` in repo-contract.config.ts.
-// Prints ONLY the JSON evidence to stdout (for `output: { format: "json" }`
-// to parse): mirrors scripts/adr-governance/check.ts's/scripts/suppression-
-// governance/check.ts's stdout contract.
+// Runs the "security-network" self-hosting check: `run: ["tsx", "scripts/security-network/scan.ts"]`
+// in checks/security-network.ts. It prints ONLY the JSON evidence to stdout, for
+// `output: { format: "json" }` to parse.
 //
-// This is the second of two independent layers enforcing the "no network
-// calls" invariant (see eslint.config.js's doc comment on the first).
-// It deliberately does not invoke ESLint, load eslint.config.js, or depend
-// on any ESLint rule still being configured correctly. It is an AST scan of
-// the source files, built from the language's compiler API.
-// scripts/suppression-governance/discover-suppressions.ts takes the same
-// approach for the same reason. A suppression-governance-style
-// guarantee must survive its primary enforcement mechanism being
-// silently weakened or bypassed. See specs/decisions/0007-no-network-surface.md.
+// The scan itself is src/helpers/security-network-scan.ts, the same code `repo-contract
+// security-network` runs for a consumer. This file supplies this repository's TypeScript and file
+// system, and the folders that ship: `src/` and the hand-written CLI in `bin/`. It never invokes
+// ESLint, so a weakened or suppressed ESLint rule still fails here. See
+// specs/capabilities.md.
 
-import { mkdir, readFile } from "node:fs/promises"
-import path from "node:path"
-import { pathToFileURL } from "node:url"
 import * as ts from "typescript"
 import {
-  loadExceptionRegistry,
-  reconcileExceptions,
-  writeExceptionRegistry,
-  asFlatExceptionRecords,
-  validateExceptionRegistry,
-} from "../../src/helpers/index.js"
-import type { StandardSchemaV1 } from "../../src/helpers/index.js"
-import { listSourceFiles } from "../suppression-governance/find-source-files.js"
+  scanNetworkFiles,
+  scanNetworkSource,
+  scanSecurityNetwork,
+} from "../../src/helpers/security-network-scan.js"
 import type {
   NetworkCapabilityFinding,
-  NetworkExceptionRecord,
   NetworkScanEvidence,
-} from "./evidence-types.js"
-import {
-  NETWORK_EXCEPTION_SCHEMA,
-  createNetworkStub,
-  deriveNetworkExceptionId,
-} from "./registry.js"
-import {
-  NETWORK_CORE_MODULES,
-  NETWORK_GLOBALS,
-  NETWORK_THIRD_PARTY_PACKAGES,
-  RESTRICTED_NAMED_IMPORTS,
-} from "./network-surface.mjs"
+} from "../../src/helpers/security-network-scan.js"
+import { createScanCapabilities } from "../scan-capabilities.js"
+import { getIsMain } from "../is-main.mjs"
 
+/** The folders this repository ships: the library and the CLI beside it. */
+const SHIPPED_SOURCES: readonly string[] = ["src", "bin"]
+
+/** This repository's registry, relative to its root. */
 const REGISTRY_RELATIVE_PATH = ".repo-contract/exceptions/security-network.json"
 
-const registrySchema: StandardSchemaV1<unknown, readonly NetworkExceptionRecord[]> = {
-  "~standard": {
-    version: 1,
-    vendor: "repo-contract",
-    validate: (value: unknown) => {
-      const result = validateExceptionRegistry(value, NETWORK_EXCEPTION_SCHEMA)
-      return result.ok
-        ? { value: result.records }
-        : { issues: result.errors.map((message) => ({ message })) }
-    },
-  },
-}
-
 /**
- * Scope: everything that ships. `src/**\/*.ts` is what `dist/` is built from (see package.json's
- * "files"/exports; `npm pack --dry-run` confirms dist/ is built from nothing else).
- * `bin/**\/*.mjs` is the hand-written CLI that ships beside it, unbundled: `init`, `affected`,
- * `cache`, `doctor`, `metrics` and `merge-mutation`. A network call in the CLI would reach a consumer's machine just as
- * one in the library would. Reuses suppression-governance's whole-repo walker (already excludes
- * node_modules/dist/coverage/.stryker-tmp/etc. and fixtures directories) rather than re-implementing
- * file discovery, then filters to this check's scope. Declaration files (`.d.mts`) carry no code.
- * @param repoRelativePath - A repo-relative, POSIX-separated file path, as produced by `listSourceFiles`.
- * @returns `true` if this file is inside this check's scope.
- */
-function isInScope(repoRelativePath: string): boolean {
-  if (repoRelativePath.startsWith("src/")) return repoRelativePath.endsWith(".ts")
-  if (repoRelativePath.startsWith("bin/")) {
-    return repoRelativePath.endsWith(".mjs") && !repoRelativePath.endsWith(".d.mts")
-  }
-  return false
-}
-
-const RESTRICTED_MODULE_SPECIFIERS: ReadonlySet<string> = new Set([
-  ...NETWORK_CORE_MODULES,
-  ...NETWORK_CORE_MODULES.map((name) => `node:${name}`),
-  ...NETWORK_THIRD_PARTY_PACKAGES,
-])
-
-const RESTRICTED_GLOBAL_NAMES: ReadonlySet<string> = new Set(NETWORK_GLOBALS)
-
-/**
- * @param sourceFile - The file the position belongs to.
- * @param pos - A 0-based character offset into `sourceFile`'s text.
- * @returns The 1-based line/column TypeScript's scanner would report for `pos`.
- */
-function lineAndColumn(
-  sourceFile: ts.SourceFile,
-  pos: number,
-): { readonly line: number; readonly column: number } {
-  const { line, character } = sourceFile.getLineAndCharacterOfPosition(pos)
-  return { line: line + 1, column: character + 1 }
-}
-
-/**
- * Walks one already-parsed source file's AST, looking for every prohibited
- * (or unverifiable) network capability this module's doc comment and
- * specs/decisions/0007-no-network-surface.md describe. Never executes
- * anything it finds: this is pure static analysis over the parsed syntax tree.
- * The discover-suppressions.ts scanner takes the same "prefer AST-based
- * analysis over fragile regular expressions" approach.
- * @param relativePath - The file's repo-relative path, used only to label findings.
- * @param text - The file's full source text.
- * @returns Every finding in this one file, in source order.
+ * @param relativePath - the file's repository-relative path.
+ * @param text - the file's source text.
+ * @returns every finding in the file, found with this repository's TypeScript.
  */
 export function scanSourceFile(
   relativePath: string,
   text: string,
 ): readonly NetworkCapabilityFinding[] {
-  const findings: NetworkCapabilityFinding[] = []
-  // `.mjs` is parsed as JavaScript (the TypeScript parser reads it fine; a `.ts` kind would reject JS-only syntax).
-  const kind = relativePath.endsWith(".mjs") ? ts.ScriptKind.JS : ts.ScriptKind.TS
-  const sourceFile = ts.createSourceFile(relativePath, text, ts.ScriptTarget.Latest, true, kind)
-
-  /**
-   * Records one finding at `node`'s source position.
-   * @param node - The AST node the finding is anchored to, for its line/column.
-   * @param capability - Which prohibited (or unverifiable) capability this is.
-   * @param detail - Human-readable explanation of what was found and why.
-   */
-  function addFinding(
-    node: ts.Node,
-    capability: NetworkCapabilityFinding["capability"],
-    detail: string,
-  ): void {
-    const { line, column } = lineAndColumn(sourceFile, node.getStart(sourceFile))
-    findings.push({
-      id: deriveNetworkExceptionId({ capability, file: relativePath, line, column }),
-      file: relativePath,
-      line,
-      column,
-      capability,
-      detail,
-    })
-  }
-
-  /**
-   * Shared by static `import`, static `export ... from`, dynamic `import(...)`, and a bare
-   * `require(...)` call. All four resolve a module by a specifier expression.
-   * All four are checked the same way.
-   * @param specifier - The specifier expression, or `undefined` for a call with no arguments at all, or a re-export clause with no `from`.
-   * @param namedElements - The static import's/export's named elements (for named-import restriction checks), or `undefined` for a dynamic import/require call, which cannot express one syntactically.
-   * @param wholeNode - The enclosing node a finding not tied to a more specific location should be attached to.
-   */
-  function checkModuleSpecifier(
-    specifier: ts.Expression | undefined,
-    namedElements: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[] | undefined,
-    wholeNode: ts.Node,
-  ): void {
-    if (specifier === undefined) return
-
-    if (!ts.isStringLiteral(specifier)) {
-      addFinding(
-        wholeNode,
-        "dynamic-import-non-literal-specifier",
-        "Module specifier is not a string literal and cannot be statically verified safe.",
-      )
-      return
-    }
-
-    const specifierText = specifier.text
-
-    if (RESTRICTED_MODULE_SPECIFIERS.has(specifierText)) {
-      addFinding(
-        wholeNode,
-        "restricted-module-import",
-        `Imports "${specifierText}", which performs network I/O.`,
-      )
-    }
-
-    const namedRestriction = RESTRICTED_NAMED_IMPORTS.find((r) => r.specifier === specifierText)
-    if (namedRestriction !== undefined) {
-      if (namedElements !== undefined) {
-        for (const element of namedElements) {
-          const importedName = (element.propertyName ?? element.name).text
-          if (namedRestriction.importedNames.includes(importedName)) {
-            addFinding(
-              element,
-              "restricted-named-import",
-              `Imports "${importedName}" from "${specifierText}", which can synthesize dynamic module loading by a computed string.`,
-            )
-          }
-        }
-      } else {
-        // A namespace import (`import * as m`), a default import, a dynamic
-        // `import("node:module")`, an `import m = require("module")`, or a
-        // bare `require("module")` cannot name individual elements. Every one
-        // of them still hands back the whole module object. The restricted
-        // name (`createRequire`) is reachable from that object. Flag the
-        // import itself rather than let this be the gap that defeats the
-        // "close that path at its only chokepoint" guarantee.
-        addFinding(
-          wholeNode,
-          "restricted-named-import",
-          `Imports "${specifierText}" in a form that exposes its whole module object (namespace, default, dynamic import, or require), including ${namedRestriction.importedNames.join("/")}, which can synthesize dynamic module loading by a computed string.`,
-        )
-      }
-    }
-  }
-
-  /**
-   * Recursively walks the whole tree rooted at `node`, dispatching each recognized shape to the
-   * appropriate check above. Preset `run:` commands are reviewed by the separate
-   * `preset-commands` check (scripts/preset-commands/scan.ts, ADR 0007's amendment).
-   * @param node - The AST node (or subtree root) to inspect.
-   */
-  function visit(node: ts.Node): void {
-    if (ts.isImportDeclaration(node)) {
-      const namedBindings = node.importClause?.namedBindings
-      const namedElements =
-        namedBindings !== undefined && ts.isNamedImports(namedBindings)
-          ? namedBindings.elements
-          : undefined
-      checkModuleSpecifier(node.moduleSpecifier, namedElements, node)
-    } else if (
-      ts.isImportEqualsDeclaration(node) &&
-      ts.isExternalModuleReference(node.moduleReference)
-    ) {
-      // TypeScript's `import x = require("...")` form: a module
-      // load that the plain `require(...)` call branch below never sees
-      // because it is a declaration, not a CallExpression.
-      checkModuleSpecifier(node.moduleReference.expression, undefined, node)
-    } else if (ts.isExportDeclaration(node)) {
-      const { exportClause } = node
-      const namedElements =
-        exportClause !== undefined && ts.isNamedExports(exportClause)
-          ? exportClause.elements
-          : undefined
-      checkModuleSpecifier(node.moduleSpecifier, namedElements, node)
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      checkModuleSpecifier(node.arguments[0], undefined, node)
-    } else if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "require"
-    ) {
-      checkModuleSpecifier(node.arguments[0], undefined, node)
-    } else if (
-      (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-      ts.isIdentifier(node.expression) &&
-      RESTRICTED_GLOBAL_NAMES.has(node.expression.text)
-    ) {
-      addFinding(
-        node,
-        "restricted-global-usage",
-        `Uses global "${node.expression.text}", which performs network I/O.`,
-      )
-    } else if (
-      (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ts.isIdentifier(node.expression.expression) &&
-      (node.expression.expression.text === "globalThis" ||
-        node.expression.expression.text === "global") &&
-      RESTRICTED_GLOBAL_NAMES.has(node.expression.name.text)
-    ) {
-      addFinding(
-        node,
-        "restricted-global-usage",
-        `Uses global "${node.expression.expression.text}.${node.expression.name.text}", which performs network I/O.`,
-      )
-    }
-
-    ts.forEachChild(node, visit)
-  }
-
-  visit(sourceFile)
-  return findings
+  return scanNetworkSource(ts, relativePath, text)
 }
 
 /**
- * The pure static scan: every in-scope file looked at, every raw finding across all of them, in
- * deterministic order. No registry, no I/O beyond reading source. Exercised by
- * test/unit/security-network/scan.test.ts against fixture directories.
- * @param root - Absolute path to the repository (or fixture root) being scanned.
- * @returns How many files were scanned, and every finding across all of them.
+ * The scan without the registry.
+ * @param root - the absolute directory to scan.
+ * @returns how many files were read and every raw finding.
  */
-export async function scanForNetworkCapability(root: string): Promise<{
+export function scanForNetworkCapability(root: string): Promise<{
   readonly filesScanned: number
   readonly findings: readonly NetworkCapabilityFinding[]
 }> {
-  const allFiles = await listSourceFiles(root)
-  const scopedFiles = allFiles.filter((relativePath) => isInScope(relativePath))
-
-  // Read all in-scope files in parallel, then scan them in the deterministic
-  // `scopedFiles` order. The discover-suppressions.ts scanner reads the same
-  // `listSourceFiles()` set with `Promise.all` for the same reason.
-  const texts = await Promise.all(
-    scopedFiles.map((relativePath) => readFile(path.join(root, relativePath), "utf8")),
-  )
-
-  const findings: NetworkCapabilityFinding[] = []
-  for (const [index, relativePath] of scopedFiles.entries()) {
-    findings.push(...scanSourceFile(relativePath, texts[index] ?? ""))
-  }
-
-  return { filesScanned: scopedFiles.length, findings }
+  return scanNetworkFiles({
+    ts,
+    sources: SHIPPED_SOURCES,
+    capabilities: createScanCapabilities(root),
+  })
 }
 
 /**
- * Collapses byte-identical findings (same file/line/column/capability/detail: indistinguishable)
- * before reconciliation. Findings that share an `id` but differ in `detail` are left for
- * `reconcileExceptions` to surface as an integrity failure.
- * @param findings - Every finding from the scan.
- * @returns The findings with byte-identical duplicates removed.
+ * The full scan: findings, then reconciling and writing the registry.
+ * @param root - the absolute directory to scan.
+ * @returns the evidence for the policy.
  */
-function dedupeFindings(
-  findings: readonly NetworkCapabilityFinding[],
-): readonly NetworkCapabilityFinding[] {
-  const seen = new Set<string>()
-  const unique: NetworkCapabilityFinding[] = []
-  for (const finding of findings) {
-    const key = JSON.stringify([finding.id, finding.detail])
-    if (seen.has(key)) continue
-    seen.add(key)
-    unique.push(finding)
-  }
-  return unique
+export function runSecurityNetworkScan(root: string): Promise<NetworkScanEvidence> {
+  return scanSecurityNetwork({
+    ts,
+    sources: SHIPPED_SOURCES,
+    registryPath: REGISTRY_RELATIVE_PATH,
+    capabilities: createScanCapabilities(root),
+  })
 }
 
-/**
- * The check's full logic: scan, then reconcile `.repo-contract/exceptions/security-network.json`
- * against what was found and write it back. Reconciling adds a fresh blank stub per unmatched
- * finding and surfaces stale records without removing them. On a fully-governed clean tree it
- * produces no diff.
- * @param root - Absolute path to the repository (or fixture root) being scanned.
- * @returns The full `NetworkScanEvidence` for `output: { format: "json" }`.
- */
-export async function runSecurityNetworkScan(root: string): Promise<NetworkScanEvidence> {
-  const { filesScanned, findings: raw } = await scanForNetworkCapability(root)
-  const findings = dedupeFindings(raw)
-  const registryPath = path.join(root, REGISTRY_RELATIVE_PATH)
-
-  const empty = {
-    registryPath: REGISTRY_RELATIVE_PATH,
-    filesScanned,
-    findings,
-    activeExceptions: {} as Record<string, NetworkExceptionRecord>,
-    staleExceptions: [] as readonly NetworkExceptionRecord[],
-    scaffoldedIds: [] as readonly string[],
-  }
-
-  const loaded = await loadExceptionRegistry({ path: registryPath, schema: registrySchema })
-  if (!loaded.ok) return { ...empty, registryError: loaded.errors }
-
-  const reconciled = reconcileExceptions<NetworkCapabilityFinding, NetworkExceptionRecord>({
-    existing: loaded.records,
-    findings,
-    deriveId: (finding) => finding.id,
-    createStub: createNetworkStub,
-  })
-  if (!reconciled.ok) return { ...empty, registryError: [reconciled.error] }
-
-  const { activeRecords, staleRecords, newStubIds } = reconciled.reconciliation
-
-  try {
-    await mkdir(path.dirname(registryPath), { recursive: true })
-  } catch (error) {
-    return {
-      ...empty,
-      registryError: [`Could not create the exceptions directory: ${(error as Error).message}`],
-    }
-  }
-
-  const write = await writeExceptionRegistry({
-    path: registryPath,
-    records: asFlatExceptionRecords([...activeRecords, ...staleRecords]),
-  })
-  if (!write.ok) return { ...empty, registryError: [`Writing the registry failed: ${write.error}`] }
-
-  const activeExceptions: Record<string, NetworkExceptionRecord> = {}
-  for (const record of activeRecords) activeExceptions[record.id] = record
-
-  return {
-    registryPath: REGISTRY_RELATIVE_PATH,
-    filesScanned,
-    findings,
-    activeExceptions,
-    staleExceptions: staleRecords,
-    scaffoldedIds: newStubIds,
-  }
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const evidence = await runSecurityNetworkScan(process.cwd())
   if (evidence.scaffoldedIds.length > 0) {
     process.stderr.write(

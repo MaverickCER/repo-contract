@@ -1,5 +1,5 @@
 // The `run` of repo-contract's `coverage` check (see repo-contract.config.ts). The published
-// `coverage` preset reads one coverage-summary.json; this repository's coverage is the union of
+// `createCoverageCheck()` preset reads one coverage-summary.json; this repository's coverage is the union of
 // three categories, so this script merges them first (scripts/aggregate-coverage.mjs). It never
 // runs tests: the check's `dependsOn` on test-unit, test-integration and test-property makes
 // their coverage-final.json files exist first.

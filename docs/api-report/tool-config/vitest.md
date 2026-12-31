@@ -1,6 +1,6 @@
 # tool-config/vitest
 
-A Vitest config whose coverage writes what the `coverage` and `crap` presets read, over the
+A Vitest config whose coverage writes what the `createCoverageCheck()` and `createCrapCheck()` presets read, over the
 source directory minus the exclude list.
 
 ## Interfaces
@@ -27,6 +27,8 @@ readonly test: {
   include: string[];
 };
 ```
+
+The `test` block to merge into the Vitest config: test globs and coverage settings.
 
 ###### coverage
 
@@ -79,7 +81,7 @@ readonly reportOnFailure: boolean;
 readonly reportsDirectory: string;
 ```
 
-`coverage`: the presets read `coverage/coverage-summary.json` and `coverage/coverage-final.json`.
+`createCoverageCheck()`: the presets read `coverage/coverage-summary.json` and `coverage/coverage-final.json`.
 
 ###### include
 
@@ -91,7 +93,7 @@ readonly include: string[];
 
 ### VitestConfigOptions
 
-Options for [vitestConfig](#vitestconfig).
+Options for [createVitestConfig](#createvitestconfig).
 
 #### Extends
 
@@ -106,6 +108,11 @@ readonly exclude?: readonly string[];
 ```
 
 Globs left out of the build's checks: mutation targets, coverage and dead-code analysis. Added to [DEFAULT\_EXCLUDE](../tool-config.md#default_exclude).
+Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
+
+###### Default Value
+
+`[]`
 
 ###### Inherited from
 
@@ -117,7 +124,11 @@ Globs left out of the build's checks: mutation targets, coverage and dead-code a
 readonly include?: readonly string[];
 ```
 
-Test file globs. Defaults to `["test/**/*.test.ts"]`.
+Test file globs.
+
+###### Default Value
+
+`["test/**/*.test.ts"]`
 
 ##### srcDir?
 
@@ -126,6 +137,10 @@ readonly srcDir?: string;
 ```
 
 The source directory. Defaults to `"src"`.
+
+###### Default Value
+
+`"src"`
 
 ###### Inherited from
 
@@ -143,15 +158,15 @@ A coverage report format the fragment names.
 
 ## Functions
 
-### vitestConfig()
+### createVitestConfig()
 
 ```ts
-function vitestConfig(options?): VitestConfigFragment;
+function createVitestConfig(options?): VitestConfigFragment;
 ```
 
 **`Beta`**
 
-`reportOnFailure` is on so a failing run still leaves a summary for the `coverage` preset to
+`reportOnFailure` is on so a failing run still leaves a summary for the `createCoverageCheck()` preset to
 judge, rather than a stale one from an earlier run.
 
 #### Parameters
@@ -165,3 +180,16 @@ judge, rather than a stale one from an earlier run.
 [`VitestConfigFragment`](#vitestconfigfragment)
 
 the Vitest settings.
+
+#### Example
+
+```ts
+// vitest.config.ts
+import { createVitestConfig } from "repo-contract/config/vitest"
+
+export default createVitestConfig({ include: ["test/unit/*.test.ts"] })
+```
+
+#### Throws
+
+If an `exclude` glob is blank or starts with `!`, or `srcDir` names no directory.

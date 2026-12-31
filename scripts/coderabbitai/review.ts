@@ -5,7 +5,7 @@
 //
 // This is self-hosting tooling, not published `src/`. It *may* read the ambient environment
 // (`process.env.CI`) and spawn a git subprocess for its pre-flight check. It takes the same
-// latitude as scripts/install-hooks.mjs; see specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md.
+// latitude as scripts/install-hooks.mjs; see specs/capabilities.md.
 //
 // Report-only: this script's exit code is never the pass/fail signal. The signal is
 // checks/coderabbitai.ts's policy, which reads this same evidence. The script always exits 0 once
@@ -15,12 +15,11 @@
 import { sync as spawnSync } from "cross-spawn"
 import { mkdir } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import {
   loadExceptionRegistry,
   reconcileExceptions,
   writeExceptionRegistry,
-  asFlatExceptionRecords,
+  flattenExceptionRecords,
   validateExceptionRegistry,
 } from "../../src/helpers/index.js"
 import type { StandardSchemaV1 } from "../../src/helpers/index.js"
@@ -34,6 +33,7 @@ import {
   createCoderabbitStub,
   deriveCoderabbitExceptionId,
 } from "./registry.js"
+import { getIsMain } from "../is-main.mjs"
 
 const REGISTRY_RELATIVE_PATH = ".repo-contract/exceptions/coderabbit.json"
 
@@ -74,7 +74,7 @@ const SEVERITY_VALUES = new Set(["critical", "major", "minor"])
  * text for the same underlying problem would be fragile.
  * @returns `true` if `HEAD` is detached (not on a named branch).
  */
-function isDetachedHead(): boolean {
+function getIsDetachedHead(): boolean {
   const result = spawnSync("git", ["symbolic-ref", "-q", "HEAD"], { encoding: "utf8" })
   // A spawn failure (git itself missing) is not this function's concern. `coderabbit`
   // itself would fail identically and far more informatively. Only a *successful* git invocation
@@ -89,7 +89,7 @@ function isDetachedHead(): boolean {
  * @param value - The candidate value to check.
  * @returns `true` if `value` is a plain object.
  */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -164,7 +164,7 @@ export function parseAgentStream(stdout: string):
       return { ok: false, error: `coderabbit review --agent produced a non-JSON line: ${line}` }
     }
 
-    if (!isPlainObject(parsed) || typeof parsed.type !== "string") {
+    if (!getIsPlainObject(parsed) || typeof parsed.type !== "string") {
       return {
         ok: false,
         error: 'coderabbit review --agent produced an event with no recognized "type" field.',
@@ -251,7 +251,7 @@ function runCoderabbitCli(): CoderabbitCliResult {
     return { status: "not-applicable", reason: "ci", expectedProvider: "coderabbit-github-app" }
   }
 
-  if (isDetachedHead()) {
+  if (getIsDetachedHead()) {
     return { status: "unavailable", reason: "git-context-unavailable" }
   }
 
@@ -379,7 +379,7 @@ export async function runCoderabbitReview(root: string): Promise<CoderabbitEvide
   }
   const write = await writeExceptionRegistry({
     path: registryPath,
-    records: asFlatExceptionRecords([...activeRecords, ...staleRecords]),
+    records: flattenExceptionRecords([...activeRecords, ...staleRecords]),
   })
   if (!write.ok) return { ...empty, registryError: [`Writing the registry failed: ${write.error}`] }
 
@@ -398,7 +398,7 @@ export async function runCoderabbitReview(root: string): Promise<CoderabbitEvide
 
 // Mirrors scripts/security-socket/scan.ts's "only run when invoked directly, not when
 // imported by a test" guard.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const evidence = await runCoderabbitReview(process.cwd())
   process.stdout.write(JSON.stringify(evidence))
 }

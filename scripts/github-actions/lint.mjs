@@ -1,14 +1,13 @@
 // Entry point for repo-contract's `github-actions` check (see repo-contract.config.ts).
 //
 // It runs `actionlint` (rhysd/actionlint) over a repository's workflow files, and the example
-// workflows under examples/ci/, via the
-// `github-actionlint` npm wrapper. The wrapper is a devDependency that resolves the official
-// actionlint binary on first use and caches it. The whole thing stays
-// `npm install`-only, with no `go`/`brew`/`pip` step (ADR 0008's "package install only" bar).
+// workflows under examples/ci/, through ./actionlint.mjs: internal-package-contract's runner, which
+// fetches the official actionlint release and checks it against the release's checksums before every
+// run. shellcheck, found on PATH, lints each `run:` step; without it the run fails rather than skip them.
 // This script does not reimplement actionlint's specialized workflow analysis. It only shells out
 // to actionlint and normalizes its JSON, so the tool's evidence can participate in the contract
-// verdict. ADR 0010 describes this general pattern
-// (specs/decisions/0010-review-driven-contracts-and-shared-internal-system-contracts.md).
+// verdict. specs/exceptions.md describes this general pattern
+// (specs/exceptions.md).
 //
 // The script enumerates the workflow files itself and passes them to actionlint explicitly.
 // It does not rely on actionlint's directory auto-discovery. `filesScanned` in the evidence
@@ -21,20 +20,15 @@
 // not resolving, actionlint crashing, or actionlint producing unparseable output.
 
 import { readdirSync } from "node:fs"
-import { createRequire } from "node:module"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import spawn from "cross-spawn"
+import { getIsMain } from "../is-main.mjs"
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
-const require = createRequire(import.meta.url)
-
-// Resolve the `github-actionlint` wrapper's entry file and run that file with `node`.
-// Spawning the `github-actionlint` bin by name off PATH would not work everywhere.
-// `node_modules/.bin` is only on PATH under `npm run`/`npx`. It is not on PATH for a bare
-// `node scripts/...` invocation or a test that imports this module.
-const ACTIONLINT_ENTRY = require.resolve("github-actionlint/dist/bin/actionlint.js")
+// Run with `node`: it is a script, not a binary on PATH.
+const ACTIONLINT_SCRIPT = fileURLToPath(new URL("./actionlint.mjs", import.meta.url))
 
 // The repository's own workflows, and the example workflows the docs tell a consumer to copy:
 // an example that stops parsing would break every project that copied it.
@@ -84,9 +78,10 @@ function parseFindings(stdout) {
  * Runs actionlint over `root`'s workflow files and normalizes its output into the evidence shape
  * checks/github-actions.ts's policy consumes.
  * @param root - repository root containing `.github/workflows/`.
+ * @param env - the environment actionlint runs with; its PATH is where the runner looks for shellcheck.
  * @returns `{ ok: true, filesScanned, findings }`, or `{ ok: false, error }` for a tool-infrastructure failure.
  */
-export function lintWorkflows(root = DEFAULT_ROOT) {
+export function checkWorkflows(root = DEFAULT_ROOT, env = process.env) {
   const files = listWorkflowFiles(root)
 
   if (files.length === 0) {
@@ -95,19 +90,20 @@ export function lintWorkflows(root = DEFAULT_ROOT) {
 
   const result = spawn.sync(
     process.execPath,
-    [ACTIONLINT_ENTRY, "-format", "{{json .}}", "-no-color", ...files],
-    { cwd: root, encoding: "utf8" },
+    [ACTIONLINT_SCRIPT, "-format", "{{json .}}", "-no-color", ...files],
+    { cwd: root, encoding: "utf8", env },
   )
 
   if (result.error) {
     return {
       ok: false,
-      error: `actionlint could not be started: ${result.error.message}. Is the \`github-actionlint\` devDependency installed?`,
+      error: `actionlint could not be started: ${result.error.message}.`,
     }
   }
 
   // Exit 0 (clean) and exit 1 (findings) from actionlint are both a successful analysis.
-  // Any other exit code (or a null status) is a tool failure.
+  // Any other exit code (or a null status) is a tool failure, including the runner's exit 3 when the
+  // verified binary or shellcheck cannot be had; its one line says which.
   if (result.status !== 0 && result.status !== 1) {
     return {
       ok: false,
@@ -140,8 +136,8 @@ export function lintWorkflows(root = DEFAULT_ROOT) {
   return { ok: true, filesScanned: files.length, findings }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const evidence = lintWorkflows()
+if (getIsMain(import.meta.url)) {
+  const evidence = checkWorkflows()
   process.stdout.write(JSON.stringify(evidence))
   process.exitCode = evidence.ok ? 0 : 1
 }

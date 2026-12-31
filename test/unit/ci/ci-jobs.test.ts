@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { parse as parseYaml } from "yaml"
-import { auditCiJobs, ciJobsOptions } from "../../_ipc/ci-jobs.js"
-import { isRuntimeRequired, REQUIRED_RUNTIMES_VARIABLE } from "../../helpers/pack-consumer.js"
+import { auditCiJobs, readCiJobsOptions } from "../../_ipc/ci-jobs.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 /**
  * The default branch's ruleset requires three status checks: `contract`, `lint` and `required`. GitHub
@@ -22,6 +22,8 @@ interface Job {
     readonly name?: string
     readonly if?: string
     readonly run?: string
+    readonly uses?: string
+    readonly with?: Readonly<Record<string, string>>
     readonly env?: Readonly<Record<string, string>>
   }[]
 }
@@ -58,7 +60,7 @@ describe("ci.yml: the `required` aggregator stands for every gate job", () => {
   it("needs every job that is neither required directly nor a post-merge job", () => {
     const expected = Object.keys(workflow.jobs).filter((id) => !NOT_AGGREGATED.has(id))
     const needs = needsOf(required)
-    for (const id of expected) {
+    for (const id of expectNonEmpty(expected, "expected")) {
       expect(needs, `${id} must be in jobs.required.needs`).toContain(id)
     }
     expect(
@@ -71,7 +73,7 @@ describe("ci.yml: the `required` aggregator stands for every gate job", () => {
   // run only there, so the shared audit is called from here instead of from the template's location.
   it("passes the fleet's shared audit of the aggregator", () => {
     const manifest: unknown = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))
-    expect(auditCiJobs(workflowText, ciJobsOptions(manifest))).toEqual([])
+    expect(auditCiJobs(workflowText, readCiJobsOptions(manifest))).toEqual([])
   })
 
   it("keeps `lint`, `contract` and `required`, the jobs the ruleset names", () => {
@@ -81,7 +83,10 @@ describe("ci.yml: the `required` aggregator stands for every gate job", () => {
   })
 
   it("lets only the informational Node-current job continue on error", () => {
-    for (const [id, job] of Object.entries(workflow.jobs)) {
+    for (const [id, job] of expectNonEmpty(
+      Object.entries(workflow.jobs),
+      "Object.entries(workflow.jobs)",
+    )) {
       const tolerated = job["continue-on-error"] === true
       expect(tolerated, `${id} continue-on-error`).toBe(id === "verify-current")
     }
@@ -100,18 +105,64 @@ describe("ci.yml: the `required` aggregator stands for every gate job", () => {
   })
 })
 
-describe("ci.yml: `runtime-compat` fails, not skips, without Bun or Deno", () => {
-  it("requires both runtimes on the step that runs the e2e suites", () => {
-    const steps = workflow.jobs["runtime-compat"]?.steps ?? []
-    const e2e = steps.find((step) => step.run?.includes("run-test-category.mjs e2e"))
-    expect(e2e, "runtime-compat runs the e2e category").toBeDefined()
-    expect(isRuntimeRequired("bun", e2e?.env)).toBe(true)
-    expect(isRuntimeRequired("deno", e2e?.env)).toBe(true)
+/**
+ * Names each job that runs on a runner but sets no positive whole `timeout-minutes`. A job that calls a
+ * reusable workflow (`uses:`) cannot set one; the called workflow's jobs do.
+ */
+function listJobsWithoutTimeout(jobs: Readonly<Record<string, unknown>>): readonly string[] {
+  return Object.entries(jobs)
+    .filter(([, job]) => typeof job === "object" && job !== null && "runs-on" in job)
+    .filter(([, job]) => {
+      const minutes = (job as { readonly "timeout-minutes"?: unknown })["timeout-minutes"]
+      return !(typeof minutes === "number" && Number.isInteger(minutes) && minutes > 0)
+    })
+    .map(([id]) => id)
+}
+
+describe("workflows: every job on a runner has a timeout", () => {
+  const files = readdirSync(path.join(root, ".github/workflows")).filter((file) =>
+    file.endsWith(".yml"),
+  )
+
+  it.each(expectNonEmpty(files, "files"))("%s", (file) => {
+    const parsed = parseYaml(readFileSync(path.join(root, ".github/workflows", file), "utf8")) as {
+      readonly jobs: Readonly<Record<string, unknown>>
+    }
+    expect(listJobsWithoutTimeout(parsed.jobs)).toEqual([])
   })
 
-  it("leaves a runtime optional when the variable is unset or names others", () => {
-    expect(isRuntimeRequired("bun", {})).toBe(false)
-    expect(isRuntimeRequired("bun", { [REQUIRED_RUNTIMES_VARIABLE]: "deno" })).toBe(false)
-    expect(isRuntimeRequired("deno", { [REQUIRED_RUNTIMES_VARIABLE]: " bun , deno " })).toBe(true)
+  it("names a job with no timeout, a zero, a fraction or a string, and skips a reusable call", () => {
+    const jobs = {
+      timed: { "runs-on": "ubuntu-latest", "timeout-minutes": 10 },
+      untimed: { "runs-on": "ubuntu-latest" },
+      zero: { "runs-on": "ubuntu-latest", "timeout-minutes": 0 },
+      fraction: { "runs-on": "ubuntu-latest", "timeout-minutes": 1.5 },
+      text: { "runs-on": "ubuntu-latest", "timeout-minutes": "10" },
+      reusable: {
+        uses: "owner/repo/.github/workflows/x.yml@0000000000000000000000000000000000000000",
+      },
+    }
+    expect(listJobsWithoutTimeout(jobs)).toEqual(["untimed", "zero", "fraction", "text"])
+  })
+})
+
+// Every error's `docs` link is a page the deploy writes; without this step the links would 404.
+describe("ci.yml: pages-content publishes the error pages", () => {
+  const steps = workflow.jobs["pages-content"]?.steps ?? []
+  const render = steps.findIndex(
+    (step) => step.run === "node scripts/render-error-catalog.mjs --pages docs",
+  )
+  const upload = steps.findIndex(
+    (step) =>
+      step.uses?.startsWith("actions/upload-artifact@") === true &&
+      step.with?.name === "pages-content",
+  )
+
+  it("renders the pages, then uploads docs/errors/ with the rest of the Pages content", () => {
+    expect(render).toBeGreaterThanOrEqual(0)
+    expect(upload).toBeGreaterThan(render)
+    expect((steps[upload]?.with?.path ?? "").split("\n").map((line) => line.trim())).toContain(
+      "docs/errors/",
+    )
   })
 })

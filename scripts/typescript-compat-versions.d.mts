@@ -5,7 +5,7 @@ export declare const TYPESCRIPT_FLOOR: string
 export declare const TYPESCRIPT_COMPAT_VERSIONS: readonly string[]
 
 /** The floor of a `>=<major>.<minor>.<patch>` range, as `<major>.<minor>`. */
-export declare function rangeFloor(range: string): string
+export declare function readRangeFloor(range: string): string
 
 /** The `@types/node` version to install for one compat version. */
-export declare function nodeTypesFor(version: string, enginesNode: string): string
+export declare function resolveNodeTypes(version: string, enginesNode: string): string

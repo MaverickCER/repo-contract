@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mutationExceptionId } from "../../../../src/affected/mutation-report.js"
+import { getMutationExceptionId } from "../../../../src/affected/mutation-report.js"
 import type { ResolvedMutant } from "../../../../src/affected/mutation-report.js"
 import { validateExceptionRegistry } from "../../../../src/helpers/exception-record.js"
 import {
@@ -54,7 +54,7 @@ function recordFor(
   fields: Partial<MutationExceptionRecord> = {},
 ): MutationExceptionRecord {
   return {
-    id: mutationExceptionId(target),
+    id: getMutationExceptionId(target),
     version: 2,
     file: target.file,
     mutator: target.mutator,
@@ -186,7 +186,7 @@ describe("applyMutationExceptions", () => {
   ])("does not match a record whose %s differs", (_field, change) => {
     const survived = mutant("Survived")
     const other = { ...survived, ...change }
-    const record = { ...recordFor(other), id: mutationExceptionId(other) }
+    const record = { ...recordFor(other), id: getMutationExceptionId(other) }
     const applied = applyMutationExceptions([survived], [record], { full: true, now: NOW })
     expect(applied.suppressed.size).toBe(0)
     expect(applied.stale).toHaveLength(1)
@@ -291,7 +291,7 @@ describe("judgeMutation", () => {
       [
         "Mutation: score 80.00% of 5 scored mutants (minimum 80%): 4 detected (4 killed), 1 survived, 0 no coverage, 0 timed out.",
         "Survived within the floor (1):",
-        `- src/s.ts:7:2 [Survived M] "x - 1" -> "x + 1" (${mutationExceptionId(survived)})`,
+        `- src/s.ts:7:2 [Survived M] "x - 1" -> "x + 1" (${getMutationExceptionId(survived)})`,
       ].join("\n"),
     )
   })
@@ -325,8 +325,8 @@ describe("judgeMutation", () => {
       [
         "Mutation: score 50.00% of 4 scored mutants (minimum 80%): 2 detected (2 killed), 1 survived, 1 no coverage, 0 timed out.",
         "Below the minimum score of 80%. Add or strengthen a test that fails against each change below, or record a mutant you killed by hand with `repo-contract except <id>`:",
-        `- src/s.ts:3:1 [Survived M] "a && b" -> "true" (${mutationExceptionId(survived)})`,
-        `- src/u.ts:9:4 [NoCoverage M] "f()" -> "" (${mutationExceptionId(uncovered)})`,
+        `- src/s.ts:3:1 [Survived M] "a && b" -> "true" (${getMutationExceptionId(survived)})`,
+        `- src/u.ts:9:4 [NoCoverage M] "f()" -> "" (${getMutationExceptionId(uncovered)})`,
       ].join("\n"),
     )
   })

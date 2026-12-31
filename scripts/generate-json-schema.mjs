@@ -6,13 +6,14 @@
 // validator is authoritative: src/helpers/exception-record.ts's validateExceptionRegistry +
 // scripts/suppression-governance/evidence-types.ts's SUPPRESSION_EXCEPTION_SCHEMA.
 // Editor schema support for that internal registry is not part of the contract. See
-// specs/decisions/0013-reusable-exception-policy-helper.md's "The exception registry is the
+// specs/exceptions.md's "The exception registry is the
 // review surface" section.
 
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { createGenerator } from "ts-json-schema-generator"
+import { getIsMain } from "./is-main.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -31,6 +32,8 @@ export const TARGETS = [
     type: "EvidenceSchemaSource",
     outputFile: "schemas/evidence.schema.json",
     id: "https://maverickcer.github.io/repo-contract/schema/evidence.schema.json",
+    // The `version` field this schema describes. See versionedCopy below.
+    version: 1,
     title: "repo-contract Evidence",
     description:
       "Machine-readable record of what happened when a repo-contract configuration was " +
@@ -53,6 +56,7 @@ export const TARGETS = [
     type: "VerdictSchemaSource",
     outputFile: "schemas/verdict.schema.json",
     id: "https://maverickcer.github.io/repo-contract/schema/verdict.schema.json",
+    version: 2,
     title: "repo-contract Verdict",
     description:
       "Machine-readable aggregate pass/fail result produced by evaluating repository-owned " +
@@ -86,12 +90,93 @@ function generateSchema(target) {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/**
+ * The copy of a schema pinned to its document `version`: `schemas/<name>.v<version>.schema.json`, with its own
+ * `$id`. The unversioned file always describes the latest version. Each run writes only the current version's
+ * copy, so once `version` is bumped the older copy stays as committed, and a consumer that pins it keeps
+ * validating the documents it already has.
+ * @param {(typeof TARGETS)[number]} target - A published schema.
+ * @param {Record<string, unknown>} schema - That schema as generated.
+ * @returns {{ file: string, schema: Record<string, unknown> }} The pinned copy and where it goes.
+ */
+export function createVersionedCopy(target, schema) {
+  const suffix = `.v${String(target.version)}.schema.json`
+  return {
+    file: target.outputFile.replace(/\.schema\.json$/, suffix),
+    schema: { ...schema, $id: target.id.replace(/\.schema\.json$/, suffix) },
+  }
+}
+
+/** The JSON Schema 2020-12 meta-schema URI. */
+export const DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+
+/**
+ * @param {unknown} value - Part of a schema.
+ * @returns {unknown} The same part with each `#/definitions/` reference pointing at `#/$defs/`,
+ *   and each array-form `items` (draft-07's tuple) written as `prefixItems`, with `additionalItems`
+ *   becoming `items`.
+ */
+function convertTo202012(value) {
+  if (Array.isArray(value)) return value.map(convertTo202012)
+  if (value === null || typeof value !== "object") return value
+  const tuple = Array.isArray(value.items)
+  return Object.fromEntries(
+    Object.entries(value).map(([key, part]) => {
+      if (key === "$ref" && typeof part === "string") {
+        return [key, part.replace(/^#\/definitions\//, "#/$defs/")]
+      }
+      if (tuple && key === "items") return ["prefixItems", convertTo202012(part)]
+      if (tuple && key === "additionalItems") return ["items", convertTo202012(part)]
+      return [key, convertTo202012(part)]
+    }),
+  )
+}
+
+/**
+ * The JSON Schema 2020-12 copy of a generated draft-07 schema, `schemas/<name>.2020-12.schema.json`.
+ * The draft-07 file stays the current one. Ajv's default class loads draft-07 and refuses 2020-12;
+ * its `ajv/dist/2020` class loads 2020-12 and refuses draft-07 (test/unit/schema/schema-versions.test.ts),
+ * so each copy suits one of them. Only the dialect differs: `definitions` becomes `$defs`, the
+ * references follow it, and a tuple's `items` becomes `prefixItems`, so both copies accept the same
+ * documents.
+ * @param {(typeof TARGETS)[number]} target - A published schema.
+ * @param {Record<string, unknown>} schema - That schema as generated (draft-07).
+ * @returns {{ file: string, schema: Record<string, unknown> }} The 2020-12 copy and where it goes.
+ */
+export function draft202012Copy(target, schema) {
+  const suffix = ".2020-12.schema.json"
+  const { definitions, ...rest } = /** @type {Record<string, unknown>} */ (convertTo202012(schema))
+  return {
+    file: target.outputFile.replace(/\.schema\.json$/, suffix),
+    schema: {
+      ...rest,
+      $schema: DRAFT_2020_12,
+      $id: target.id.replace(/\.schema\.json$/, suffix),
+      ...(definitions === undefined ? {} : { $defs: definitions }),
+    },
+  }
+}
+
+if (getIsMain(import.meta.url)) {
   for (const target of TARGETS) {
     const schema = generateSchema(target)
     const outPath = path.join(root, target.outputFile)
     mkdirSync(path.dirname(outPath), { recursive: true })
     writeFileSync(outPath, `${JSON.stringify(schema, null, 2)}\n`, "utf8")
     console.log(`[schema] wrote ${path.relative(root, outPath)}`)
+    const pinned = createVersionedCopy(target, schema)
+    writeFileSync(
+      path.join(root, pinned.file),
+      `${JSON.stringify(pinned.schema, null, 2)}\n`,
+      "utf8",
+    )
+    console.log(`[schema] wrote ${pinned.file}`)
+    const modern = draft202012Copy(target, schema)
+    writeFileSync(
+      path.join(root, modern.file),
+      `${JSON.stringify(modern.schema, null, 2)}\n`,
+      "utf8",
+    )
+    console.log(`[schema] wrote ${modern.file}`)
   }
 }

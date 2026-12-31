@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import {
   UPSTREAM_CHECKS,
   compareWithOfficial,
-  notEvaluatedChecks,
-  officialResultUrl,
+  listNotEvaluatedChecks,
+  createOfficialResultUrl,
   parseOfficialResult,
 } from "../../../../scripts/openssf-scorecard/official.js"
 import type { ScorecardCheckResult } from "../../../../scripts/openssf-scorecard/types.js"
@@ -56,9 +56,9 @@ const local = (
   details: [],
 })
 
-describe("officialResultUrl", () => {
+describe("createOfficialResultUrl", () => {
   it("points at the public Scorecard API for the github.com project", () => {
-    expect(officialResultUrl("MaverickCER/repo-contract")).toBe(
+    expect(createOfficialResultUrl("MaverickCER/repo-contract")).toBe(
       "https://api.scorecard.dev/projects/github.com/MaverickCER/repo-contract",
     )
   })
@@ -143,16 +143,16 @@ describe("compareWithOfficial", () => {
   })
 })
 
-describe("notEvaluatedChecks", () => {
+describe("listNotEvaluatedChecks", () => {
   it("is every upstream check this evaluation did not score, in upstream's alphabetical order", () => {
     const evaluated = UPSTREAM_CHECKS.filter((name) => name !== "SBOM" && name !== "Fuzzing").map(
       (name) => local(name, 10),
     )
-    expect(notEvaluatedChecks(evaluated)).toEqual(["Fuzzing", "SBOM"])
+    expect(listNotEvaluatedChecks(evaluated)).toEqual(["Fuzzing", "SBOM"])
   })
 
   it("names Binary-Artifacts and Dependency-Update-Tool when they are not scored, which the old fixed list left out", () => {
-    const names = notEvaluatedChecks([local("License", 10)])
+    const names = listNotEvaluatedChecks([local("License", 10)])
     expect(names).toContain("Binary-Artifacts")
     expect(names).toContain("Dependency-Update-Tool")
     expect(names).not.toContain("License")

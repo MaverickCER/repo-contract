@@ -2,25 +2,26 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { missingTierTools } from "../../../bin/preset-catalog.mjs"
+import { missingTierTools, TOOL_CONFIG_PACKAGES } from "../../../bin/preset-catalog.mjs"
 import { extractQuickStart } from "../../../bin/quick-start-cli.mjs"
 import { CONTRACT_RUNNER_TEMPLATE } from "../../../bin/templates.mjs"
-import { tierChecks } from "../../../src/tiers/index.js"
+import { getTierChecks } from "../../../src/tiers/index.js"
 
 /**
- * The README's first screen promises a tier in three commands and JSON for agents. The QuickStart
+ * The README's first screen promises a tier in two commands and JSON for agents. The QuickStart
  * check runs the marked block; these tests pin what the block and the agent sentences say, so a
  * copy edit cannot drop the tier or name a command that prints npm's banner into the JSON.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
 const read = (file: string): string => readFileSync(path.join(root, file), "utf8")
 const readme = read("README.md")
+const guide = read("GUIDE.md")
 
 /** npm prints its `> pkg@1.0.0 contract` banner to stdout unless `--silent` is given. */
 const AGENT_COMMAND = "npm run --silent contract -- --json"
 
 describe("the README's marked quick start", () => {
-  it("installs the package and tsx, writes the strict tier and explains it", () => {
+  it("installs the package and tsx, then writes the strict tier and installs its tools", () => {
     const block = extractQuickStart(readme)
     expect(block.kind).toBe("found")
     const commands = (block as { commands: string[] }).commands.map((command) =>
@@ -28,18 +29,25 @@ describe("the README's marked quick start", () => {
     )
     expect(commands).toEqual([
       "npm i -D repo-contract tsx",
-      "npx repo-contract init --preset strict",
-      "npx repo-contract explain",
+      "npx repo-contract init --preset strict --install",
     ])
   })
 
-  it("is followed by one install line for every tool init lists as missing for strict", () => {
+  it("points to the Guide's list of what --install adds for strict", () => {
     const after = readme.slice(readme.indexOf("<!-- quick-start:end -->"))
+    expect(after).toContain(
+      "[Guide](GUIDE.md#tiers) lists what `npx repo-contract init --preset strict --install` installs.",
+    )
+  })
+
+  it("matches the Guide's strict install line to the tier's tools and the configs' imports", () => {
+    const after = guide.slice(guide.indexOf("For `strict` in an empty project"))
     const line = /^npm i -D (.+)$/m.exec(after)?.[1]
-    const listed = missingTierTools(tierChecks("strict"), { devDependencies: {} }).map(
+    const tools = missingTierTools(getTierChecks("strict"), { devDependencies: {} }).map(
       (entry: { dependency: string }) => entry.dependency,
     )
-    expect(line?.split(" ")).toEqual(listed)
+    const configImports = Object.values(TOOL_CONFIG_PACKAGES).flat()
+    expect(line?.split(" ")).toEqual([...tools, ...configImports])
   })
 
   it("marks tiers and explain as Experimental on the first screen", () => {

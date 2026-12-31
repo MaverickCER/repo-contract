@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from "vitest/config"
-import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.js"
+import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.ts"
 
 // Execution boundary: test/unit/** only. Coverage thresholds are deliberately
 // NOT declared here: a single category's coverage was never meant to meet
@@ -11,7 +11,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       name: "unit",
-      include: ["test/unit/**/*.test.ts"],
+      include: ["test/unit/**/*.test.ts", "test/helpers/**/*.test.ts", "test/meta/**/*.test.ts"],
       exclude: ["**/node_modules/**"],
       coverage: {
         provider: "v8",

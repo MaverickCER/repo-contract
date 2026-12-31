@@ -15,7 +15,7 @@ export type MissingDirectoryCase = [string, string[], MissingDirectoryOutput]
  *   unreadable.
  * @returns The cases.
  */
-export function missingDirectoryCases(message: string): MissingDirectoryCase[] {
+export function listMissingDirectoryCases(message: string): MissingDirectoryCase[] {
   const line = (command: string) => ({ stderr: `repo-contract ${command}: ${message}\n` })
   return [
     ["affected", ["affected"], line("affected")],
@@ -24,6 +24,16 @@ export function missingDirectoryCases(message: string): MissingDirectoryCase[] {
     ["cache stats --json", ["cache", "stats", "--json"], line("cache")],
     ["doctor", ["doctor"], { stderr: `repo-contract doctor: failed: ${message}\n` }],
     ["doctor --json", ["doctor", "--json"], { json: { schemaVersion: 1, error: message } }],
+    [
+      "doctor --setup",
+      ["doctor", "--setup"],
+      { stderr: `repo-contract doctor: failed: ${message}\n` },
+    ],
+    [
+      "doctor --setup --json",
+      ["doctor", "--setup", "--json"],
+      { json: { schemaVersion: 1, error: message } },
+    ],
     ["except", ["except", "mutation:x"], line("except")],
     [
       "except --json",
@@ -34,6 +44,9 @@ export function missingDirectoryCases(message: string): MissingDirectoryCase[] {
     ["exceptions --json", ["exceptions", "--json"], line("exceptions")],
     ["explain", ["explain"], line("explain")],
     ["explain --json", ["explain", "--json"], line("explain")],
+    ["init", ["init"], line("init")],
+    ["init --dry-run", ["init", "--dry-run"], line("init")],
+    ["mcp", ["mcp"], line("mcp")],
     ["merge-mutation", ["merge-mutation", "--total", "1", "1=a.json"], line("merge-mutation")],
     ["metrics", ["metrics"], line("metrics")],
     ["metrics --json", ["metrics", "--json"], line("metrics")],
@@ -59,6 +72,16 @@ export function missingDirectoryCases(message: string): MissingDirectoryCase[] {
     ],
     ["npm-script", ["npm-script", "test"], line("npm-script")],
     ["npm-script --json", ["npm-script", "test", "--json"], line("npm-script")],
+    ["security-network", ["security-network"], line("security-network")],
+    ["security-network --json", ["security-network", "--json"], line("security-network")],
+    ["suppression-governance", ["suppression-governance"], line("suppression-governance")],
+    [
+      "suppression-governance --dry-run",
+      ["suppression-governance", "--dry-run"],
+      line("suppression-governance"),
+    ],
+    ["run", ["run"], line("run")],
+    ["run --tier basic --json", ["run", "--tier", "basic", "--json"], line("run")],
     ["quick-start", ["quick-start"], { stdout: `${message}\n` }],
     [
       "quick-start --json",

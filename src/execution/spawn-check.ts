@@ -4,10 +4,11 @@ import { InvalidCheckConfigError } from "../errors.js"
 import type { CheckDefinition, CheckEvidence, CheckStatus, Spawner, SyncSpawner } from "../types.js"
 import { composeSignals } from "./abort-signals.js"
 import { killTree, shouldSpawnDetached } from "./process-tree.js"
+import { redactEvidence } from "./redact.js"
 
 /**
  * The trusted execution capabilities a run supplies once and every spawned check draws from (see
- * specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+ * specs/capabilities.md).
  * `spawn`/`env` come verbatim from `RepoContractConfig`. `shell` is already resolved to its
  * effective global default (`config.shell ?? false`). Internal only: not exported from
  * `src/types.ts` or `src/index.ts`. One object travels `run-repo-contract.ts` -> `run-checks.ts`
@@ -16,9 +17,15 @@ import { killTree, shouldSpawnDetached } from "./process-tree.js"
  */
 export interface ExecutionCapability {
   readonly spawn: Spawner
-  readonly env: NodeJS.ProcessEnv
+  readonly env: Readonly<Record<string, string | undefined>>
   readonly shell: boolean
   readonly killProcessTree?: SyncSpawner
+  /** Every secret of the run, longest first, hidden from each check's evidence. None when absent. */
+  readonly secrets?: readonly string[]
+  /** Whether email addresses are hidden from each check's evidence. Off when absent. */
+  readonly redactEmails?: boolean
+  /** Whether identical non-isolated checks share one spawn. Off when absent. */
+  readonly dedupe?: boolean
 }
 
 // A configured check's command is repository-controlled, not attacker-input
@@ -31,7 +38,7 @@ export interface ExecutionCapability {
 // repository's checks rely on more than a few hundred KB of stdout
 // content. The ones that produce large structured output write it to a
 // `reports/*.json` file via `--output` instead, precisely so stdout stays
-// small (see securitySecrets and arethetypeswrong's run arrays). 10
+// small (see createSecuritySecretsCheck()'s and createArethetypeswrongCheck()'s run arrays). 10
 // MiB per stream is generous headroom above that while still bounding a
 // pathological or malicious command.
 const MAX_CAPTURED_OUTPUT_BYTES = 10 * 1024 * 1024
@@ -151,7 +158,7 @@ function resolveCommand(
   // tokenizeRunString already rejects an empty/whitespace-only string, so
   // this is unreachable in practice. It is kept for the same reason as above.
   // Unlike the array-form check above, this one cannot be exercised
-  // directly. tokenizeRunString's contract guarantees a non-empty
+  // directly. tokenizeRunString's contract ensures a non-empty
   // result or a throw. The only bypass is calling this private function
   // directly, and it isn't exported.
   if (command === undefined) {
@@ -163,14 +170,17 @@ function resolveCommand(
 /**
  *
  * @param check - the check definition; unless `inheritEnv` is explicitly `false`, `ambientEnv` is inherited and then overlaid with `check.env`
- * @param ambientEnv - the run's supplied `execution.env` (typically the consumer's `process.env`, passed through by reference (see `ExecutionCapability`'s doc comment for why this must not be a copy)) repo-contract never reads `process.env` itself (see specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md)
+ * @param ambientEnv - the run's supplied `execution.env` (typically the consumer's `process.env`, passed through by reference (see `ExecutionCapability`'s doc comment for why this must not be a copy)) repo-contract never reads `process.env` itself (see specs/capabilities.md)
  * @returns the environment variables to pass to the spawned process
  */
-function buildEnv(check: CheckDefinition, ambientEnv: NodeJS.ProcessEnv): Record<string, string> {
+export function buildEnv(
+  check: CheckDefinition,
+  ambientEnv: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
   const base: Record<string, string> = {}
   if (check.inheritEnv !== false) {
     for (const [key, value] of Object.entries(ambientEnv)) {
-      // `NodeJS.ProcessEnv`'s index signature is typed `string | undefined`. In
+      // The env's values are typed `string | undefined`. In
       // `process.env`, a value is never `undefined` for an own enumerable key.
       // Assigning `undefined` to an env var coerces it to the literal string `"undefined"`. But
       // `ambientEnv` here is `execution.env`, a consumer-supplied `RepoContractConfig.env` value,
@@ -261,6 +271,31 @@ export async function spawnCheck(
   execution: ExecutionCapability,
   skip = false,
 ): Promise<CheckEvidence> {
+  const evidence = await runCheckProcess(checkId, check, runSignal, activeHandles, execution, skip)
+  // A policy that reads a file the command wrote finds it from here, not from the run's directory.
+  const located = check.cwd === undefined ? evidence : { ...evidence, cwd: check.cwd }
+  // Hidden here, before anything else sees the evidence: the onEvidence hook, the parser, the policy.
+  return redactEvidence(located, execution.secrets ?? [], { emails: execution.redactEmails })
+}
+
+/**
+ * The body of `spawnCheck`, before secrets are hidden.
+ * @param checkId - as `spawnCheck`.
+ * @param check - as `spawnCheck`.
+ * @param runSignal - as `spawnCheck`.
+ * @param activeHandles - as `spawnCheck`.
+ * @param execution - as `spawnCheck`.
+ * @param skip - as `spawnCheck`.
+ * @returns the evidence as captured.
+ */
+async function runCheckProcess(
+  checkId: string,
+  check: CheckDefinition,
+  runSignal: AbortSignal | undefined,
+  activeHandles: Set<ActiveCheckHandle>,
+  execution: ExecutionCapability,
+  skip: boolean,
+): Promise<CheckEvidence> {
   const startedAt = new Date()
   const effectiveShell = check.shell ?? execution.shell
   const { command, args } = resolveCommand(checkId, check, effectiveShell)
@@ -269,6 +304,16 @@ export async function spawnCheck(
     return {
       ...terminalEvidence(command, args, startedAt, "aborted", null, null),
       skipReason: "fail-fast",
+    }
+  }
+
+  // Before the abort check, so an abort while it runs still stops the spawn.
+  if (check.prepare !== undefined && runSignal?.aborted !== true) {
+    try {
+      await check.prepare({ cwd: check.cwd })
+    } catch (error) {
+      const message = `prepare failed: ${error instanceof Error ? error.message : String(error)}`
+      return terminalEvidence(command, args, startedAt, "spawn_error", null, null, "", "", message)
     }
   }
 
@@ -500,7 +545,7 @@ export async function spawnCheck(
             ? "aborted"
             : terminationReason === "timed_out"
               ? "timed_out"
-              : // Node's child_process contract guarantees exactly one of
+              : // Node's child_process contract ensures exactly one of
                 // code/signal is non-null on a normal "exit" event. That makes
                 // `signal !== null` here effectively redundant given
                 // `code === null` already. It is kept as a belt-and-suspenders

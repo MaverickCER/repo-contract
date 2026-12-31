@@ -1,6 +1,6 @@
 import type { PresetCommandsEvidence } from "../scripts/preset-commands/evidence-types.js"
 import { PRESET_COMMAND_EXCEPTION_SCHEMA } from "../scripts/preset-commands/registry.js"
-import { guidanceFor } from "../scripts/preset-commands/review-guidance.js"
+import { getGuidanceFor } from "../scripts/preset-commands/review-guidance.js"
 import { validateExceptionRegistry } from "../src/helpers/index.js"
 import { requireParsedOutput } from "./shared/require-parsed-output.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../src/types.js"
@@ -93,7 +93,7 @@ export function evaluatePresetCommandsPolicy(input: {
   )
   const underjustifiedLines = underjustified.map(
     (finding) =>
-      `- ${finding.command} (${finding.file}:${String(finding.line)}): fill in "justification". ${guidanceFor(finding.command)}`,
+      `- ${finding.command} (${finding.file}:${String(finding.line)}): fill in "justification". ${getGuidanceFor(finding.command)}`,
   )
 
   if (nonLiteralLines.length === 0 && staleLines.length === 0 && underjustifiedLines.length === 0) {
@@ -115,8 +115,8 @@ export function evaluatePresetCommandsPolicy(input: {
 }
 
 // Reviews every command a published preset spawns through a reconciled registry, not an
-// in-source allowlist (see specs/decisions/0007-no-network-surface.md's amendment).
-export const presetCommands: CheckDefinitionConfig = {
+// in-source allowlist (see specs/exceptions.md#preset-command-review).
+export const PRESET_COMMANDS_CHECK: CheckDefinitionConfig = {
   run: ["tsx", "scripts/preset-commands/scan.ts"],
   output: { format: "json" },
   policy: ({ result }) => {

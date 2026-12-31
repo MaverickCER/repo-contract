@@ -1,0 +1,30 @@
+# Installs the packed tarball with the newest pnpm, Yarn 1 and Yarn Berry every week. The package-managers job in
+# ci.yml uses the exact versions pinned in scripts/package-managers-smoke.mjs, so a new release cannot fail a pull
+# request; this run is where a break in a new release shows up. A failed run is the finding: bump the pinned versions
+# once the release works, or record the break. The CI badge follows ci.yml only.
+name: Package managers (latest)
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    name: Newest pnpm and Yarn releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.x
+      - run: corepack enable
+      - run: npm ci
+      - run: npm run build
+      - run: npm run package-managers -- --latest

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { bundledDependencies } from "../../../src/presets/bundled-dependencies.js"
+import { createBundledDependenciesCheck } from "../../../src/presets/bundled-dependencies.js"
 import type { CheckEvidence } from "../../../src/types.js"
 import { fakeCheckEvidence, fakeContext } from "./fixtures.js"
 
@@ -15,16 +15,17 @@ async function verdictFor(
   fields: Record<string, unknown>,
   dependencies: readonly string[] = [],
 ): Promise<{ outcome: string; rationale: string }> {
-  return bundledDependencies.policy(
+  return createBundledDependenciesCheck().policy(
     fakeContext(reportEvidence({ readable: true, fields, dependencies })),
   )
 }
 
 describe("bundledDependencies preset: policy", () => {
   it("reads package.json with node and no external tool", () => {
-    const [command, flag, source, ...rest] = bundledDependencies.run as readonly string[]
+    const [command, flag, source, ...rest] = createBundledDependenciesCheck()
+      .run as readonly string[]
     expect([command, flag, typeof source, rest]).toEqual(["node", "-e", "string", []])
-    expect(bundledDependencies.output).toEqual({ format: "json" })
+    expect(createBundledDependenciesCheck().output).toEqual({ format: "json" })
   })
 
   it("passes a package that bundles nothing", async () => {
@@ -60,6 +61,7 @@ describe("bundledDependencies preset: policy", () => {
     const result = await verdictFor({ bundleDependencies: ["a", "ghost", "phantom"] }, ["a"])
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
         '2 bundled package(s) are missing from "dependencies". npm publishes each one into the registry manifest as "*", which supply-chain scanners such as Socket report as manifest confusion. Add each to "dependencies" at the version you bundle:',
         '- bundleDependencies: "ghost"',
@@ -82,33 +84,37 @@ describe("bundledDependencies preset: policy", () => {
   it("fails a field that is neither a list of names nor a boolean", async () => {
     expect(await verdictFor({ bundleDependencies: "a" }, ["a"])).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         'package.json "bundleDependencies" must be a list of package names or a boolean; got "a".',
     })
     const nonString = await verdictFor({ bundledDependencies: ["a", 3] }, ["a"])
     expect(nonString).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         'package.json "bundledDependencies" must be a list of package names or a boolean; got ["a",3].',
     })
   })
 
   it("fails when package.json cannot be read, with the reader's reason", async () => {
-    const result = await bundledDependencies.policy(
+    const result = await createBundledDependenciesCheck().policy(
       fakeContext(reportEvidence({ readable: false, error: "ENOENT: no such file" })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "package.json could not be read: ENOENT: no such file",
     })
   })
 
   it("fails when the output is not JSON or not the reader's report", async () => {
-    const unparsed = await bundledDependencies.policy(
+    const unparsed = await createBundledDependenciesCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "bad" } })),
     )
     expect(unparsed).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "The package.json reader's output could not be parsed as JSON.",
     })
     for (const value of [
@@ -123,20 +129,38 @@ describe("bundledDependencies preset: policy", () => {
       { readable: true, fields: {}, dependencies: [1] },
       { readable: false },
     ]) {
-      expect(await bundledDependencies.policy(fakeContext(reportEvidence(value)))).toEqual({
+      expect(
+        await createBundledDependenciesCheck().policy(fakeContext(reportEvidence(value))),
+      ).toEqual({
         outcome: "fail",
+        fix: expect.anything() as unknown,
         rationale: "The package.json reader produced an invalid report.",
       })
     }
   })
 
   it("names an abnormal termination instead of judging absent output", async () => {
-    const result = await bundledDependencies.policy(
+    const result = await createBundledDependenciesCheck().policy(
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
     )
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toMatch(/did not finish/)
     expect(result.rationale).toContain("The package.json reader")
+  })
+})
+
+describe("bundledDependencies preset: an untrusted report", () => {
+  it("names the reader when it exits non-zero though its report reads clean", async () => {
+    const evidence = {
+      ...reportEvidence({ readable: true, fields: {}, dependencies: [] }),
+      exitCode: 5,
+    }
+    expect(await createBundledDependenciesCheck().policy(fakeContext(evidence))).toEqual({
+      outcome: "fail",
+      fix: { docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#presets" },
+      rationale:
+        "The package.json reader exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
+    })
   })
 })
 
@@ -155,11 +179,13 @@ describe("bundledDependencies preset: the real reader", () => {
   }
 
   async function check(dir: string): Promise<{ report: unknown; outcome: string }> {
-    const [command, flag, source] = bundledDependencies.run as readonly string[]
+    const [command, flag, source] = createBundledDependenciesCheck().run as readonly string[]
     const run = spawnSync(command!, [flag!, source!], { cwd: dir, encoding: "utf8" })
     expect(run.status).toBe(0)
     const report: unknown = JSON.parse(run.stdout)
-    const verdict = await bundledDependencies.policy(fakeContext(reportEvidence(report)))
+    const verdict = await createBundledDependenciesCheck().policy(
+      fakeContext(reportEvidence(report)),
+    )
     return { report, outcome: verdict.outcome }
   }
 

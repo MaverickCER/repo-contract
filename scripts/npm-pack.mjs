@@ -116,11 +116,11 @@ export function parseNpmPackFilename(stdout, stderr = "") {
  * single place this repository spawns `npm` from Node: see this module's header for why the
  * plain `child_process` route is a Windows footgun.
  * @param args - Arguments to pass to `npm` (e.g. `["install", tarball, "--no-save"]`).
- * @param options - Optional `cwd` for the invocation.
+ * @param options - Optional `cwd` and `env` for the invocation. Without `env`, npm gets this process's own.
  * @returns The `spawnSync` result (`status`, `stdout`, `stderr`, `error`, ...).
  */
 export function runNpm(args, options = {}) {
-  return spawnSync(NPM, args, { cwd: options.cwd, encoding: "utf8" })
+  return spawnSync(NPM, args, { cwd: options.cwd, env: options.env, encoding: "utf8" })
 }
 
 /**

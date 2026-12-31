@@ -1,5 +1,5 @@
 import { sync as spawnSync } from "cross-spawn"
-import { ghApiGraphql, ghApiJson } from "./gh-api.js"
+import { fetchGhApiGraphql, fetchGhApiJson } from "./gh-api.js"
 import type { ScorecardCheckResult } from "./types.js"
 
 /**
@@ -7,7 +7,7 @@ import type { ScorecardCheckResult } from "./types.js"
  * @param message - Why it couldn't be evaluated.
  * @returns A `"not-applicable"` result carrying that reason.
  */
-function unavailable(name: string, message: string): ScorecardCheckResult {
+function createUnavailableResult(name: string, message: string): ScorecardCheckResult {
   return {
     name,
     score: "not-applicable",
@@ -41,7 +41,9 @@ export function evaluateBranchProtection(
   slug: string,
   defaultBranch: string,
 ): ScorecardCheckResult {
-  const result = ghApiJson<BranchProtection>(`repos/${slug}/branches/${defaultBranch}/protection`)
+  const result = fetchGhApiJson<BranchProtection>(
+    `repos/${slug}/branches/${defaultBranch}/protection`,
+  )
   if (!result.ok) {
     if (result.reason === "not-found") {
       return {
@@ -51,7 +53,7 @@ export function evaluateBranchProtection(
         details: [],
       }
     }
-    return unavailable("Branch-Protection", result.message)
+    return createUnavailableResult("Branch-Protection", result.message)
   }
 
   const p = result.value
@@ -163,13 +165,16 @@ export function evaluateCodeReview(slug: string, defaultBranch: string): Scoreca
       }
     }
   }`
-  const reviews = ghApiGraphql<ReviewQuery>(query, { owner, name, base: defaultBranch })
-  if (!reviews.ok) return unavailable("Code-Review", reviews.message)
+  const reviews = fetchGhApiGraphql<ReviewQuery>(query, { owner, name, base: defaultBranch })
+  if (!reviews.ok) return createUnavailableResult("Code-Review", reviews.message)
   const nodes = reviews.value.data?.repository?.pullRequests?.nodes
   if (nodes === undefined) {
-    return unavailable("Code-Review", "the GitHub GraphQL API returned no pull request list.")
+    return createUnavailableResult(
+      "Code-Review",
+      "the GitHub GraphQL API returned no pull request list.",
+    )
   }
-  const protection = ghApiJson<BranchProtection>(
+  const protection = fetchGhApiJson<BranchProtection>(
     `repos/${slug}/branches/${defaultBranch}/protection`,
   )
   const required = protection.ok
@@ -215,8 +220,8 @@ const SIGNATURE_EXTENSIONS = [".sig", ".asc", ".minisig", ".intoto.jsonl"]
  * @returns The Signed-Releases sub-check result.
  */
 export function evaluateSignedReleases(slug: string, npmPackageName: string): ScorecardCheckResult {
-  const result = ghApiJson<readonly Release[]>(`repos/${slug}/releases?per_page=5`)
-  if (!result.ok) return unavailable("Signed-Releases", result.message)
+  const result = fetchGhApiJson<readonly Release[]>(`repos/${slug}/releases?per_page=5`)
+  if (!result.ok) return createUnavailableResult("Signed-Releases", result.message)
   const releases = result.value
   if (releases.length === 0) {
     return {
@@ -326,8 +331,8 @@ export function scoreContributors(logins: readonly string[]): ScorecardCheckResu
  * @returns The Contributors sub-check result.
  */
 export function evaluateContributors(slug: string): ScorecardCheckResult {
-  const result = ghApiJson<readonly Contributor[]>(`repos/${slug}/contributors?per_page=100`)
-  if (!result.ok) return unavailable("Contributors", result.message)
+  const result = fetchGhApiJson<readonly Contributor[]>(`repos/${slug}/contributors?per_page=100`)
+  if (!result.ok) return createUnavailableResult("Contributors", result.message)
   return scoreContributors(
     result.value.filter((c) => c.type !== "Bot").map((c) => c.login ?? "unknown"),
   )
@@ -377,7 +382,7 @@ export function scoreMaintained(meta: RepoMeta, now: number): ScorecardCheckResu
  * @returns The Maintained sub-check result.
  */
 export function evaluateMaintained(slug: string): ScorecardCheckResult {
-  const result = ghApiJson<RepoMeta>(`repos/${slug}`)
-  if (!result.ok) return unavailable("Maintained", result.message)
+  const result = fetchGhApiJson<RepoMeta>(`repos/${slug}`)
+  if (!result.ok) return createUnavailableResult("Maintained", result.message)
   return scoreMaintained(result.value, Date.now())
 }

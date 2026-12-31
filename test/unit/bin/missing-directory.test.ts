@@ -8,15 +8,21 @@ import { runDoctor } from "../../../bin/doctor-cli.mjs"
 import { runExcept } from "../../../bin/except-cli.mjs"
 import { runExceptions } from "../../../bin/exceptions-cli.mjs"
 import { runExplain } from "../../../bin/explain-cli.mjs"
+import { runInit } from "../../../bin/init-cli.mjs"
+import { runMcp } from "../../../bin/mcp-cli.mjs"
 import { runMergeMutation } from "../../../bin/merge-mutation-cli.mjs"
 import { runMetrics } from "../../../bin/metrics-cli.mjs"
 import { runMutation } from "../../../bin/mutation-cli.mjs"
 import { runNpmScript } from "../../../bin/npm-script-cli.mjs"
 import { runQuickStart } from "../../../bin/quick-start-cli.mjs"
+import { runRun } from "../../../bin/run-cli.mjs"
+import { runSecurityNetwork } from "../../../bin/security-network-cli.mjs"
+import { runSuppressionGovernance } from "../../../bin/suppression-governance-cli.mjs"
 import {
   type MissingDirectoryOutput,
-  missingDirectoryCases,
+  listMissingDirectoryCases,
 } from "../../helpers/missing-directory-cases.js"
+import { CONFIG_LINES } from "../../helpers/generated-config-lines.js"
 
 // The cases test/integration/cli/missing-directory.test.ts runs through the real bin, run here
 // in-process against the real file system. Every capability throws when touched: a -C path that is
@@ -39,24 +45,16 @@ const LONG = "a".repeat(300)
 const SITUATIONS: [string, string, string][] = [
   ["missing", "missing", `the directory ${path.join(scratch, "missing")} does not exist`],
   ["a regular file", "file", `${path.join(scratch, "file")} is not a directory`],
-  ...(process.platform === "win32"
-    ? []
-    : [
-        [
-          "too long a name",
-          LONG,
-          `cannot read the directory ${path.join(scratch, LONG)}: ENAMETOOLONG`,
-        ] as [string, string, string],
-      ]),
-  ...(modeEnforced
-    ? [
-        [
-          "a directory it may not read",
-          LOCKED,
-          `cannot read the directory ${path.join(scratch, LOCKED)}: EACCES`,
-        ] as [string, string, string],
-      ]
-    : []),
+]
+const TOO_LONG: [string, string, string][] = [
+  ["too long a name", LONG, `cannot read the directory ${path.join(scratch, LONG)}: ENAMETOOLONG`],
+]
+const UNREADABLE: [string, string, string][] = [
+  [
+    "a directory it may not read",
+    LOCKED,
+    `cannot read the directory ${path.join(scratch, LOCKED)}: EACCES`,
+  ],
 ]
 
 const RUN: Record<string, (input: Record<string, unknown>) => Promise<number>> = {
@@ -66,11 +64,17 @@ const RUN: Record<string, (input: Record<string, unknown>) => Promise<number>> =
   except: runExcept,
   exceptions: runExceptions,
   explain: runExplain,
+  init: (input) =>
+    runInit({ capabilityLines: CONFIG_LINES, ...input } as Parameters<typeof runInit>[0]),
+  mcp: runMcp,
   "merge-mutation": runMergeMutation,
   metrics: runMetrics,
   mutation: runMutation,
   "npm-script": runNpmScript,
   "quick-start": runQuickStart,
+  run: runRun,
+  "security-network": runSecurityNetwork,
+  "suppression-governance": runSuppressionGovernance,
 }
 
 const touched = (): never => {
@@ -100,14 +104,26 @@ async function runIn(
     createStore: touched,
     createRequire: touched,
     loadTypeScript: touched,
+    loadTiers: touched,
+    run: touched,
     readFile: touched,
     writeFile: touched,
     mkdir: touched,
     exec: touched,
     shell: touched,
     stryker: touched,
-    git: touched,
-    now: touched,
+    runGit: touched,
+    getNow: touched,
+    openLines: touched,
+    exists: touched,
+    chdir: touched,
+    makeDirectory: touched,
+    load: touched,
+    runScript: touched,
+    gatherSetup: touched,
+    diagnoseSetup: touched,
+    appendFile: touched,
+    tools: {},
   })
   return { code, stdout: out.join(""), stderr: err.join("") }
 }
@@ -125,8 +141,14 @@ function expectOutput(
   }
 }
 
-describe.each(SITUATIONS)("every -C command in-process, given %s", (_, dir, message) => {
-  it.each(missingDirectoryCases(message))(
+/**
+ * Every -C command, run in-process against one situation, exits 1 through its own failure path.
+ * @param _ - the situation's name, for the title.
+ * @param dir - the directory passed to -C.
+ * @param message - what each command must print.
+ */
+function everyCommandFails(_: string, dir: string, message: string): void {
+  it.each(listMissingDirectoryCases(message))(
     "%s exits 1 through its own failure path",
     async (_name, argv, expected) => {
       const result = await runIn(argv, dir)
@@ -134,13 +156,22 @@ describe.each(SITUATIONS)("every -C command in-process, given %s", (_, dir, mess
       expectOutput(result, expected)
     },
   )
-})
+}
+describe.each(SITUATIONS)("every -C command in-process, given %s", everyCommandFails)
+describe.skipIf(process.platform === "win32").each(TOO_LONG)(
+  "every -C command in-process, given %s",
+  everyCommandFails,
+)
+describe.skipIf(!modeEnforced).each(UNREADABLE)(
+  "every -C command in-process, given %s",
+  everyCommandFails,
+)
 
 // The five runners that take `checkDirectory` as an input. What the input says is printed as is,
 // and an input that breaks its never-throw promise still ends in the runner's own failure line.
-const INJECTED = new Set(["affected", "cache", "doctor", "merge-mutation", "metrics"])
+const INJECTED = new Set(["affected", "cache", "doctor", "merge-mutation", "metrics", "run"])
 const injectedCases = (message: string) =>
-  missingDirectoryCases(message).filter(([name]) => INJECTED.has(name.split(" ")[0] ?? ""))
+  listMissingDirectoryCases(message).filter(([name]) => INJECTED.has(name.split(" ")[0] ?? ""))
 
 describe("a runner given a checkDirectory input", () => {
   it.each(injectedCases("the directory is on holiday"))(
@@ -168,7 +199,8 @@ describe("a runner given a checkDirectory input", () => {
 describe("a runner whose checkDirectory input throws", () => {
   const failed = (name: string, result: { code: number; stdout: string; stderr: string }) => {
     expect(result.code).toBe(1)
-    if (name === "doctor --json") {
+    // Doctor reports a failure as JSON on stdout whenever --json asks for it, setup mode included.
+    if (name.startsWith("doctor") && name.endsWith("--json")) {
       expect(result.stderr).toBe("")
       expect(JSON.parse(result.stdout)).toStrictEqual({
         schemaVersion: 1,

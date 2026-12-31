@@ -4,10 +4,10 @@
 
 import { readdir } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import { listChangedFiles } from "../diff-files.js"
 import { readBranchCommits } from "../git-commits.js"
 import type { AdrGovernanceEvidence } from "./evidence-types.js"
+import { getIsMain } from "../is-main.mjs"
 
 const GOVERNED_PATH_PREFIXES = ["src/execution/", "src/policy/", "src/affected/", "src/metrics/"]
 const ADR_DIR = "specs/decisions"
@@ -111,7 +111,7 @@ export async function runAdrGovernanceCheck(
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const evidence = await runAdrGovernanceCheck(process.cwd(), parseBaseArg())
   process.stdout.write(JSON.stringify(evidence))
 }
