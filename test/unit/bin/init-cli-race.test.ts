@@ -2,6 +2,7 @@ import * as fs from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { CONFIG_LINES } from "../../helpers/generated-config-lines.js"
 
 // Runs a swap the moment `init` checks a given path for a link, so the path is a regular file at
 // the check and a link at the use.
@@ -55,6 +56,7 @@ function linkInPlaceOf(target: string, destination: string): () => void {
 async function init(dir: string): Promise<{ code: number; err: string }> {
   const err: string[] = []
   const code = await runInit({
+    capabilityLines: CONFIG_LINES,
     argv: [],
     cwd: dir,
     stdout: () => undefined,
@@ -120,6 +122,62 @@ describe.skipIf(process.platform === "win32")(
       await init(other)
       expect(opened.length).toBeGreaterThan(before)
       expect(closed).toEqual(opened)
+    })
+
+    it("keeps a runner file created between its check and its exclusive write", async () => {
+      const dir = fs.mkdtempSync(path.join(tmpdir(), "init-race-"))
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "p" }))
+      const runner = path.join(dir, "scripts", "contract.mjs")
+      swaps.set(runner, () => {
+        fs.writeFileSync(runner, "mine")
+      })
+      const out: string[] = []
+      const code = await runInit({
+        capabilityLines: CONFIG_LINES,
+        argv: [],
+        cwd: dir,
+        stdout: (text: string) => out.push(text),
+        stderr: () => undefined,
+        loadTiers: () => Promise.reject(new Error("not needed")),
+      })
+      expect(code).toBe(0)
+      expect(fs.readFileSync(runner, "utf8")).toBe("mine")
+      expect(out.join("")).toContain("scripts/contract.mjs (already exists)")
+    })
+
+    it("replaces package.json whole, even when it grew after it was read", async () => {
+      const dir = fs.mkdtempSync(path.join(tmpdir(), "init-race-"))
+      const packageJson = path.join(dir, "package.json")
+      fs.writeFileSync(packageJson, JSON.stringify({ name: "p", devDependencies: { tsx: "*" } }))
+      // The scripts/ check runs after package.json is read and before it is written.
+      swaps.set(path.join(dir, "scripts"), () => {
+        fs.writeFileSync(packageJson, JSON.stringify({ name: "p", description: "x".repeat(4096) }))
+      })
+      const { code } = await init(dir)
+      expect(code).toBe(0)
+      expect(JSON.parse(fs.readFileSync(packageJson, "utf8"))).toStrictEqual({
+        name: "p",
+        devDependencies: { tsx: "*" },
+        scripts: { contract: "tsx scripts/contract.mjs" },
+      })
+    })
+
+    it("writes nothing outside when scripts/ is swapped for a link after its check", async () => {
+      const dir = fs.mkdtempSync(path.join(tmpdir(), "init-race-"))
+      const outside = fs.mkdtempSync(path.join(tmpdir(), "init-race-out-"))
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "p" }))
+      const scripts = path.join(dir, "scripts")
+      fs.mkdirSync(scripts)
+      swaps.set(scripts, () => {
+        fs.rmdirSync(scripts)
+        fs.symlinkSync(outside, scripts)
+      })
+
+      const { code, err } = await init(dir)
+
+      expect(code).toBe(1)
+      expect(err).toContain(`${path.sep}scripts is a link.`)
+      expect(fs.readdirSync(outside)).toEqual([])
     })
 
     it("refuses to write package.json through a link swapped in after it was read", async () => {

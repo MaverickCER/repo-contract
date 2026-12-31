@@ -2,9 +2,10 @@ import type { CheckDefinitionConfig } from "../types.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
 import { exitCodeFailRationale } from "./shared/exit-code-fail-rationale.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
+import { ownOptions } from "./rules/option-checks.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
 
-/** Options accepted by {@link commitlint}. */
+/** Options accepted by {@link createCommitlintCheck}. */
 interface CommitlintOptions {
   /** The ref commitlint lints commits *from* (exclusive). Defaults to `"origin/main"`. */
   readonly from?: string
@@ -41,49 +42,52 @@ function remediation(from: string): string {
  * Commit-message governance via commitlint, using whatever commitlint
  * config the consumer's repository already has (commitlint ships no
  * rules of its own: e.g. `@commitlint/config-conventional`). It judges the
- * exit code, not `--format json`: commitlint has no broadly-documented,
+ * exit code, not `--format json`: createCommitlintCheck has no broadly-documented,
  * stable JSON CLI output. This preset reads its plain-text report as the
- * `format`/`typecheck` presets do for their tools, instead of relying on an
+ * `createFormatCheck()`/`createTypecheckCheck()` presets do for their tools, instead of relying on an
  * unconfirmed flag.
  * @param options - configuration for this check; see {@link CommitlintOptions}.
  * @returns the configured check.
  * @throws {TypeError} when `options` is not an object.
  * @example
  * ```ts
- * import { commitlint } from "repo-contract/presets"
+ * import { createCommitlintCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   commitlint: commitlint(),
+ *   commitlint: createCommitlintCheck(),
  * }
  * ```
  * @beta
  */
-export function commitlint(options: CommitlintOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("commitlint", options)
+export function createCommitlintCheck(options: CommitlintOptions = {}): CheckDefinitionConfig {
+  options = ownOptions("createCommitlintCheck", options)
   const { from = "origin/main", to = "HEAD" } = options
 
-  return {
-    run: ["commitlint", "--from", from, "--to", to],
-    policy: ({ result }) => {
-      const missing = checkDependencyInstalled(result, "@commitlint/cli")
-      if (missing) return missing
+  return withFixOnFail(
+    {
+      run: ["commitlint", "--from", from, "--to", to],
+      policy: ({ result }) => {
+        const missing = checkDependencyInstalled(result, "@commitlint/cli")
+        if (missing) return missing
 
-      const terminated = checkTerminatedAbnormally(result, "commitlint")
-      if (terminated) return terminated
+        const terminated = checkTerminatedAbnormally(result, "commitlint")
+        if (terminated) return terminated
 
-      if (result.exitCode === 0) {
-        return {
-          outcome: "pass",
-          rationale: `commitlint found 0 commit message violations between ${from} and ${to}.`,
+        if (result.exitCode === 0) {
+          return {
+            outcome: "pass",
+            rationale: `commitlint found 0 commit message violations between ${from} and ${to}.`,
+          }
         }
-      }
 
-      return {
-        outcome: "fail",
-        rationale:
-          exitCodeFailRationale(result, "commitlint reported commit message violations") +
-          `\n${remediation(from)}`,
-      }
+        return {
+          outcome: "fail",
+          rationale:
+            exitCodeFailRationale(result, "commitlint reported commit message violations") +
+            `\n${remediation(from)}`,
+        }
+      },
     },
-  }
+    guideFix("presets"),
+  )
 }

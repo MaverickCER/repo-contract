@@ -1,12 +1,13 @@
 import { defineConfig, mergeConfig } from "vitest/config"
-import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.js"
+import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.ts"
 
-// Execution boundary: test/integration/** only.
+// Execution boundary: test/integration/**.
 export default mergeConfig(
   baseConfig,
   defineConfig({
     test: {
       name: "integration",
+      // test/integration/attacks/ holds the white-box attack tests: each starts real processes or touches real files.
       include: ["test/integration/**/*.test.ts"],
       exclude: ["**/node_modules/**"],
       coverage: {

@@ -1,11 +1,13 @@
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
 import { reportOf, requiringExit } from "./shared/tool-run.js"
 import { checkNpmScriptOptions, evaluateNpmScriptReport } from "./rules/npm-script-report.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
+import { ownOptions } from "./rules/option-checks.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { ownFields } from "../parsing/own-fields.js"
 
-/** Options accepted by {@link npmScript}. */
+/** Options accepted by {@link createNpmScriptCheck}. */
 export interface NpmScriptOptions {
   /** The npm script to run. */
   readonly script: string
@@ -50,49 +52,52 @@ const HASHING_ALLOWANCE_MS = 60_000
  * non-empty path that does not start with `-`, or `timeoutMs` is not a whole number above 0.
  * @example
  * ```ts
- * import { npmScript } from "repo-contract/presets"
+ * import { createNpmScriptCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   "docs-current": npmScript({ script: "docs", mustNotChange: ["docs/api.md"] }),
+ *   "docs-current": createNpmScriptCheck({ script: "docs", mustNotChange: ["docs/api.md"] }),
  * }
  * ```
  * @beta
  */
-export function npmScript(options: NpmScriptOptions): CheckDefinitionConfig {
-  checkOptionsObject("npmScript", options)
+export function createNpmScriptCheck(options: NpmScriptOptions): CheckDefinitionConfig {
+  options = ownOptions("createNpmScriptCheck", options)
   checkNpmScriptOptions(options)
   const { script, label = script, whenMissing, mustNotChange = [], timeoutMs } = options
 
-  return {
-    run: [
-      "repo-contract",
-      "npm-script",
-      script,
-      "--json",
-      ...mustNotChange.flatMap((watched) => ["--must-not-change", watched]),
-      ...(timeoutMs === undefined ? [] : ["--timeout", String(timeoutMs)]),
-    ],
-    output: { format: "json" },
-    ...(timeoutMs === undefined ? {} : { timeoutMs: timeoutMs + HASHING_ALLOWANCE_MS }),
-    policy: requiringExit(
-      "repo-contract npm-script",
-      ({ result }) => (reportOf(result).state === "missing" ? [1] : [0]),
-      ({ result }): PolicyResult => {
-        const missing = checkDependencyInstalled(result, "repo-contract")
-        if (missing) return missing
+  return withFixOnFail(
+    {
+      run: [
+        "repo-contract",
+        "npm-script",
+        script,
+        "--json",
+        ...mustNotChange.flatMap((watched) => ["--must-not-change", watched]),
+        ...(timeoutMs === undefined ? [] : ["--timeout", String(timeoutMs)]),
+      ],
+      output: { format: "json" },
+      ...(timeoutMs === undefined ? {} : { timeoutMs: timeoutMs + HASHING_ALLOWANCE_MS }),
+      policy: requiringExit(
+        "repo-contract npm-script",
+        ({ result }) => (reportOf(result).state === "missing" ? [1] : [0]),
+        ({ result }): PolicyResult => {
+          const missing = checkDependencyInstalled(result, "repo-contract")
+          if (missing) return missing
 
-        const terminated = checkTerminatedAbnormally(result, `${label}: \`npm run ${script}\``)
-        if (terminated) return terminated
+          const terminated = checkTerminatedAbnormally(result, `${label}: \`npm run ${script}\``)
+          if (terminated) return terminated
 
-        if (!result.output?.success) {
-          const stderr = result.stderr.trim()
-          return {
-            outcome: "fail",
-            rationale: `${label}: \`repo-contract npm-script\` printed no readable report.${stderr ? `\n${stderr}` : ""}`,
+          if (!result.output?.success) {
+            const stderr = result.stderr.trim()
+            return {
+              outcome: "fail",
+              rationale: `${label}: \`repo-contract npm-script\` printed no readable report.${stderr ? `\n${stderr}` : ""}`,
+            }
           }
-        }
-        return evaluateNpmScriptReport(result.output.value, { label, whenMissing })
-      },
-    ),
-  }
+          return evaluateNpmScriptReport(ownFields(result.output.value), { label, whenMissing })
+        },
+      ),
+    },
+    guideFix("run-an-npm-script-as-a-check"),
+  )
 }

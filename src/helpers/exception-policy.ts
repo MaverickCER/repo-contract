@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { globMatch } from "./glob-match.js"
+import { getIsObject } from "../parsing/get-is-object.js"
 
 /**
  * A resolved decision for one `{ group, category }` classification. `"forbidden"`: never
@@ -201,7 +202,7 @@ export interface ExceptionRecordEvaluation<TRecord> {
   /** The policy to fall back to for any classification whose `group` has no entry in `config` at all. */
   readonly globalDefault: ExceptionPolicy
   /** Resolves one named required field's current string value on `record`. */
-  readonly fieldValue: (record: TRecord, requirement: string) => string
+  readonly getFieldValue: (record: TRecord, requirement: string) => string
 }
 
 /**
@@ -209,16 +210,16 @@ export interface ExceptionRecordEvaluation<TRecord> {
  * (`stricterOf`) resolved policy. A record matching a forbidden classification and an
  * otherwise-fine one is forbidden overall. `classifications` is a non-empty tuple by type. Zero
  * classifications would be a caller bug, not a case to guess about at runtime. A required field
- * counts as satisfied once `fieldValue(record, requirement).trim()` is non-empty. An empty field
+ * counts as satisfied once `getFieldValue(record, requirement).trim()` is non-empty. An empty field
  * is valid *data* but insufficient for policy, as the `"exception"` mode name implies.
- * `fieldValue` may resolve a dotted path (e.g. `"verification.verifiedBy"`) or anything else a
- * record shape needs. This function never interprets `requirement`; it calls `fieldValue` and
+ * `getFieldValue` may resolve a dotted path (e.g. `"verification.verifiedBy"`) or anything else a
+ * record shape needs. This function never interprets `requirement`; it calls `getFieldValue` and
  * trims the result.
  * @param input - The record, its classifications, the policy configuration, the global default and the field-value accessor. See `ExceptionRecordEvaluation` for each field.
  * @returns The record's verdict, and which required fields (if any) are still missing.
  * @example
  * ```ts
- * import { evaluateExceptionRecord, recordFieldValue } from "repo-contract/helpers"
+ * import { evaluateExceptionRecord, getRecordFieldValue } from "repo-contract/helpers"
  *
  * const config = {
  *   eslint: {
@@ -232,7 +233,7 @@ export interface ExceptionRecordEvaluation<TRecord> {
  *   classifications: [{ group: "eslint", category: "no-eval" }],
  *   config,
  *   globalDefault: { mode: "forbidden" },
- *   fieldValue: recordFieldValue,
+ *   getFieldValue: getRecordFieldValue,
  * })
  * // verdict "insufficient", missing ["justification"]
  * ```
@@ -241,7 +242,7 @@ export interface ExceptionRecordEvaluation<TRecord> {
 export function evaluateExceptionRecord<TRecord>(
   input: ExceptionRecordEvaluation<TRecord>,
 ): ExceptionDeterminant<TRecord> {
-  const { record, classifications, config, globalDefault, fieldValue } = input
+  const { record, classifications, config, globalDefault, getFieldValue } = input
 
   const resolvedPolicy = classifications
     .map((classification) => resolveExceptionPolicy(classification, config, globalDefault))
@@ -253,7 +254,7 @@ export function evaluateExceptionRecord<TRecord>(
 
   const requirements = resolvedPolicy.mode === "exception" ? resolvedPolicy.requirements : []
   const missing = requirements.filter(
-    (requirement) => fieldValue(record, requirement).trim().length === 0,
+    (requirement) => getFieldValue(record, requirement).trim().length === 0,
   )
 
   return { record, verdict: missing.length === 0 ? "permitted" : "insufficient", missing }
@@ -262,14 +263,14 @@ export function evaluateExceptionRecord<TRecord>(
 /**
  * A thin batch over already-matched `(record, classifications)` pairs:
  * `inputs.map(evaluateExceptionRecord)`. It saves a caller that evaluates many records against one
- * `config`, `globalDefault` and `fieldValue` from writing the `.map`. Matching a record to a
+ * `config`, `globalDefault` and `getFieldValue` from writing the `.map`. Matching a record to a
  * finding stays with each check, which reconciles its findings against its registry. This
  * function takes already-paired inputs and does no matching.
  * @param inputs - Each already-matched record to evaluate, in the shape `evaluateExceptionRecord` takes.
  * @returns Each input's determinant, in the same order as `inputs`.
  * @example
  * ```ts
- * import { evaluateExceptionRecords, recordFieldValue } from "repo-contract/helpers"
+ * import { evaluateExceptionRecords, getRecordFieldValue } from "repo-contract/helpers"
  *
  * const records = [{ id: "socket:left-pad", justification: "Vendored, reviewed." }]
  * const results = evaluateExceptionRecords(
@@ -278,7 +279,7 @@ export function evaluateExceptionRecord<TRecord>(
  *     classifications: [{ group: "socket", category: "high" }] as const,
  *     config: {},
  *     globalDefault: { mode: "exception", requirements: ["justification"] } as const,
- *     fieldValue: recordFieldValue,
+ *     getFieldValue: getRecordFieldValue,
  *   })),
  * )
  * const blocked = results.filter((result) => result.verdict !== "permitted")
@@ -310,12 +311,12 @@ function validateExceptionPolicyValue(
   validRequirements: readonly string[] | undefined,
   errors: string[],
 ): void {
-  if (typeof value !== "object" || value === null) {
+  if (!getIsObject(value)) {
     errors.push(`${location} must be an object.`)
     return
   }
 
-  const { mode, requirements } = value as Record<string, unknown>
+  const { mode, requirements } = value
 
   if (mode === "forbidden" || mode === "allowed") return
 
@@ -332,7 +333,7 @@ function validateExceptionPolicyValue(
   }
 
   // Every requirement name must be a string, whether or not `validRequirements` was supplied.
-  // `evaluateExceptionRecord` calls `fieldValue(record, requirement)` with a string key. A policy
+  // `evaluateExceptionRecord` calls `getFieldValue(record, requirement)` with a string key. A policy
   // decoded from untrusted JSON could otherwise carry a number, object or null entry to that call.
   // `validRequirements`, when supplied, also narrows the names to an allowed set.
   for (const requirement of requirements) {
@@ -359,7 +360,7 @@ function validateExceptionPolicyValue(
  * @param value - The candidate value to check.
  * @returns `true` if `value` is a plain object.
  */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -400,7 +401,7 @@ export function validateExceptionPolicyConfig(
     // JSON and cast to `ExceptionPolicyConfig` could carry `null`, a string, or an array here.
     // Rejecting it first avoids a throw on `null.default`. It also avoids treating a non-object as
     // an empty group.
-    if (!isPlainObject(groupPolicy)) {
+    if (!getIsPlainObject(groupPolicy)) {
       errors.push(`config.${group} must be an object.`)
       continue
     }
@@ -414,13 +415,13 @@ export function validateExceptionPolicyConfig(
       )
     }
 
-    if (groupPolicy.rules !== undefined && !isPlainObject(groupPolicy.rules)) {
+    if (groupPolicy.rules !== undefined && !getIsPlainObject(groupPolicy.rules)) {
       errors.push(`config.${group}.rules must be an object.`)
       continue
     }
 
     // No cast needed here: the guard above has already narrowed `groupPolicy.rules` to
-    // `Record<string, unknown> | undefined` via `isPlainObject`'s type predicate.
+    // `Record<string, unknown> | undefined` via `getIsPlainObject`'s type predicate.
     for (const [pattern, policy] of Object.entries(groupPolicy.rules ?? {})) {
       if (pattern === "*") {
         errors.push(
@@ -455,24 +456,24 @@ export function validateExceptionPolicyConfig(
  * JSON escaping keeps the digest unambiguous whatever characters a name or value holds. Two field
  * sets whose values concatenate to the same plain text cannot collide.
  * @param record - The record to hash fields from.
- * @param fields - Which fields (by name, in this order) to include in the digest: the names `evaluateExceptionRecord` passes to `fieldValue`.
- * @param fieldValue - Resolves one named field's current string value on `record`, like `evaluateExceptionRecord`'s `fieldValue` parameter.
+ * @param fields - Which fields (by name, in this order) to include in the digest: the names `evaluateExceptionRecord` passes to `getFieldValue`.
+ * @param getFieldValue - Resolves one named field's current string value on `record`, like `evaluateExceptionRecord`'s `getFieldValue` option.
  * @returns A hex-encoded SHA-256 digest of `fields`' current values.
  * @example
  * ```ts
- * import { hashRequirementFields, recordFieldValue } from "repo-contract/helpers"
+ * import { hashRequirementFields, getRecordFieldValue } from "repo-contract/helpers"
  *
  * const record = { id: "waiver:1", justification: "Reviewed by security on the 2026-12 audit." }
  * // Store the digest beside the record; a changed justification no longer matches it.
- * const digest = hashRequirementFields(record, ["justification"], recordFieldValue)
+ * const digest = hashRequirementFields(record, ["justification"], getRecordFieldValue)
  * ```
  * @public
  */
 export function hashRequirementFields<TRecord>(
   record: TRecord,
   fields: readonly string[],
-  fieldValue: (record: TRecord, requirement: string) => string,
+  getFieldValue: (record: TRecord, requirement: string) => string,
 ): string {
-  const canonical = JSON.stringify(fields.map((field) => [field, fieldValue(record, field)]))
+  const canonical = JSON.stringify(fields.map((field) => [field, getFieldValue(record, field)]))
   return createHash("sha256").update(canonical).digest("hex")
 }

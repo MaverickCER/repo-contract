@@ -6,7 +6,7 @@ import { runWithConcurrencyGraph } from "../../src/execution/dependency-schedule
  * Property-based tests for runWithConcurrencyGraph's two documented
  * invariants: every item runs exactly once, and no item starts before every
  * one of its own dependencies has settled. Items only ever depend on
- * strictly earlier indexes, which trivially guarantees the generated graph
+ * strictly earlier indexes, which trivially ensures the generated graph
  * is acyclic (cycle rejection is exercised separately, deterministically,
  * below: not left to chance generation).
  */

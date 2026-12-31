@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
  * Proves the layering-rule *mechanism* .dependency-cruiser.cjs relies on is
  * sound. A forbidden import direction must be flagged (a true positive). A
  * legitimate one must not be (a true negative). Small, dedicated fixture
- * module trees under ./fixtures/ mirror the relationships ADR 0001
+ * module trees under ./fixtures/ mirror the relationships specs/execution.md
  * describes: src/execution -> src/policy (forbidden) and src/evidence ->
  * src/execution (permitted). This is rule *quality*, distinct from rule
  * *existence*. An overly-broad rule that rejects legitimate architecture

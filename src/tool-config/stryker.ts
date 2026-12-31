@@ -1,16 +1,23 @@
 /**
  * A Stryker config that mutates the source directory minus the exclude list, with the settings the
- * `mutation` preset expects. Incremental mode is off: the preset judges full, cold runs.
+ * `createMutationCheck()` preset expects. Incremental mode is off: the preset judges full, cold runs.
  * @packageDocumentation
  */
-import { excludeGlobs, negateGlobs, sourceGlob } from "./exclude.js"
+import { mergeExcludeGlobs, createExclusionGlobs, sourceGlob } from "./exclude.js"
 import type { ToolConfigOptions } from "./types.js"
+import { ownFields } from "../parsing/own-fields.js"
 
-/** Options for {@link strykerConfig}. */
+/** Options for {@link createStrykerConfig}. */
 export interface StrykerConfigOptions extends Pick<ToolConfigOptions, "srcDir" | "exclude"> {
-  /** Defaults to `4`. */
+  /**
+   * How many mutants Stryker tests at once.
+   * @defaultValue `4`
+   */
   readonly concurrency?: number
-  /** Per-mutant timeout, in milliseconds. Defaults to `20000`. */
+  /**
+   * Per-mutant timeout, in milliseconds.
+   * @defaultValue `20000`
+   */
   readonly timeoutMS?: number
 }
 
@@ -19,15 +26,25 @@ export interface StrykerConfigOptions extends Pick<ToolConfigOptions, "srcDir" |
  * copies, as Stryker's options type takes.
  */
 export interface StrykerConfigFragment {
+  /** The test runner; always `"vitest"`. */
   readonly testRunner: "vitest"
+  /** How coverage picks the tests for a mutant; always `"perTest"`. */
   readonly coverageAnalysis: "perTest"
+  /** Whether static mutants are skipped; always `true` from `createStrykerConfig`. */
   readonly ignoreStatic: boolean
+  /** Whether Stryker reuses an earlier run; always `false`. */
   readonly incremental: false
+  /** Globs of the files to mutate: the source glob, then the negated excludes. */
   readonly mutate: string[]
+  /** The reporters Stryker runs: `json`, `progress` and `clear-text`. */
   readonly reporters: string[]
+  /** Where the JSON report goes; the presets read `reports/mutation/mutation.json`. */
   readonly jsonReporter: { readonly fileName: string }
+  /** The directory Stryker works in; `.stryker-tmp`. */
   readonly tempDirName: string
+  /** How many mutants run at once. */
   readonly concurrency: number
+  /** The per-mutant timeout, in milliseconds. */
   readonly timeoutMS: number
   /** `10`. The first, unmutated run reruns the suite with per-test coverage, and Stryker's 5-minute default aborts it on a loaded machine. */
   readonly dryRunTimeoutMinutes: number
@@ -55,19 +72,23 @@ function positiveWholeNumber(name: string, value: number): number {
  * @example
  * ```ts
  * // stryker.config.mjs
- * import { strykerConfig } from "repo-contract/config/stryker"
+ * import { createStrykerConfig } from "repo-contract/config/stryker"
  *
- * export default { ...strykerConfig({ concurrency: 4 }), thresholds: { break: 80 } }
+ * export default { ...createStrykerConfig({ concurrency: 4 }), thresholds: { break: 80 } }
  * ```
  * @beta
  */
-export function strykerConfig(options: StrykerConfigOptions = {}): StrykerConfigFragment {
+export function createStrykerConfig(options: StrykerConfigOptions = {}): StrykerConfigFragment {
+  options = ownFields(options)
   return {
     testRunner: "vitest",
     coverageAnalysis: "perTest",
     ignoreStatic: true,
     incremental: false,
-    mutate: [sourceGlob(options.srcDir), ...negateGlobs(excludeGlobs(options.exclude))],
+    mutate: [
+      sourceGlob(options.srcDir),
+      ...createExclusionGlobs(mergeExcludeGlobs(options.exclude)),
+    ],
     reporters: ["json", "progress", "clear-text"],
     jsonReporter: { fileName: "reports/mutation/mutation.json" },
     tempDirName: ".stryker-tmp",

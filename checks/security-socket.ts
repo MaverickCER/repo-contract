@@ -62,7 +62,7 @@ function evaluateAlert(
     classifications,
     config: socketPolicy,
     globalDefault: SOCKET_GLOBAL_DEFAULT_POLICY,
-    fieldValue: socketFieldValue,
+    getFieldValue: socketFieldValue,
   })
   return { verdict: determinant.verdict, missing: determinant.missing }
 }
@@ -199,8 +199,8 @@ export function evaluateSecuritySocketPolicy(input: {
 // Rejects any alert rated above medium ("middle"). Rejects any supplyChainRisk alert on a SHIPPED
 // dependency at any severity; a peerDependency counts as shipped, and only a devDependencies-only
 // package does not (see NormalizedSocketAlert.shipped). Everything else needs a complete
-// finding-specific exception. See specs/decisions/0013-reusable-exception-policy-helper.md.
-export const securitySocket: CheckDefinitionConfig = {
+// finding-specific exception. See specs/exceptions.md.
+export const SECURITY_SOCKET_CHECK: CheckDefinitionConfig = {
   run: ["tsx", "scripts/security-socket/scan.ts"],
   output: { format: "json" },
   policy: ({ result }) => {

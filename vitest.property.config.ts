@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from "vitest/config"
-import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.js"
+import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.ts"
 
 // Execution boundary: test/property/** only.
 export default mergeConfig(

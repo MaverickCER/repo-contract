@@ -23,7 +23,7 @@
       "expires": "",
       "residualRisk": "The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
       "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
-      "ruleBroken": "The `commitlint` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "ruleBroken": "The `createCommitlintCheck()` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
       "whyPreferable": "Running the consumer's own installed tool is preferable to bundling a copy that could drift from the version they trust."
     },
     {
@@ -36,8 +36,21 @@
       "expires": "",
       "residualRisk": "A change to src/presets/ai-review.ts that prepends its own command would stay covered by this record until a reviewer notices; the file's unit tests pin the exact argv.",
       "revisitWhen": "src/presets/ai-review.ts changes how it builds `run`, or another preset spreads a consumer-supplied command.",
-      "ruleBroken": "The `aiReview` preset runs a command repo-contract does not choose, which a preset may only do with a recorded reason.",
+      "ruleBroken": "The `createAiReviewCheck()` preset runs a command repo-contract does not choose, which a preset may only do with a recorded reason.",
       "whyPreferable": "An AI review has no single tool to wrap; letting the consumer name their agent keeps repo-contract free of any vendor's CLI."
+    },
+    {
+      "id": "preset-command:consumer-supplied/command",
+      "version": 2,
+      "justification": "src/presets/command.ts spawns only the `run` the consumer writes in their own config, as with a hand-written check. A string is split with the runner's own tokenizer (tokenizeRunString), so the argv is the one the runner would spawn from the same string, and a string with an unquoted shell operator is refused as the runner refuses it. repo-contract adds no command and no argument. What the command does, network requests included, is the consumer's choice and their own capability.",
+      "attempted": "Reviewed how src/presets/command.ts builds `run`; the justification records the result.",
+      "command": "consumer-supplied/command",
+      "constraint": "The preset spawns exactly the consumer's `run`, split as the runner splits it; it never chooses or prefixes a command.",
+      "expires": "",
+      "residualRisk": "A change to src/presets/command.ts that prepends its own command would stay covered by this record until a reviewer notices; its unit tests pin the exact argv.",
+      "revisitWhen": "src/presets/command.ts changes how it builds `run`.",
+      "ruleBroken": "The `createCommandCheck()` preset runs a command repo-contract does not choose, which a preset may only do with a recorded reason.",
+      "whyPreferable": "A preset for any command lets a consumer get the standard policy, fix and evidence for a tool repo-contract has no preset for, without a hand-written check."
     },
     {
       "id": "preset-command:crap4ts",
@@ -49,7 +62,20 @@
       "expires": "",
       "residualRisk": "The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
       "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
-      "ruleBroken": "The `crap` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "ruleBroken": "The `createCrapCheck()` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "whyPreferable": "Running the consumer's own installed tool is preferable to bundling a copy that could drift from the version they trust."
+    },
+    {
+      "id": "preset-command:cspell",
+      "version": 2,
+      "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `cspell lint --no-progress --no-color [--config <file>] <globs>` reads the matched files and the repository's cspell config, and repo-contract passes no option that fetches anything. What that config imports is the consumer's own choice, the same trust boundary as any installed dependency. Output goes to stdout and stderr.",
+      "attempted": "Reviewed what the command does with the flags the preset passes; the justification records the result.",
+      "command": "cspell",
+      "constraint": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array.",
+      "expires": "",
+      "residualRisk": "The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
+      "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
+      "ruleBroken": "The `createCspellCheck()` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
       "whyPreferable": "Running the consumer's own installed tool is preferable to bundling a copy that could drift from the version they trust."
     },
     {
@@ -94,7 +120,7 @@
     {
       "id": "preset-command:linkinator",
       "version": 2,
-      "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `linkinator <start> --recurse --format json --skip node_modules` exists to make HTTP requests: it issues GET requests to every URL found in this repository's own committed docs content, to detect broken links. It sends no repository data anywhere -- it only requests URLs already present in the repo. This is the deliberate, documented network exception ADR 0007's Decision section calls out by name. `--format json` writes to stdout.",
+      "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `linkinator <start> --recurse --format json --skip node_modules` exists to make HTTP requests: it issues GET requests to every URL found in this repository's own committed docs content, to detect broken links. It sends no repository data anywhere -- it only requests URLs already present in the repo. This is the deliberate, documented network exception specs/capabilities.md's Decision section calls out by name. `--format json` writes to stdout.",
       "attempted": "Reviewed what the command does with the flags the preset passes; the justification records the result.",
       "command": "linkinator",
       "constraint": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array.",
@@ -120,10 +146,10 @@
     {
       "id": "preset-command:node",
       "version": 2,
-      "justification": "Six presets spawn the consumer's own `node` binary (always present wherever repo-contract itself runs) with a fixed script string, never built from external input. `distNoUrls` runs `node -e <scanner> <dir>` (src/presets/dist-no-urls.ts): it uses only `node:fs`/`node:path` to read files under the one directory argument and prints a JSON report of URL strings found (file, line, URL -- never file contents) to stdout. It makes no network request, spawns nothing, reads no environment variable and writes no file. `bundledDependencies` runs `node -e <reader>` (src/presets/bundled-dependencies.ts): it reads package.json in the working directory with `node:fs` and prints the two bundling fields as written and the names under `dependencies` as JSON on stdout. It makes no network request, spawns nothing, reads no environment variable and writes no file. `license` runs `node -e <launcher>` (src/presets/license.ts): it resolves the consumer's installed `licensee` package from the working directory, checks whether `.licensee.json` exists there, writes one line to stderr saying which policy applies, and loads the licensee CLI in-process as `licensee --production [--osi] --errors-only --ndjson` -- `--osi` only when there is no `.licensee.json`, because any policy flag makes licensee ignore that file. licensee resolves each installed package's license from that package's own local metadata under `node_modules` and makes no network request -- no remote license database is queried. `--ndjson` writes to stdout only. `sbom` runs `node -e <generator> <lockfile> <output> <productionOutput> <mode>` (src/presets/sbom.ts): it uses only `node:fs`/`node:path`/`node:crypto` to read the one lockfile argument and builds CycloneDX documents from it. It makes no network request, spawns nothing and reads no environment variable. In the default `check` mode it also reads the two output paths and writes no file. Only when the consumer passes `write: true` (mode `write`) does it create the output paths' directories and write the two documents, and nothing else; the consumer chooses both paths. It prints only a JSON report (each document's path, status and component count) to stdout. `coverage` runs `node -e <reader> <summary>` (src/presets/coverage.ts): it reads the one summary file argument with `node:fs` and prints its `total` section, or an error naming the file, as JSON on stdout. It makes no network request, spawns nothing, reads no environment variable and writes no file. `mutation`, given invalid options, runs `node -e \"\"`, which does nothing, so the check can fail with the options' problem instead of starting Stryker.",
+      "justification": "Six presets spawn the consumer's own `node` binary (always present wherever repo-contract itself runs) with a fixed script string, never built from external input. `createDistNoUrlsCheck()` runs `node -e <scanner> <dir>` (src/presets/dist-no-urls.ts): it uses only `node:fs`/`node:path` to read files under the one directory argument and prints a JSON report of URL strings found (file, line, URL -- never file contents) to stdout. It makes no network request, spawns nothing, reads no environment variable and writes no file. `createBundledDependenciesCheck()` runs `node -e <reader>` (src/presets/bundled-dependencies.ts): it reads package.json in the working directory with `node:fs` and prints the two bundling fields as written and the names under `dependencies` as JSON on stdout. It makes no network request, spawns nothing, reads no environment variable and writes no file. `createLicenseCheck()` runs `node -e <launcher>` (src/presets/license.ts): it resolves the consumer's installed `licensee` package from the working directory, checks whether `.licensee.json` exists there, writes one line to stderr saying which policy applies, and loads the licensee CLI in-process as `licensee --production [--osi] --errors-only --ndjson` -- `--osi` only when there is no `.licensee.json`, because any policy flag makes licensee ignore that file. licensee resolves each installed package's license from that package's own local metadata under `node_modules` and makes no network request -- no remote license database is queried. `--ndjson` writes to stdout only. `createSbomCheck()` runs `node -e <generator> <lockfile> <output> <productionOutput> <mode>` (src/presets/sbom.ts): it uses only `node:fs`/`node:path`/`node:crypto` to read the one lockfile argument and builds CycloneDX documents from it. It makes no network request, spawns nothing and reads no environment variable. In the default `check` mode it also reads the two output paths and writes no file. Only when the consumer passes `write: true` (mode `write`) does it create the output paths' directories and write the two documents, and nothing else; the consumer chooses both paths. It prints only a JSON report (each document's path, status and component count) to stdout. `createCoverageCheck()` runs `node -e <reader> <summary>` (src/presets/coverage.ts): it reads the one summary file argument with `node:fs` and prints its `total` section, or an error naming the file, as JSON on stdout. It makes no network request, spawns nothing, reads no environment variable and writes no file. `createMutationCheck()`, given invalid options, runs `node -e \"\"`, which does nothing, so the check can fail with the options' problem instead of starting Stryker.",
       "attempted": "Reviewed what the command does with the flags the preset passes; the justification records the result.",
       "command": "node",
-      "constraint": "The `distNoUrls`, `bundledDependencies`, `license`, `sbom`, `coverage` and `mutation` presets spawn the consumer's own `node` binary (always present wherever repo-contract itself runs) as `node -e <fixed script>`.",
+      "constraint": "The `createDistNoUrlsCheck()`, `createBundledDependenciesCheck()`, `createLicenseCheck()`, `createSbomCheck()`, `createCoverageCheck()` and `createMutationCheck()` presets spawn the consumer's own `node` binary (always present wherever repo-contract itself runs) as `node -e <fixed script>`.",
       "expires": "",
       "residualRisk": "The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
       "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
@@ -159,7 +185,7 @@
     {
       "id": "preset-command:prettier",
       "version": 2,
-      "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `prettier --write .` rewrites source files in place (that is the point -- the `format` check is a writer). No network request: plugin resolution is `node_modules`-only. A loaded plugin runs as Node code during formatting, the same trust boundary as any installed dependency.",
+      "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `prettier --write .` rewrites source files in place (that is the point -- the `createFormatCheck()` check is a writer). No network request: plugin resolution is `node_modules`-only. A loaded plugin runs as Node code during formatting, the same trust boundary as any installed dependency.",
       "attempted": "Reviewed what the command does with the flags the preset passes; the justification records the result.",
       "command": "prettier",
       "constraint": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array.",
@@ -179,20 +205,20 @@
       "expires": "",
       "residualRisk": "The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
       "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
-      "ruleBroken": "The `publint` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "ruleBroken": "The `createPublintCheck()` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
       "whyPreferable": "Running the consumer's own installed tool is preferable to bundling a copy that could drift from the version they trust."
     },
     {
       "id": "preset-command:repo-contract",
       "version": 2,
-      "justification": "The `quickStart` preset (src/presets/quick-start.ts) runs this package's own bin as `repo-contract quick-start --json --readme <file> --timeout <ms>`. It reads that Markdown file and package.json, then runs `npm pack --ignore-scripts` into a temporary directory. It writes a package.json into an empty project beside the tarball and runs each command of the README's marked block there in a shell. The commands are the consumer's own README text. An install among them reaches the configured registry, as it does for any user who copies them. Nothing is sent anywhere by repo-contract itself; the report goes to stdout and the temporary directory is removed. The `mutation` preset (src/presets/mutation.ts) runs `repo-contract mutation run --json` with its options as flags. It deletes only its own files inside the project: Stryker's incremental file, its previous report and its temp dir. It refuses any of the three that resolves outside the project, symbolic links included, and then deletes nothing. On Vitest 5 it patches the test-name separator in `node_modules/@stryker-mutator/vitest-runner` (stryker-js#6210), unless `patchVitestRunner: false` passes `--no-patch-vitest-runner`. It then runs the consumer's installed `stryker run <config> --force`, and re-runs at most `--confirm-timeouts` timed-out mutants alone. With the cache on it also runs `git ls-files` and reads the listed files to key the cache under `.repo-contract/cache`. Stryker runs the consumer's own tests; repo-contract sends nothing anywhere. The `npmScript` preset (src/presets/npm-script.ts) runs `repo-contract npm-script <script> --json`, which runs `npm run <script>` from the consumer's own package.json and hashes any `--must-not-change` path before and after.",
+      "justification": "The `createQuickStartCheck()` preset (src/presets/quick-start.ts) runs this package's own bin as `repo-contract quick-start --json --readme <file> --timeout <ms>`. It reads that Markdown file and package.json, then runs `npm pack --ignore-scripts` into a temporary directory. It writes a package.json into an empty project beside the tarball and runs each command of the README's marked block there in a shell. The commands are the consumer's own README text. An install among them reaches the configured registry, as it does for any user who copies them. Nothing is sent anywhere by repo-contract itself; the report goes to stdout and the temporary directory is removed. The `createMutationCheck()` preset (src/presets/mutation.ts) runs `repo-contract mutation run --json` with its options as flags. It deletes only its own files inside the project: Stryker's incremental file, its previous report and its temp dir. It refuses any of the three that resolves outside the project, symbolic links included, and then deletes nothing. On Vitest 5 it patches the test-name separator in `node_modules/@stryker-mutator/vitest-runner` (stryker-js#6210), unless `patchVitestRunner: false` passes `--no-patch-vitest-runner`. It then runs the consumer's installed `stryker run <config> --force`, and re-runs at most `--confirm-timeouts` timed-out mutants alone. With the cache on it also runs `git ls-files` and reads the listed files to key the cache under `.repo-contract/cache`. Stryker runs the consumer's own tests; repo-contract sends nothing anywhere. The `createNpmScriptCheck()` preset (src/presets/npm-script.ts) runs `repo-contract npm-script <script> --json`, which runs `npm run <script>` from the consumer's own package.json and hashes any `--must-not-change` path before and after.",
       "attempted": "Reviewed what bin/quick-start-cli.mjs, bin/mutation-cli.mjs, bin/npm-script-cli.mjs and their capabilities in bin/repo-contract.mjs do with the flags each preset passes; the justification records the result.",
       "command": "repo-contract",
       "constraint": "The presets spawn only this package's own `repo-contract quick-start`, `repo-contract mutation run` and `repo-contract npm-script` commands, which run `npm pack`, Stryker, `git ls-files` and npm scripts the consumer already owns.",
       "expires": "",
       "residualRisk": "The marked README commands, the consumer's tests under Stryker and their npm scripts can do whatever a shell can, network included. They are the consumer's own code, which they already run by hand.",
       "revisitWhen": "One of these commands gains a flag, or starts running anything besides what the justification names.",
-      "ruleBroken": "The `quickStart`, `mutation` and `npmScript` presets run a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "ruleBroken": "The `createQuickStartCheck()`, `createMutationCheck()` and `createNpmScriptCheck()` presets run a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
       "whyPreferable": "Running the consumer's own tools and README the way they would is the only way to prove them; a simulation would test something else."
     },
     {
@@ -209,6 +235,19 @@
       "whyPreferable": "Running the consumer's own installed tool is preferable to bundling a copy that could drift from the version they trust."
     },
     {
+      "id": "preset-command:socket",
+      "version": 2,
+      "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `socket ci --json` makes network requests by design: it uploads the project's dependency manifests and lockfiles to Socket's API, with the repository name, branch, commit and pull request it reads from git and the CI environment, waits for the scan and prints the report. The preset does not pass `--auto-manifest`, so it asks for no manifest generation. It needs the consumer's own token in `SOCKET_CLI_API_TOKEN`. The preset is opt-in: `init` never adds it. `--json` writes to stdout.",
+      "attempted": "Read @socketsecurity/cli 1.26.0's dist/cli.js on 2026-12-30: `handleCi` reads the git and CI identity, and the scan calls `uploadManifestFiles`.",
+      "command": "socket",
+      "constraint": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array.",
+      "expires": "",
+      "residualRisk": "Socket receives the names and versions of the consumer's dependencies, private package names included, and whatever else their manifests hold. The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
+      "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
+      "ruleBroken": "The `createSocketCheck()` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "whyPreferable": "Socket's scan runs on Socket's service, so a check of its verdict has to send it the manifests; running the consumer's own installed CLI keeps the token and the choice theirs."
+    },
+    {
       "id": "preset-command:stylelint",
       "version": 2,
       "justification": "repo-contract never bundles this tool; the consumer installs and trusts it as their own devDependency, and repo-contract's preset spawns it with exactly the flags shown in this preset's run: array. `stylelint <glob> --formatter json` makes no network request. Plugin and config resolution is `node_modules`-only, never a remote source; a loaded plugin runs as Node code during the lint pass. `--formatter json` writes to stdout only.",
@@ -218,7 +257,7 @@
       "expires": "",
       "residualRisk": "The command can do whatever the tool does with the consumer's repository, which is a capability they already hold.",
       "revisitWhen": "The preset's flags change, or the tool's behavior with them does.",
-      "ruleBroken": "The `stylelint` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
+      "ruleBroken": "The `createStylelintCheck()` preset runs a command repo-contract does not bundle, which a preset may only do with a recorded reason.",
       "whyPreferable": "Running the consumer's own installed tool is preferable to bundling a copy that could drift from the version they trust."
     },
     {

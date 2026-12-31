@@ -2,7 +2,7 @@ import type { ExceptionPolicy, ExceptionPolicyConfig } from "../../src/helpers/i
 
 /**
  * The `coderabbitai` check's instantiation of `repo-contract/helpers`'s classification-neutral
- * exception policy (see specs/decisions/0013-reusable-exception-policy-helper.md): a single
+ * exception policy (see specs/exceptions.md): a single
  * `"coderabbit"` group. A CodeRabbit finding is an AI opinion, not a deterministic tool result.
  * Every one requires a complete finding-specific exception regardless of severity. One
  * group-level `default` expresses "every severity, same requirements". Required fields:

@@ -2,7 +2,7 @@ import type { ExceptionPolicy, ExceptionPolicyConfig } from "../../src/helpers/i
 
 /**
  * The `security-socket` check's instantiation of `repo-contract/helpers`'s classification-
- * neutral exception policy (see specs/decisions/0013-reusable-exception-policy-helper.md): a
+ * neutral exception policy (see specs/exceptions.md): a
  * single `"socket"` group, classified purely on `NormalizedSocketAlert.severity`. By the
  * owner's decision, any alert above a medium ("middle") rating is `forbidden` outright. Every
  * other alert needs a finding-specific exception whose every named field is non-empty.

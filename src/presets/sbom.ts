@@ -1,11 +1,15 @@
 import { normalize } from "node:path"
 import { requiringExit } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
-import { checkBoolean, checkOptionsObject, checkPaths, shownValue } from "./rules/option-checks.js"
+import { checkBoolean, ownOptions, checkPaths, shownValue } from "./rules/option-checks.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { ownFields } from "../parsing/own-fields.js"
+import { getIsObject } from "../parsing/get-is-object.js"
+import { READ_IF_PRESENT_SOURCE, checkUnreadableFile } from "./shared/unreadable-file.js"
 
 /**
- * Options for {@link sbom}.
+ * Options for {@link createSbomCheck}.
  * @beta
  */
 export interface SbomOptions {
@@ -61,6 +65,7 @@ type GeneratorReport =
  */
 const GENERATOR_SOURCE = String.raw`
 const fs = require("node:fs")
+${READ_IF_PRESENT_SOURCE}
 const path = require("node:path")
 const crypto = require("node:crypto")
 const [lockfile, output, productionOutput, mode] = process.argv.slice(1)
@@ -230,12 +235,8 @@ function comparable(document) {
 }
 function settle(file, document) {
   const components = document.components.length
-  let text
-  try {
-    text = fs.readFileSync(file, "utf8")
-  } catch {
-    return { file, status: "missing", components }
-  }
+  const text = readIfPresent(file)
+  if (text === undefined) return { file, status: "missing", components }
   let committed
   try {
     committed = JSON.parse(text)
@@ -264,7 +265,7 @@ function place(option, file) {
   const absolute = path.resolve(file)
   let ancestor = path.dirname(absolute)
   const missing = []
-  while (!fs.existsSync(ancestor)) {
+  while (statIfPresent(ancestor) === undefined) {
     missing.unshift(path.basename(ancestor))
     ancestor = path.dirname(ancestor)
   }
@@ -272,10 +273,8 @@ function place(option, file) {
   const target = path.join(directory, path.basename(absolute))
   confine(option, file, target)
   if (target === LOCKFILE) refuse(option, file, "it is the lockfile.")
-  let found = null
-  try {
-    found = fs.lstatSync(target)
-  } catch {}
+  // Only a target that is not there passes unchecked; one that cannot be inspected stops the run (exit 74).
+  const found = lstatIfPresent(target) ?? null
   if (found !== null && found.dev === LOCKED.dev && found.ino === LOCKED.ino) refuse(option, file, "it is the lockfile.")
   if (found?.isSymbolicLink()) refuse(option, file, "it is a symbolic link.")
   if (found !== null && !found.isFile()) refuse(option, file, "it is not a regular file.")
@@ -321,20 +320,25 @@ const STATUSES: ReadonlySet<unknown> = new Set([
  * @param value - the parsed generator output.
  * @returns `true` when it is a well-formed report.
  */
-function isReport(value: unknown): value is GeneratorReport {
-  // A primitive reads as having no fields, so only null and undefined need replacing.
-  const report = (value ?? {}) as { ok?: unknown; error?: unknown; documents?: unknown }
+function getIsReport(value: unknown): value is GeneratorReport {
+  const report: unknown = ownFields(value)
+  if (!getIsObject(report)) return false
   if (report.ok === false) return typeof report.error === "string"
+  if (report.ok !== true || !Array.isArray(report.documents)) return false
+  const documents: readonly unknown[] = report.documents
+  return documents.every(getIsDocument)
+}
+
+/**
+ * @param value - one document entry, untrusted.
+ * @returns whether it names a file, a known status and a component count.
+ */
+function getIsDocument(value: unknown): value is DocumentReport {
   return (
-    report.ok === true &&
-    Array.isArray(report.documents) &&
-    report.documents.every(
-      (document: Partial<Record<keyof DocumentReport, unknown>> | null) =>
-        document !== null &&
-        typeof document.file === "string" &&
-        STATUSES.has(document.status) &&
-        typeof document.components === "number",
-    )
+    getIsObject(value) &&
+    typeof value.file === "string" &&
+    STATUSES.has(value.status) &&
+    typeof value.components === "number"
   )
 }
 
@@ -362,7 +366,7 @@ function checkNotLockfile(
   for (const [option, file] of Object.entries(outputs)) {
     if (file !== null && normalize(file) === normalize(lockfile)) {
       throw new RangeError(
-        `sbom: ${option} must name a file other than the lockfile, got ${shownValue(file)}.`,
+        `createSbomCheck: ${option} must name a file other than the lockfile, got ${shownValue(file)}.`,
       )
     }
   }
@@ -389,16 +393,16 @@ function checkNotLockfile(
  * boolean.
  * @example
  * ```ts
- * import { sbom } from "repo-contract/presets"
+ * import { createSbomCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   sbom: sbom({ fix: "npm run sbom" }),
+ *   sbom: createSbomCheck({ fix: "npm run sbom" }),
  * }
  * ```
  * @beta
  */
-export function sbom(options: SbomOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("sbom", options)
+export function createSbomCheck(options: SbomOptions = {}): CheckDefinitionConfig {
+  options = ownOptions("createSbomCheck", options)
   const {
     lockfile = "package-lock.json",
     output = "docs/sbom.cdx.json",
@@ -406,70 +410,77 @@ export function sbom(options: SbomOptions = {}): CheckDefinitionConfig {
     write = false,
     fix,
   } = options
-  checkPaths("sbom", {
+  checkPaths("createSbomCheck", {
     lockfile,
     output,
     ...(productionOutput === null ? {} : { productionOutput }),
   })
-  checkBoolean("sbom", "write", write)
+  checkBoolean("createSbomCheck", "write", write)
   if (fix !== undefined && (typeof fix !== "string" || fix.trim() === "" || /[\r\n]/.test(fix))) {
-    throw new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".')
+    throw new TypeError(
+      'createSbomCheck: fix must be one line of shell command, such as "npm run sbom".',
+    )
   }
   checkNotLockfile(lockfile, { output, productionOutput })
 
-  return {
-    run: [
-      "node",
-      "-e",
-      GENERATOR_SOURCE,
-      lockfile,
-      output,
-      productionOutput ?? "",
-      write ? "write" : "check",
-    ],
-    output: { format: "json" },
-    policy: requiringExit("The SBOM generator", [0], ({ result }): PolicyResult => {
-      const terminated = checkTerminatedAbnormally(result, "The SBOM generator")
-      if (terminated) return terminated
-      if (!result.output?.success) {
-        return {
-          outcome: "fail",
-          rationale: "The SBOM generator output could not be parsed as JSON.",
+  return withFixOnFail(
+    {
+      run: [
+        "node",
+        "-e",
+        GENERATOR_SOURCE,
+        lockfile,
+        output,
+        productionOutput ?? "",
+        write ? "write" : "check",
+      ],
+      output: { format: "json" },
+      policy: requiringExit("The SBOM generator", [0], ({ result }): PolicyResult => {
+        const terminated = checkTerminatedAbnormally(result, "The SBOM generator")
+        if (terminated) return terminated
+        const unreadable = checkUnreadableFile(result)
+        if (unreadable) return unreadable
+        if (!result.output?.success) {
+          return {
+            outcome: "fail",
+            rationale: "The SBOM generator output could not be parsed as JSON.",
+          }
         }
-      }
-      const value: unknown = result.output.value
-      if (!isReport(value)) {
-        return {
-          outcome: "fail",
-          rationale: "The SBOM generator produced invalid JSON report data.",
+        const value: unknown = ownFields(result.output.value)
+        if (!getIsReport(value)) {
+          return {
+            outcome: "fail",
+            rationale: "The SBOM generator produced invalid JSON report data.",
+          }
         }
-      }
-      if (!value.ok) return { outcome: "fail", rationale: value.error }
+        if (!value.ok) return { outcome: "fail", rationale: value.error }
 
-      const listed = value.documents.map((document) => `- ${summarize(document)}`)
-      if (write) {
-        return {
-          outcome: "pass",
-          rationale: [`Wrote CycloneDX 1.6 SBOM(s) from ${lockfile}:`, ...listed].join("\n"),
+        const listed = value.documents.map((document) => `- ${summarize(document)}`)
+        if (write) {
+          return {
+            outcome: "pass",
+            rationale: [`Wrote CycloneDX 1.6 SBOM(s) from ${lockfile}:`, ...listed].join("\n"),
+          }
         }
-      }
-      if (value.documents.every((document) => document.status === "current")) {
-        return {
-          outcome: "pass",
-          rationale: [`CycloneDX 1.6 SBOM(s) match ${lockfile}:`, ...listed].join("\n"),
+        if (value.documents.every((document) => document.status === "current")) {
+          return {
+            outcome: "pass",
+            rationale: [`CycloneDX 1.6 SBOM(s) match ${lockfile}:`, ...listed].join("\n"),
+          }
         }
-      }
-      return {
-        outcome: "fail",
-        rationale: [
-          `SBOM(s) out of date with ${lockfile}:`,
-          ...listed,
-          fix === undefined
-            ? "Regenerate them with this preset in write mode (sbom({ write: true }))."
-            : `Regenerate them: ${fix}`,
-        ].join("\n"),
-        ...(fix === undefined ? {} : { fix: { command: fix } }),
-      }
-    }),
-  }
+        return {
+          outcome: "fail",
+          rationale: [
+            `SBOM(s) out of date with ${lockfile}:`,
+            ...listed,
+            fix === undefined
+              ? "Regenerate them with this preset in write mode (createSbomCheck({ write: true }))."
+              : `Regenerate them: ${fix}`,
+          ].join("\n"),
+          ...(fix === undefined ? {} : { fix: { command: fix } }),
+        }
+      }),
+    },
+    guideFix("keep-an-sbom-current"),
+  )
 }

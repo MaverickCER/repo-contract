@@ -6,18 +6,27 @@ export interface MaturityInput {
   readonly hasRuns: boolean
   /** How many enabled checks cover each pillar. */
   readonly pillars: Readonly<Record<Pillar, number>>
-  /** Whether the most recent full-scope run passed; `undefined` if there has been none. */
+  /**
+   * Whether the most recent full-scope run passed; `undefined` if there has been none.
+   * @defaultValue `undefined`: no full run has been recorded
+   */
   readonly lastFullRunPassed?: boolean
+  /** How many exceptions exist and how many are allowed. */
   readonly exceptions: { readonly count: number; readonly budget: number }
   /** Whether the zero-tolerance policies (mutation, suppressions) are on. */
   readonly zeroTolerance: boolean
-  /** Whether the soundness canary has found no escapes; `undefined` if it has not run. */
+  /**
+   * Whether the soundness canary has found no escapes; `undefined` if it has not run.
+   * @defaultValue `undefined`: the canary has not run
+   */
   readonly canaryClean?: boolean
+  /** Whether an evidence manifest exists for the release. */
   readonly manifestPresent: boolean
 }
 
 /** A maturity level, 0 to 4, and what the next one needs. */
 export interface MaturityResult {
+  /** The level reached, from 0 to 4. */
   readonly level: 0 | 1 | 2 | 3 | 4
   /** Absent at level 4. */
   readonly next?: { readonly level: 1 | 2 | 3 | 4; readonly missing: readonly string[] }
@@ -37,7 +46,9 @@ const lacking = (input: MaturityInput, pillars: readonly Pillar[]): string[] =>
  * @param input - The facts to judge.
  * @returns A list per level of what is still missing.
  */
-function gaps(input: MaturityInput): readonly (readonly string[])[] {
+function gaps(
+  input: MaturityInput,
+): readonly [readonly string[], readonly string[], readonly string[], readonly string[]] {
   const level1 = [
     ...(input.hasRuns ? [] : ["at least one recorded run"]),
     ...lacking(input, ["correctness"]),
@@ -71,9 +82,9 @@ function gaps(input: MaturityInput): readonly (readonly string[])[] {
  * @returns The level, and what the next one needs.
  * @example
  * ```ts
- * import { maturityLevel } from "repo-contract/metrics"
+ * import { getMaturityLevel } from "repo-contract/metrics"
  *
- * const { level, next } = maturityLevel({
+ * const { level, next } = getMaturityLevel({
  *   hasRuns: true,
  *   pillars: { correctness: 3, security: 2, performance: 0, accessibility: 0, compliance: 1, maintainability: 4 },
  *   exceptions: { count: 2, budget: 10 },
@@ -82,14 +93,14 @@ function gaps(input: MaturityInput): readonly (readonly string[])[] {
  * })
  * if (next !== undefined) console.log(`Level ${next.level} needs: ${next.missing.join(", ")}`)
  * ```
+ * @remarks
+ * Never throws; it only reads the facts it is given.
  */
-export function maturityLevel(input: MaturityInput): MaturityResult {
-  const needs = gaps(input)
-  const missing = needs.find((list) => list.length > 0)
-  if (missing === undefined) return { level: 4 }
-  const level = needs.indexOf(missing)
-  return {
-    level: level as 0 | 1 | 2 | 3,
-    next: { level: (level + 1) as 1 | 2 | 3 | 4, missing },
-  }
+export function getMaturityLevel(input: MaturityInput): MaturityResult {
+  const [toOne, toTwo, toThree, toFour] = gaps(input)
+  if (toOne.length > 0) return { level: 0, next: { level: 1, missing: toOne } }
+  if (toTwo.length > 0) return { level: 1, next: { level: 2, missing: toTwo } }
+  if (toThree.length > 0) return { level: 2, next: { level: 3, missing: toThree } }
+  if (toFour.length > 0) return { level: 3, next: { level: 4, missing: toFour } }
+  return { level: 4 }
 }

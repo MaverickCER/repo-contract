@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { evaluateSizePolicy, SIZE_BUDGETS } from "../../../checks/size.js"
 import type { SizeReport, SizeReportEntry } from "../../../checks/size.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 function passingEntries(): SizeReportEntry[] {
   return SIZE_BUDGETS.map((budget) => ({
@@ -53,7 +54,7 @@ describe("evaluateSizePolicy", () => {
 
   it("reports every budget's actual/max size in a passing rationale", () => {
     const result = evaluateSizePolicy({ evidence: report(passingEntries()) })
-    for (const budget of SIZE_BUDGETS) {
+    for (const budget of expectNonEmpty(SIZE_BUDGETS, "SIZE_BUDGETS")) {
       expect(result.rationale).toContain(budget.label)
     }
   })

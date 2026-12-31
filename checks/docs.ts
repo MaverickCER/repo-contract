@@ -5,14 +5,13 @@ import {
   loadExceptionRegistry,
   reconcileExceptions,
   writeExceptionRegistry,
-  asFlatExceptionRecords,
+  flattenExceptionRecords,
   validateExceptionRegistry,
 } from "../src/helpers/index.js"
 import type {
   ExceptionClassification,
   ExceptionPolicy,
   ExceptionPolicyConfig,
-  ExceptionRecordCore,
   StandardSchemaV1,
   ExceptionRegistrySchema,
 } from "../src/helpers/index.js"
@@ -123,7 +122,7 @@ export function docsLinkFieldValue(record: DocsLinkExceptionRecord, requirement:
 export const DOCS_LINK_EXCEPTION_SCHEMA: ExceptionRegistrySchema<DocsLinkExceptionRecord> = {
   namespace: "docs-links:",
   metadataKeys: ["url"],
-  validateRecord(core: ExceptionRecordCore, raw, index, errors) {
+  validateRecord({ core, raw, index, errors }) {
     const at = `exceptions[${String(index)}]`
     const { url } = raw
 
@@ -186,7 +185,7 @@ function evaluateLinkWaiver(record: DocsLinkExceptionRecord | undefined): {
     classifications: DOCS_LINKS_CLASSIFICATION,
     config: DOCS_LINKS_POLICY,
     globalDefault: DOCS_LINKS_GLOBAL_DEFAULT,
-    fieldValue: docsLinkFieldValue,
+    getFieldValue: docsLinkFieldValue,
   })
   // DOCS_LINKS_POLICY/DOCS_LINKS_GLOBAL_DEFAULT above are always `{ mode: "exception", ... }`.
   // evaluateExceptionRecord can structurally never return a "forbidden" verdict from this call
@@ -269,9 +268,9 @@ export function evaluateDocsPolicy({
   // unwaived: see DOCS_LINK_EXCEPTION_SCHEMA's doc comment.
   const lintErrors = markdownlint.value.filter((finding) => finding.severity !== "warning")
   const lintWarnings = markdownlint.value.filter((finding) => finding.severity === "warning")
-  const brokenLinks = linkinator.value.links.filter((link) => link.state === "BROKEN")
+  const createBrokenLinksCheck = linkinator.value.links.filter((link) => link.state === "BROKEN")
 
-  const determinants = brokenLinks.map((link) => ({
+  const determinants = createBrokenLinksCheck.map((link) => ({
     link,
     ...evaluateLinkWaiver(linkExceptions.activeExceptions[deriveDocsLinkExceptionId(link)]),
   }))
@@ -279,7 +278,7 @@ export function evaluateDocsPolicy({
   // Read only inside the `offenders.length === 0` branch of the guard below. There
   // `offenders.length` is 0, so `- offenders.length` and `+ offenders.length` both equal
   // `brokenLinks.length`. Swapping the operator leaves every test in policy.test.ts passing.
-  const waivedCount = brokenLinks.length - offenders.length
+  const waivedCount = createBrokenLinksCheck.length - offenders.length
 
   const staleLines = linkExceptions.staleExceptions.map(
     (record) =>
@@ -365,7 +364,7 @@ const docsLinkRegistrySchema: StandardSchemaV1<unknown, readonly DocsLinkExcepti
   },
 }
 
-export const docs: CheckDefinitionConfig = {
+export const DOCS_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/check-docs.mjs"],
   output: { format: "json" },
   policy: async ({ result }): Promise<PolicyResult> => {
@@ -437,7 +436,7 @@ export const docs: CheckDefinitionConfig = {
       await mkdir(path.dirname(registryPath), { recursive: true })
       const write = await writeExceptionRegistry({
         path: registryPath,
-        records: asFlatExceptionRecords([...recordsToPersist, ...staleRecords]),
+        records: flattenExceptionRecords([...recordsToPersist, ...staleRecords]),
       })
       if (!write.ok) {
         return {

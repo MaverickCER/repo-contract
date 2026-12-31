@@ -12,7 +12,7 @@
  * those calling `readBranchCommits`/`listChangedFiles`).
  * @returns an environment object safe to pass as `execFile`'s/`execFileSync`'s `env`.
  */
-export function gitSpawnEnv(): NodeJS.ProcessEnv {
+export function createGitSpawnEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
   delete env.GIT_DIR
   delete env.GIT_WORK_TREE

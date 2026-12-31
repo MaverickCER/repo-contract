@@ -1,6 +1,6 @@
-export declare function toKebabSlug(title: string): string
+export declare function createKebabSlug(title: string): string
 
-export declare function nextAdrNumber(entries: readonly string[]): string
+export declare function computeNextAdrNumber(entries: readonly string[]): string
 
 export declare function createAdr(
   root: string,

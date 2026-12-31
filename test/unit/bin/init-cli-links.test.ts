@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { CONFIG_LINES } from "../../helpers/generated-config-lines.js"
 import { runInit } from "../../../bin/init-cli.mjs"
 
 // A cloned repository can hold a link where `init` writes. `init` creates files exclusively, so a
@@ -23,6 +24,7 @@ describe("repo-contract init next to a hostile link", () => {
     symlinkSync(target, path.join(dir, "repo-contract.config.mts"))
     const out: string[] = []
     const code = await runInit({
+      capabilityLines: CONFIG_LINES,
       argv: [],
       cwd: dir,
       stdout: (text: string) => out.push(text),
@@ -43,6 +45,7 @@ describe("repo-contract init next to a hostile link", () => {
     mkdirSync(path.join(dir, "scripts"))
     symlinkSync(target, path.join(dir, "scripts", "contract.mjs"))
     const code = await runInit({
+      capabilityLines: CONFIG_LINES,
       argv: [],
       cwd: dir,
       stdout: () => undefined,
@@ -61,6 +64,7 @@ describe("repo-contract init next to a hostile link", () => {
     const out: string[] = []
     const err: string[] = []
     const code = await runInit({
+      capabilityLines: CONFIG_LINES,
       argv: [],
       cwd: dir,
       stdout: (text: string) => out.push(text),
@@ -81,6 +85,7 @@ describe("repo-contract init next to a hostile link", () => {
     symlinkSync(real, path.join(dir, "package.json"))
     const err: string[] = []
     const code = await runInit({
+      capabilityLines: CONFIG_LINES,
       argv: [],
       cwd: dir,
       stdout: () => undefined,

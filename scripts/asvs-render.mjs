@@ -9,16 +9,16 @@
  *   node scripts/asvs-render.mjs --root <dir>    the repository root (default: the folder above scripts/)
  *   node scripts/asvs-render.mjs --map <file>    the map, relative to the root (default: specs/asvs.json)
  *
- * The README block, with the Level 1 line, is rendered only while every Level 1 row passes `level1Failures`. While
- * one fails, the script prints the failures and removes the block, so the README never states Level 1 without the
- * map behind it; the map file is written either way. A README that has no block gets one under the heading
+ * The README block carries the Level 1 line only while every Level 1 row passes `listLevel1Failures`. While one fails,
+ * the script prints the failures and renders the block without that line. So the README never states Level 1
+ * without the map behind it. The map file is written either way. A README that has no block gets one under the heading
  * `## Security and supply chain`.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { ANSWERS, level1Failures, percentages } from "./asvs-guard.mjs"
+import { ANSWERS, computePercentages, listLevel1Failures, listMapWarnings } from "./asvs-guard.mjs"
 
 export const START = "<!-- ASVS:START -->"
 export const END = "<!-- ASVS:END -->"
@@ -28,7 +28,7 @@ const STATEMENT =
   "This describes engineering practice and the mapped tests, not a certification, audit result or legal claim."
 
 /** Text as Prettier writes it in a table cell: `*` and underscores at a word edge are escaped, `|` and line breaks too. */
-function cellText(value) {
+function formatCellText(value) {
   return String(value)
     .replaceAll(/\s*\n\s*/g, " ")
     .replaceAll("\\", "\\\\")
@@ -40,7 +40,7 @@ function cellText(value) {
 }
 
 /** A code span that text with backticks cannot end early: its backtick run is longer than any inside, padded at a backtick edge. */
-function code(value) {
+function formatCode(value) {
   const text = String(value).replaceAll("|", "\\|")
   const longest = Math.max(0, ...Array.from(text.matchAll(/`+/g), (match) => match[0].length))
   const ticks = "`".repeat(longest + 1)
@@ -49,7 +49,7 @@ function code(value) {
 }
 
 /** A Markdown table, aligned the way Prettier aligns it. Cells are already escaped. */
-function table(header, body) {
+function formatTable(header, body) {
   const cells = [header, ...body]
   const widths = header.map((_, column) =>
     Math.max(3, ...cells.map((row) => [...String(row[column])].length)),
@@ -63,36 +63,41 @@ function table(header, body) {
   ].join("\n")
 }
 
-/** The evidence, pointer or reason cell of a row. */
-function proof(row) {
+/**
+ * The evidence, pointer or reason cell of a row. A host row adds its four answers after the reason, unless the
+ * map's `answersQuoted` is on: the answers are then quoted inside the reason, so the reason alone holds them.
+ */
+function formatProof(row, options = {}) {
   let text
   if (row.applicability === "applies") {
     text = (row.evidence ?? [])
       .map((entry) =>
         entry.test === undefined
-          ? `${code(entry.doc)} "${cellText(entry.heading)}"`
-          : `${code(entry.test)} "${cellText(entry.title)}"`,
+          ? `${formatCode(entry.doc)} "${formatCellText(entry.heading)}"`
+          : `${formatCode(entry.test)} "${formatCellText(entry.title)}"`,
       )
       .join("; ")
   } else if (row.applicability === "consumer") {
-    text = code(row.pointer)
+    text = formatCode(row.pointer)
   } else {
-    text = cellText(row.reason)
-    if (row.scope === "host")
-      text = `${text} ${ANSWERS.map((name) => cellText(row.answers?.[name] ?? "")).join(" ")}`
+    text = formatCellText(row.reason)
+    if (row.scope === "host" && options.answersQuoted !== true)
+      text = `${text} ${ANSWERS.map((name) => formatCellText(row.answers?.[name] ?? "")).join(" ")}`
   }
-  return row.note === undefined ? text : [text, cellText(row.note)].filter(Boolean).join(" ")
+  return row.note === undefined ? text : [text, formatCellText(row.note)].filter(Boolean).join(" ")
 }
 
 /** The gap and next step of a row, or an empty cell. */
-function gapOf(row) {
-  return row.gap === undefined ? "" : `${cellText(row.gap)}. Next: ${cellText(row.next)}`
+function formatGap(row) {
+  return row.gap === undefined
+    ? ""
+    : `${formatCellText(row.gap).replace(/\.$/, "")}. Next: ${formatCellText(row.next)}`
 }
 
 /** The counts table: one row per level. */
-function countsTable(map) {
-  const figures = percentages(map)
-  return table(
+function formatCountsTable(map) {
+  const figures = computePercentages(map)
+  return formatTable(
     ["Level", "Rows", "Met", "Assisted", "Open", "Your application's duty", "Not applicable"],
     [1, 2, 3].map((level) => {
       const of = figures[level]
@@ -117,9 +122,9 @@ export function renderHostList(map) {
     return [
       `## Level ${level}`,
       "",
-      table(
+      formatTable(
         ["Id", "Requirement", "Why the package has no part"],
-        rows.map((row) => [row.id, cellText(row.text), cellText(row.reason)]),
+        rows.map((row) => [row.id, formatCellText(row.text), formatCellText(row.reason)]),
       ),
       "",
     ]
@@ -137,6 +142,53 @@ export function renderHostList(map) {
     .replace(/\n+$/, "\n")
 }
 
+/**
+ * The README's list of what stays with the application, one line per consumer row with its note, else its
+ * pointer. Shown only when the map sets `consumerList` and has consumer rows.
+ */
+function formatConsumerList(map) {
+  const rows = map.rows.filter((row) => row.applicability === "consumer")
+  if (map.consumerList !== true || rows.length === 0) return []
+  return [
+    "### What stays with your application",
+    "",
+    "Each line is a requirement your application meets, with what the package offers for it.",
+    "",
+    ...rows.map((row) => `- ${row.id.replace(/^v[^-]+-/, "")}: ${formatCellText(row.note ?? row.pointer)}`),
+    "",
+  ]
+}
+
+/** The partly met rows, listed first when the map names an `aim`; nothing otherwise or when there are none. */
+function formatPartialSection(map) {
+  const rows = map.rows.filter((row) => row.status === "partial")
+  if (map.aim === undefined || rows.length === 0) return []
+  return [
+    "## Partial rows",
+    "",
+    formatTable(
+      ["Id", "Level", "Requirement", "Gap and next"],
+      rows.map((row) => [row.id, row.level, formatCellText(row.text), formatGap(row)]),
+    ),
+    "",
+  ]
+}
+
+/** The sentence naming the level the package aims at, when the map sets `aim`. */
+function formatAimLines(map) {
+  if (map.aim === undefined) return []
+  const version = String(map.version).split(".").slice(0, 2).join(".")
+  const order = map.rows.some((row) => row.status === "partial")
+    ? " The rows still partly met come first, then the rows by level."
+    : ""
+  return [`The aim is OWASP ASVS ${version} Level ${map.aim}.${order}`, ""]
+}
+
+/** The closing link, when the map sets `nextDoc`. */
+function formatNextDoc(map) {
+  return map.nextDoc === undefined ? [] : [`Next: [${map.nextDoc.title}](${map.nextDoc.href})`, ""]
+}
+
 /** The text of `specs/asvs.md`. */
 export function renderMap(map) {
   const sections = [1, 2, 3].flatMap((level) => {
@@ -148,7 +200,7 @@ export function renderMap(map) {
       ...chapters.flatMap((chapter) => [
         `### ${chapter}`,
         "",
-        table(
+        formatTable(
           [
             "Id",
             "Applicability",
@@ -163,9 +215,9 @@ export function renderMap(map) {
               row.id,
               row.scope === undefined ? row.applicability : `${row.applicability} (${row.scope})`,
               row.status,
-              cellText(row.text),
-              proof(row),
-              gapOf(row),
+              formatCellText(row.text),
+              formatProof(row, { answersQuoted: map.answersQuoted }),
+              formatGap(row),
             ]),
         ),
         "",
@@ -182,23 +234,26 @@ export function renderMap(map) {
     `- Read: ${map.read}`,
     `- Requirements: ${map.rows.length}`,
     "",
-    "Applicability: `applies` means this package implements or enforces the requirement itself, and the evidence names the test or the document. `consumer` means the host application does it, and the pointer names the section that says how. `not applicable` carries the reason and a scope: `host` rows are the application's to meet and are listed beside this file, `none` rows concern no application of the package. A `partial` or `planned` row names its gap and the next step.",
+    "Applicability: `applies` means this package implements or enforces the requirement itself, and the evidence names the test or the document. `consumer` means the host application does it, and the pointer names the section that says how. `not applicable` carries a reason and a scope. `host` rows are the application's to meet and are listed beside this file. `none` rows concern no application of the package. A `partial` or `planned` row names its gap and the next step.",
     "",
     STATEMENT,
     "",
+    ...formatAimLines(map),
     "## Counts",
     "",
-    countsTable(map),
+    formatCountsTable(map),
     "",
+    ...formatPartialSection(map),
     ...sections,
+    ...formatNextDoc(map),
   ]
     .join("\n")
     .replace(/\n+$/, "\n")
 }
 
 /** The share of applicable rows covered at Level 1 and at Level 2, each on its own. */
-function percentageLines(map) {
-  const figures = percentages(map)
+function formatPercentageLines(map) {
+  const figures = computePercentages(map)
   return [1, 2]
     .map((level) => {
       const of = figures[level]
@@ -211,18 +266,19 @@ function percentageLines(map) {
 }
 
 /** Where the README links the host list: `hostUrl`, else beside the map's own link. */
-function hostLink(map) {
+function resolveHostLink(map) {
   return map.hostUrl ?? (map.mapUrl ?? "specs/asvs.md").replace(/asvs\.md$/, "asvs-host.md")
 }
 
 /**
  * The README block, markers included. The Level 1 line, and the sentence that says what the app must meet itself,
- * appear only when the Level 1 gate passes; the counts and the shares always show.
+ * appear only when the Level 1 gate passes; otherwise one line links the host list. The counts and the shares
+ * always show, and with the map's `consumerList`, each consumer row's note.
  * @param map - The map.
  * @param passes - Whether the Level 1 gate passes.
  */
 export function renderBlock(map, passes = true) {
-  const rest = percentages(map)[1].host
+  const rest = computePercentages(map)[1].host
   return [
     START,
     "",
@@ -230,17 +286,30 @@ export function renderBlock(map, passes = true) {
       ? [
           LINE,
           "",
-          `This covers the package's own code. Your application must meet ${rest} further Level 1 requirements itself: [the list](${hostLink(map)}).`,
+          `This covers the package's own code. Your application must meet ${rest} further Level 1 requirements itself: [the list](${resolveHostLink(map)}).`,
         ]
-      : ["Level 1 is not complete: the open rows are listed in the map."]),
+      : [
+          "Level 1 is not complete: the open rows are listed in the map.",
+          "",
+          `The requirements your application meets on its own are listed in [the host list](${resolveHostLink(map)}).`,
+        ]),
     "",
-    countsTable(map),
+    formatCountsTable(map),
     "",
-    percentageLines(map),
+    formatPercentageLines(map),
     "",
+    ...formatConsumerList(map),
     `${STATEMENT} The full map, with the test or document behind each row, is [specs/asvs.md](${map.mapUrl ?? "specs/asvs.md"}).`,
     END,
   ].join("\n")
+}
+
+/**
+ * The path from `from` to `to`, written with "/" on every platform, so a message names the same file the same way on
+ * Windows. `paths` is the path module to use: the native one, or `path.win32` in a test.
+ */
+export function formatRelativePath(from, to, paths = path) {
+  return paths.relative(from, to).split(paths.sep).join("/")
 }
 
 /** The README text with the block in place: replaced between the markers, or inserted under the heading. */
@@ -253,14 +322,6 @@ export function renderReadme(readme, block) {
   if (heading === -1) throw new Error(`README.md has no "${HEADING}" heading`)
   const after = heading + HEADING.length
   return `${readme.slice(0, after)}\n\n${block}${readme.slice(after)}`
-}
-
-/** The README text without the block, and without the blank line that set it apart. */
-export function stripBlock(readme) {
-  const start = readme.indexOf(START)
-  const end = readme.indexOf(END)
-  if (start === -1 || end < start) return readme
-  return readme.slice(0, start).replace(/\n*$/, "") + readme.slice(end + END.length)
 }
 
 /**
@@ -316,7 +377,7 @@ export function renderAll({ root, map = "specs/asvs.json", write = false }) {
   const readmeFile = path.join(root, "README.md")
   const hostFile = mapFile.replace(/\.json$/, "-host.md")
   const data = JSON.parse(readFileSync(mapFile, "utf8"))
-  const problems = level1Failures(data, root)
+  const problems = listLevel1Failures(data, root)
   const generated = [
     [mdFile, renderMap(data)],
     [hostFile, renderHostList(data)],
@@ -328,16 +389,16 @@ export function renderAll({ root, map = "specs/asvs.json", write = false }) {
   const stale = []
   for (const [file, text] of generated)
     if (!existsSync(file) || readFileSync(file, "utf8") !== text)
-      stale.push(path.relative(root, file))
+      stale.push(formatRelativePath(root, file))
   if (current !== readme) stale.push("README.md")
   if (write) {
     for (const [file, text] of generated) writeFileSync(file, text)
     writeFileSync(readmeFile, readme)
   }
-  return { problems, stale }
+  return { problems, stale, warnings: listMapWarnings(data) }
 }
 
-function main() {
+function runCommand() {
   const args = process.argv.slice(2)
   const option = (name, fallback) => {
     const at = args.indexOf(name)
@@ -347,11 +408,12 @@ function main() {
     option("--root", path.join(path.dirname(fileURLToPath(import.meta.url)), "..")),
   )
   const check = args.includes("--check")
-  const { problems, stale } = renderAll({
+  const { problems, stale, warnings } = renderAll({
     root,
     map: option("--map", "specs/asvs.json"),
     write: !check,
   })
+  for (const warning of warnings) console.error(`Warning: ${warning}`)
   if (problems.length > 0) {
     console.error(
       `The Level 1 checks fail, so the Level 1 line is not rendered:\n${problems.join("\n")}`,
@@ -368,4 +430,4 @@ function main() {
   console.log(`Wrote the ASVS map, the host list and the README (${stale.length} files changed)`)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main()
+if (process.argv[1] === fileURLToPath(import.meta.url)) runCommand()

@@ -3,11 +3,11 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import {
-  plannedChecks,
+  getPlannedChecks,
   TIER_NAMES,
-  tierChecks,
-  tierDefinition,
-  tierSettings,
+  getTierChecks,
+  getTierDefinition,
+  getTierSettings,
 } from "../../../src/tiers/index.js"
 import type { TierName, TierSettings } from "../../../src/tiers/index.js"
 
@@ -89,6 +89,10 @@ function parseDefaults(cell: string): {
       settings.Crap = { threshold: Number(match[1]), maxComplexity: Number(match[2]) }
     } else if ((match = /^mutation score (\d+)$/.exec(phrase)) !== null) {
       settings.Mutation = { minScore: Number(match[1]) }
+    } else if (phrase === "rate-limited links warn") {
+      settings.DocsLinks = {}
+    } else if (phrase === "no rate-limited link left unverified") {
+      settings.DocsLinks = { maxRateLimited: 0 }
     } else {
       throw new Error(
         `GUIDE.md's tier table has a Defaults phrase this test cannot read: "${phrase}"`,
@@ -99,7 +103,7 @@ function parseDefaults(cell: string): {
 }
 
 /** The tier checks whose settings `TierSettings` holds, keyed by the setting's name. */
-const SETTING_CHECKS = ["Coverage", "Duplication", "Crap", "Mutation"] as const
+const SETTING_CHECKS = ["Coverage", "Duplication", "Crap", "Mutation", "DocsLinks"] as const
 
 describe("GUIDE.md's tier tables", () => {
   it("lists the four tiers, loosest first", () => {
@@ -111,10 +115,10 @@ describe("GUIDE.md's tier tables", () => {
       .get(name)
       ?.adds.split(",")
       .map((id) => id.trim())
-    expect(shown).toEqual([...tierDefinition(name).adds])
-    const below = tierDefinition(name).extends
-    expect([...(below === undefined ? [] : tierChecks(below)), ...(shown ?? [])]).toEqual([
-      ...tierChecks(name),
+    expect(shown).toEqual([...getTierDefinition(name).adds])
+    const below = getTierDefinition(name).extends
+    expect([...(below === undefined ? [] : getTierChecks(below)), ...(shown ?? [])]).toEqual([
+      ...getTierChecks(name),
     ])
   })
 
@@ -122,12 +126,12 @@ describe("GUIDE.md's tier tables", () => {
     const row = tierRows().get(name)
     expect(row).toBeDefined()
     const parsed = parseDefaults(row?.defaults ?? "")
-    const runs = new Set<string>(tierChecks(name))
-    const actual = tierSettings(name)
+    const runs = new Set<string>(getTierChecks(name))
+    const actual = getTierSettings(name)
 
     expect(parsed.noCoverage).toBe(!runs.has("Coverage"))
     if (parsed.sameAs !== undefined) {
-      expect(actual).toEqual(tierSettings(parsed.sameAs as TierName))
+      expect(actual).toEqual(getTierSettings(parsed.sameAs as TierName))
       return
     }
     for (const check of SETTING_CHECKS) {
@@ -135,19 +139,25 @@ describe("GUIDE.md's tier tables", () => {
         expect(parsed.settings[check], `${name} runs no ${check}`).toBeUndefined()
         continue
       }
-      const below = tierDefinition(name).extends
+      const below = getTierDefinition(name).extends
       const unchanged =
         below !== undefined &&
-        new Set<string>(tierChecks(below)).has(check) &&
-        JSON.stringify(tierSettings(below)[check]) === JSON.stringify(actual[check])
+        new Set<string>(getTierChecks(below)).has(check) &&
+        JSON.stringify(getTierSettings(below)[check]) === JSON.stringify(actual[check])
       // A setting the tier below already ran with the same value may go unstated.
-      if (parsed.settings[check] === undefined && unchanged) continue
+      if (parsed.settings[check] === undefined) {
+        expect(
+          unchanged,
+          `${name} leaves ${check} unstated, so the tier below runs it the same`,
+        ).toBe(true)
+        continue
+      }
       expect(parsed.settings[check], `${name}'s ${check} default`).toEqual(actual[check])
     }
   })
 
   it("lists strict's checks in the order they run", () => {
-    expect(tableRows("Check").map(([check = ""]) => check)).toEqual([...tierChecks("strict")])
+    expect(tableRows("Check").map(([check = ""]) => check)).toEqual([...getTierChecks("strict")])
   })
 
   it("lists each tier's planned checks under the tier that owns them", () => {
@@ -157,11 +167,11 @@ describe("GUIDE.md's tier tables", () => {
     }))
     const expected = TIER_NAMES.map((name) => ({
       tier: name,
-      ids: tierDefinition(name).planned.map((check) => check.id),
+      ids: getTierDefinition(name).planned.map((check) => check.id),
     })).filter(({ ids }) => ids.length > 0)
     expect(shown).toEqual(expected)
     expect(shown.flatMap(({ ids }) => ids)).toEqual(
-      plannedChecks("strict").map((check) => check.id),
+      getPlannedChecks("strict").map((check) => check.id),
     )
   })
 })

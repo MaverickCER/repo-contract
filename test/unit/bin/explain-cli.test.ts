@@ -30,7 +30,7 @@ function project(files: Record<string, string>): string {
 const CONFIG_GLOBAL = "__repoContractExplainCliConfig"
 Reflect.set(globalThis, CONFIG_GLOBAL, {
   spawn: () => undefined,
-  ...engine.strict({ Coverage: { thresholds: { branches: 70 } } }),
+  ...engine.createStrictTier({ Coverage: { thresholds: { branches: 70 } } }),
 })
 const STRICT_CONFIG = `export default globalThis.${CONFIG_GLOBAL}\n`
 

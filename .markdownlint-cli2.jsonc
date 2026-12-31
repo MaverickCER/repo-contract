@@ -30,6 +30,9 @@
     "CHANGELOG.md",
     ".changeset/*.md",
     "benchmarks/performance-*/BENCHMARKS.md",
+    // A byte-for-byte copy of internal-package-contract's template/standards/README.md, which ManagedFiles
+    // compares with the template; its bare URLs can only be bracketed in the template itself.
+    "test/fixtures/standards/README.md",
   ],
   // MD013 (line-length) is disabled: this repository's prose is not wrapped
   // at a fixed column width, and Prettier already owns code formatting --

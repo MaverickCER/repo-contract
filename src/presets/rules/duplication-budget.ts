@@ -73,7 +73,7 @@ export function evaluateDuplicationBudget(
 export function checkMaxPercentage(maxPercentage: number): number {
   if (!Number.isFinite(maxPercentage) || maxPercentage < 0 || maxPercentage > 100) {
     throw new RangeError(
-      `duplication: maxPercentage must be a number from 0 to 100, got ${String(maxPercentage)}.`,
+      `createDuplicationCheck: maxPercentage must be a number from 0 to 100, got ${String(maxPercentage)}.`,
     )
   }
   return maxPercentage

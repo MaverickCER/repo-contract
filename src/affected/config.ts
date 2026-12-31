@@ -1,13 +1,12 @@
 import type { AffectedOptions, LinkRule } from "./types.js"
+import { getIsStringList } from "../parsing/get-is-string-list.js"
+import { ownEntry } from "../parsing/own-fields.js"
 
 const LIST_KEYS = ["ignore", "triggers", "tests", "notMutated"] as const
 const KEYS = [...LIST_KEYS, "links"]
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const getIsRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-
-const isStringList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string")
 
 /**
  * Validates the `affected` block of a repository's configuration (`package.json`'s
@@ -30,7 +29,7 @@ export function parseAffectedConfig(
   if (value === undefined) {
     return { options: {} }
   }
-  if (!isRecord(value)) {
+  if (!getIsRecord(value)) {
     return { error: "must be an object" }
   }
   const unknown = Object.keys(value).find((key) => !KEYS.includes(key))
@@ -39,11 +38,11 @@ export function parseAffectedConfig(
   }
   const options: { -readonly [Key in keyof AffectedOptions]: AffectedOptions[Key] } = {}
   for (const key of LIST_KEYS) {
-    const list = value[key]
+    const list = ownEntry(value, key)
     if (list === undefined) {
       continue
     }
-    if (!isStringList(list)) {
+    if (!getIsStringList(list)) {
       return { error: `'${key}' must be a list of glob strings` }
     }
     if (list.some((glob) => glob.trim() === "")) {
@@ -72,7 +71,7 @@ function parseLinks(value: unknown): { readonly links: LinkRule[] } | { readonly
   }
   const links: LinkRule[] = []
   for (const [index, link] of value.entries()) {
-    if (!isRecord(link)) {
+    if (!getIsRecord(link)) {
       return { error: `link ${String(index)} must be an object` }
     }
     const extra = Object.keys(link).find((key) => key !== "when" && key !== "run")
@@ -83,7 +82,7 @@ function parseLinks(value: unknown): { readonly links: LinkRule[] } | { readonly
     if (typeof when !== "string" || when.trim() === "") {
       return { error: `link ${String(index)} needs a 'when' glob` }
     }
-    if (!isStringList(run) || run.length === 0 || run.some((glob) => glob.trim() === "")) {
+    if (!getIsStringList(run) || run.length === 0 || run.some((glob) => glob.trim() === "")) {
       return { error: `link ${String(index)} needs a 'run' list of globs` }
     }
     links.push({ when, run: [...run] })

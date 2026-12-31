@@ -1,12 +1,20 @@
 import { RuleTester } from "eslint"
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import requireStrykerRationale from "../../../eslint-rules/require-stryker-rationale.mjs"
 
 // ESLint's RuleTester supports any test framework that exposes describe/it
 // via these static hooks. Wiring vitest's directly avoids adding a
-// mocha-shaped dependency for this one file.
+// mocha-shaped dependency for this one file. Each case checks itself with
+// node:assert inside ESLint, which vitest does not count as an assertion;
+// running it under `expect(...).not.toThrow()` makes that same check an
+// expect call (expect.requireAssertions), and a failing case still reports
+// ESLint's own message.
 RuleTester.describe = describe
-RuleTester.it = it
+RuleTester.it = (text: string, method: () => void) => {
+  it(text, () => {
+    expect(method).not.toThrow()
+  })
+}
 
 /**
  * Proves this rule discriminates a genuine adjacent rationale from an

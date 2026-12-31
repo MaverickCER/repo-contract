@@ -42,6 +42,7 @@ describe("R1 passWhenPrivate", () => {
   it("passes as not applicable when package.json says private: true", async () => {
     expect(await judge(JSON.stringify({ name: "app", private: true }))).toEqual({
       outcome: "pass",
+      skipped: true,
       rationale:
         'Packaging is not applicable: package.json sets "private": true, so the package is never published.',
     })

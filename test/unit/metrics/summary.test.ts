@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { createRunRecord } from "../../../src/metrics/record.js"
 import type { RunRecordInput } from "../../../src/metrics/record.js"
-import { pillarCoverage, summarizeRuns } from "../../../src/metrics/summary.js"
+import { getPillarCoverage, summarizeRuns } from "../../../src/metrics/summary.js"
 
 let clock = 0
 const run = (patch: Partial<RunRecordInput> = {}) => {
@@ -156,9 +156,9 @@ describe("summarizeRuns", () => {
   })
 })
 
-describe("pillarCoverage", () => {
+describe("getPillarCoverage", () => {
   it("counts the checks of each pillar and lists the pillars with none", () => {
-    const coverage = pillarCoverage([
+    const coverage = getPillarCoverage([
       { id: "a", pillar: "correctness" },
       { id: "b", pillar: "correctness" },
       { id: "c", pillar: "security" },
@@ -182,7 +182,7 @@ describe("pillarCoverage", () => {
   })
 
   it("has nothing missing when every pillar is covered", () => {
-    const coverage = pillarCoverage(
+    const coverage = getPillarCoverage(
       [
         "correctness",
         "security",
@@ -266,6 +266,7 @@ describe("summarizeRuns details", () => {
       "latestExceptions",
       "latestSuppressions",
       "firstPassRate",
+      "nextStepRate",
       "affectedRatio",
       "cacheHitRatio",
       "minutesSaved",
@@ -273,6 +274,22 @@ describe("summarizeRuns details", () => {
       expect(summary).not.toHaveProperty(name)
     }
     expect(summary.wideningsByReason).toEqual({})
+  })
+
+  it("gives the share of failed checks that named a next step, among those that recorded it", () => {
+    const summary = summarizeRuns([
+      run({
+        checks: [
+          { ...failing("lint"), nextStep: true },
+          { ...failing("types"), nextStep: false },
+          failing("old"),
+          { id: "docs", durationMs: 1, verdict: "warn", nextStep: false },
+        ],
+      }),
+      run({ checks: [{ ...failing("lint"), nextStep: true }] }),
+    ])
+    expect(summary.nextStepRate).toBeCloseTo(2 / 3)
+    expect(summarizeRuns([run({ checks: [failing("old")] })])).not.toHaveProperty("nextStepRate")
   })
 
   it("ignores a run's test total when it recorded no affected count", () => {

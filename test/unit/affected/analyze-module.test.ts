@@ -120,6 +120,24 @@ describe("analyzeModule: imports", () => {
     expect(analyze("import fs = require(name)").opaque).toBe(true)
   })
 
+  it.each([
+    "import a from name",
+    "import { a } from `./x`",
+    "export * from name",
+    "export * as ns from name",
+    "export { a } from name",
+  ])("treats %j, which TypeScript parses, as opaque with nothing known of it", (source) => {
+    const info = analyze(source)
+    expect([
+      info.parseError,
+      info.opaque,
+      info.bindings,
+      info.bareImports,
+      info.stars,
+      [...info.exports],
+    ]).toEqual([false, true, [], [], [], []])
+  })
+
   it("records an entity alias as an ordinary declaration", () => {
     const info = analyze("namespace B { export const C = 1 }\nimport A = B.C")
     expect(info.declText.has("A")).toBe(true)

@@ -1,5 +1,5 @@
 // `repo-contract npm-script <script>`: run one of the package's npm scripts and print what the
-// `npmScript` preset judges. With `--must-not-change`, it hashes those paths before and after, so
+// `createNpmScriptCheck()` preset judges. With `--must-not-change`, it hashes those paths before and after, so
 // a script that regenerates a committed file is caught without reading git. It reads files
 // itself. Starting npm is injected (`exec`), because only bin/repo-contract.mjs may reach a
 // process spawner (see that file's header). Data goes to stdout and diagnostics to stderr. It
@@ -7,13 +7,14 @@
 // start. A usage error exits 2.
 
 import { createHash } from "node:crypto"
-import { lstat, readFile, readdir, readlink } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { checkDirectory, commandDirectory } from "./cli-options.mjs"
+import { walkTreeNoFollow } from "./no-follow.mjs"
 
 export const NPM_SCRIPT_USAGE = `Usage: repo-contract npm-script <script> [options]
 
-Runs \`npm run <script>\` in the package and reports how it ended. The npmScript preset runs
+Runs \`npm run <script>\` in the package and reports how it ended. The createNpmScriptCheck preset runs
 this command and judges the report.
 
 Options:
@@ -137,23 +138,17 @@ export function parseNpmScriptArgs(argv) {
  */
 async function hashTree(dir, roots) {
   const hashes = new Map()
-  const walk = async (absolute, relative) => {
-    let stat
-    try {
-      stat = await lstat(absolute)
-    } catch {
-      return
-    }
-    if (stat.isDirectory()) {
-      for (const entry of await readdir(absolute)) {
-        await walk(path.join(absolute, entry), path.posix.join(relative, entry))
-      }
-      return
-    }
-    const content = stat.isSymbolicLink() ? await readlink(absolute) : await readFile(absolute)
-    hashes.set(relative, createHash("sha256").update(content).digest("hex"))
+  // Each file is read through its own handle and a link is hashed by its target, never followed, so a path swapped
+  // for a link while the tree is hashed cannot pull an outside file into the hash.
+  const record = (entry) => {
+    // The kind is part of the hash, so a file replaced by a link that names the same text shows as changed.
+    const hash = createHash("sha256").update(JSON.stringify([entry.kind, entry.target]))
+    if (entry.kind === "file") hash.update(entry.bytes)
+    hashes.set(entry.relative, hash.digest("hex"))
   }
-  for (const root of roots) await walk(path.resolve(dir, root), root.split(path.sep).join("/"))
+  for (const root of roots) {
+    walkTreeNoFollow(path.resolve(dir, root), root.split(path.sep).join("/"), record)
+  }
   return hashes
 }
 

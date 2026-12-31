@@ -1,6 +1,6 @@
 // The ts-json-schema-generator tool cannot resolve a generic interface as a
 // root schema type, even one with a default type parameter (see
-// specs/decisions/0008-self-hosting-tool-and-dependency-choices.md). Evidence
+// specs/tooling.md). Evidence
 // and Verdict are generic, parameterized over a consumer's specific
 // CheckSchema. This makes evidence.checks.<id> autocomplete/typecheck for a
 // consumer's config. The *published* schema instead describes the

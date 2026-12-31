@@ -3,8 +3,8 @@
  * discovers every external command a published preset (`src/presets/*.ts`) spawns as its `run:`
  * property's first token. It reconciles `.repo-contract/exceptions/preset-commands.json` against
  * that set. `checks/preset-commands.ts`'s policy reads (never re-derives) the result. See
- * specs/decisions/0007-no-network-surface.md and
- * specs/decisions/0013-reusable-exception-policy-helper.md's "review surface" amendment.
+ * specs/exceptions.md#preset-command-review and
+ * specs/exceptions.md#the-registry-is-the-review-surface.
  *
  * This is not an allowlist: *every* preset command needs a reviewed record. The record's `id` is
  * keyed by the command name alone (`preset-command:<command>`). One review covers a command

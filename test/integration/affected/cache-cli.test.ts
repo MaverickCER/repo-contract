@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { requireBuilt } from "../../helpers/dist-built.js"
 
 // The real bin over a real cache directory. Needs `dist/` (the bin imports the built engine).
 
@@ -42,6 +43,7 @@ afterAll(() => {
 })
 
 describe("repo-contract cache", () => {
+  requireBuilt(["affected.js", "helpers.js"])
   it("is listed in the top-level help", () => {
     expect(run(["--help"]).stdout).toContain("repo-contract cache")
   })

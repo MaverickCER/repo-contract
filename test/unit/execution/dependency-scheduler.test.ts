@@ -242,7 +242,7 @@ describe("runWithConcurrencyGraph: dependency ordering", () => {
       },
       (item) => Promise.resolve(item),
     )
-    expect(calls.slice().sort()).toEqual([0, 1])
+    expect(calls.slice().sort((a, b) => a - b)).toEqual([0, 1])
   })
 
   it("rejects rather than hanging forever if the whole graph is a cycle, stalled before starting", async () => {

@@ -40,7 +40,7 @@ export interface PublicExport {
 
 let cached: { program: ts.Program; exports: PublicExport[] } | undefined
 
-function compilerOptions(): ts.CompilerOptions {
+function createCompilerOptions(): ts.CompilerOptions {
   const configPath = path.join(ROOT, "tsconfig.json")
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file))
   const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, ROOT)
@@ -49,7 +49,7 @@ function compilerOptions(): ts.CompilerOptions {
 
 const tagText = (tag: ts.JSDocTagInfo): string => ts.displayPartsToString(tag.text ?? [])
 
-function kindOf(declaration: ts.Declaration): PublicExport["kind"] | undefined {
+function getKindOf(declaration: ts.Declaration): PublicExport["kind"] | undefined {
   if (ts.isFunctionDeclaration(declaration)) return "function"
   if (ts.isInterfaceDeclaration(declaration)) return "interface"
   if (ts.isTypeAliasDeclaration(declaration)) return "type"
@@ -59,7 +59,7 @@ function kindOf(declaration: ts.Declaration): PublicExport["kind"] | undefined {
   return undefined
 }
 
-function returnsValue(checker: ts.TypeChecker, declaration: ts.FunctionDeclaration): boolean {
+function getIsValueReturned(checker: ts.TypeChecker, declaration: ts.FunctionDeclaration): boolean {
   const signature = checker.getSignatureFromDeclaration(declaration)
   if (signature === undefined) return true
   const type = checker.getReturnTypeOfSignature(signature)
@@ -70,10 +70,10 @@ function returnsValue(checker: ts.TypeChecker, declaration: ts.FunctionDeclarati
 /**
  * @returns every export of every entry point, once per entry that exports it, with its doc comment.
  */
-export function publicExports(): { program: ts.Program; exports: PublicExport[] } {
+export function listPublicExports(): { program: ts.Program; exports: PublicExport[] } {
   if (cached) return cached
   const files = Object.values(ENTRIES).map((file) => path.join(ROOT, file))
-  const program = ts.createProgram(files, compilerOptions())
+  const program = ts.createProgram(files, createCompilerOptions())
   const checker = program.getTypeChecker()
   const exports: PublicExport[] = []
   for (const [entry, file] of Object.entries(ENTRIES)) {
@@ -83,9 +83,9 @@ export function publicExports(): { program: ts.Program; exports: PublicExport[] 
     for (const exported of checker.getExportsOfModule(moduleSymbol)) {
       const symbol =
         exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported
-      const declaration = symbol.declarations?.find((d) => kindOf(d) !== undefined)
+      const declaration = symbol.declarations?.find((d) => getKindOf(d) !== undefined)
       if (!declaration) continue
-      const kind = kindOf(declaration)!
+      const kind = getKindOf(declaration)!
       const settings: { name: string; hasDefault: boolean }[] = []
       if (kind === "interface" && SETTINGS_NAME.test(exported.name)) {
         const type = checker.getDeclaredTypeOfSymbol(symbol)
@@ -106,7 +106,7 @@ export function publicExports(): { program: ts.Program; exports: PublicExport[] 
         tags: symbol.getJsDocTags(checker).map((tag) => ({ name: tag.name, text: tagText(tag) })),
         returnsValue:
           kind === "function"
-            ? returnsValue(checker, declaration as ts.FunctionDeclaration)
+            ? getIsValueReturned(checker, declaration as ts.FunctionDeclaration)
             : false,
         settings,
         file: path.relative(ROOT, declaration.getSourceFile().fileName),
@@ -121,7 +121,7 @@ export function publicExports(): { program: ts.Program; exports: PublicExport[] 
  * @param item - one export.
  * @returns what its hover lacks, each as one short phrase.
  */
-export function docGaps(item: PublicExport): string[] {
+export function listDocGaps(item: PublicExport): string[] {
   const gaps: string[] = []
   if (item.summary === "") gaps.push("no summary")
   if (item.kind === "function") {
@@ -151,10 +151,10 @@ const FENCE = /```(\w*)\n([\s\S]*?)```/g
 /**
  * @returns every fenced code block in an `@example` of a public export, once per export name.
  */
-export function docExamples(): DocExample[] {
+export function listDocExamples(): DocExample[] {
   const seen = new Set<string>()
   const examples: DocExample[] = []
-  for (const item of publicExports().exports) {
+  for (const item of listPublicExports().exports) {
     if (seen.has(item.name)) continue
     seen.add(item.name)
     let index = 0

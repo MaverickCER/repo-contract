@@ -39,7 +39,7 @@ async function invoke(argv: string[], repo: Repo = healthy, failWrites = false) 
     checkDirectory: async (dir: string) =>
       dir === at("missing") ? `the directory ${dir} does not exist` : undefined,
     createCapabilities: () => ({
-      git: async (args: string[]) => {
+      runGit: async (args: string[]) => {
         if (args[0] === "ls-files") return (repo.tracked ?? Object.keys(files)).join("\0") + "\0"
         if (args[0] === "config")
           return repo.hooksPath === undefined ? undefined : `${repo.hooksPath}\n`
@@ -87,12 +87,18 @@ describe("parseDoctorArgs", () => {
     [["-C=pkg"], { kind: "error", message: "unknown option '-C=pkg'" }],
     [["-C", "pkg", "--json"], { kind: "run", options: { fix: false, json: true, cwd: "pkg" } }],
     [["--", "x"], { kind: "error", message: "unexpected argument 'x'" }],
+    [["--setup"], { kind: "run", options: { fix: false, json: false, setup: true } }],
+    [["--setup=1"], { kind: "error", message: "option '--setup' does not take a value" }],
+    [
+      ["--setup", "--fix"],
+      { kind: "error", message: "option '--fix' does not apply with '--setup'" },
+    ],
   ])("reads %j", (argv, expected) => {
     expect(parseDoctorArgs(argv)).toEqual(expected)
   })
 
   it("documents its options", () => {
-    for (const text of ["--fix", "--json", "-C", "--help", "--version"]) {
+    for (const text of ["--setup", "--fix", "--json", "-C", "--help", "--version"]) {
       expect(DOCTOR_USAGE).toContain(text)
     }
   })
@@ -269,7 +275,7 @@ describe("runDoctor", () => {
       engine: { diagnose, planFixes },
       checkDirectory: async () => undefined,
       createCapabilities: () => ({
-        git: () => Promise.reject(new Error("spawn git ENOENT")),
+        runGit: () => Promise.reject(new Error("spawn git ENOENT")),
         readFile: async () => undefined,
         writeFile: async () => undefined,
       }),
@@ -289,7 +295,7 @@ describe("runDoctor", () => {
       engine: { diagnose, planFixes },
       checkDirectory: async () => undefined,
       createCapabilities: () => ({
-        git: () => {
+        runGit: () => {
           const thrown: unknown = "boom"
           throw thrown
         },
@@ -339,7 +345,7 @@ describe("runDoctor", () => {
       engine: { diagnose, planFixes },
       checkDirectory: async () => undefined,
       createCapabilities: () => ({
-        git: async () => undefined,
+        runGit: async () => undefined,
         readFile: async (file: string) => healthy.files[file],
         writeFile: async () => undefined,
       }),
@@ -361,7 +367,7 @@ describe("runDoctor", () => {
       engine: { diagnose, planFixes },
       checkDirectory: async () => undefined,
       createCapabilities: () => ({
-        git: async () => undefined,
+        runGit: async () => undefined,
         readFile: async () => undefined,
         writeFile: async () => undefined,
       }),
@@ -397,7 +403,7 @@ describe("runDoctor", () => {
       },
       checkDirectory: async () => undefined,
       createCapabilities: () => ({
-        git: async (args: string[]) =>
+        runGit: async (args: string[]) =>
           args[0] === "ls-files" ? `${tracked.join("\0")}\0` : undefined,
         readFile: async (file: string) => healthy.files[file],
         writeFile: async () => undefined,
@@ -446,7 +452,7 @@ describe("runDoctor", () => {
       },
       checkDirectory: async () => undefined,
       createCapabilities: () => ({
-        git: async () => "",
+        runGit: async () => "",
         readFile: async () => undefined,
         writeFile: async () => undefined,
       }),
@@ -468,7 +474,7 @@ describe("runDoctor", () => {
         engine: { diagnose, planFixes },
         checkDirectory: async () => undefined,
         createCapabilities: () => ({
-          git: async (args: string[]) => {
+          runGit: async (args: string[]) => {
             const asked = args.join(" ")
             if (asked === "ls-files -z") return `${(healthy.tracked ?? []).join("\0")}\0`
             if (asked === "config core.hooksPath") return hooksPath
@@ -562,7 +568,7 @@ describe("runDoctor", () => {
       createCapabilities: (dir: string) => {
         dirs.push(dir)
         return {
-          git: async () => "",
+          runGit: async () => "",
           readFile: async () => undefined,
           writeFile: async () => undefined,
         }
@@ -584,12 +590,74 @@ describe("runDoctor", () => {
       createCapabilities: (dir: string) => {
         dirs.push(dir)
         return {
-          git: async () => "",
+          runGit: async () => "",
           readFile: async () => undefined,
           writeFile: async () => undefined,
         }
       },
     })
     expect(dirs).toEqual([path.resolve("/work")])
+  })
+})
+
+describe("runDoctor --setup", () => {
+  const finding = {
+    id: "tsx-missing",
+    severity: "warn",
+    message: "tsx is not a devDependency, and the contract script runs through it.",
+    hint: "Run `npm i -D tsx`.",
+  }
+
+  async function invokeSetup(argv: string[], findings: object[]) {
+    const out: string[] = []
+    const gathered: string[] = []
+    const code = await runDoctor({
+      argv,
+      cwd: at(),
+      version: "9.9.9",
+      stdout: (text: string) => out.push(text),
+      stderr: () => undefined,
+      engine: { diagnose, planFixes },
+      checkDirectory: async () => undefined,
+      createCapabilities: () => {
+        throw new Error("setup mode needs no git")
+      },
+      gatherSetup: async (dir: string) => {
+        gathered.push(dir)
+        return { marker: true }
+      },
+      diagnoseSetup: (facts: object) => {
+        expect(facts).toEqual({ marker: true })
+        return findings
+      },
+    })
+    return { code, stdout: out.join(""), gathered }
+  }
+
+  it("lists each setup finding with its hint, runs no git, and exits 0", async () => {
+    const result = await invokeSetup(["--setup", "-C", "pkg"], [finding])
+    expect(result).toEqual({
+      code: 0,
+      stdout: `warn  tsx-missing\n      ${finding.message}\n      ${finding.hint}\n`,
+      gathered: [at("pkg")],
+    })
+  })
+
+  it("says the setup is complete when nothing is found", async () => {
+    expect((await invokeSetup(["--setup"], [])).stdout).toBe("Setup is complete.\n")
+  })
+
+  it("prints the setup findings as versioned JSON", async () => {
+    const { stdout } = await invokeSetup(["--setup", "--json"], [finding])
+    expect(JSON.parse(stdout)).toEqual({
+      schemaVersion: 1,
+      mode: "setup",
+      clean: false,
+      findings: [finding],
+    })
+    const empty = JSON.parse((await invokeSetup(["--setup", "--json"], [])).stdout) as {
+      clean: boolean
+    }
+    expect(empty.clean).toBe(true)
   })
 })

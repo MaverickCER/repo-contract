@@ -4,7 +4,7 @@
 // repo-contract.config.ts's test-<category> checks, and
 // scripts/run-coverage.mjs. None of them separately re-encodes the same
 // `vitest run --config ...` invocation. See
-// specs/decisions/0005-independent-verification-boundaries-coverage-is-a-union.md for why
+// specs/tooling.md for why
 // that duplication is a defect, not a stylistic one.
 //
 // Usage: node scripts/run-test-category.mjs <unit|integration|property|e2e> [--coverage] [--reporter=json]

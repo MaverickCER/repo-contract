@@ -1,6 +1,6 @@
 const TRUTHY = new Set(["1", "true", "yes", "on"])
 
-const isTruthy = (value: string | undefined): boolean =>
+const getIsTruthy = (value: string | undefined): boolean =>
   value !== undefined && TRUTHY.has(value.toLowerCase())
 
 /**
@@ -43,6 +43,8 @@ export function parseFailFastArgs(argv: readonly string[]): {
  * const { failFast: flag } = parseFailFastArgs(process.argv.slice(2))
  * const failFast = resolveFailFast({ flag, env: process.env })
  * ```
+ * @remarks
+ * Never throws; it only reads the flag and the environment it is given.
  */
 export function resolveFailFast(input: {
   readonly flag?: boolean
@@ -50,9 +52,9 @@ export function resolveFailFast(input: {
 }): boolean {
   const { env } = input
   const release =
-    isTruthy(env.CI_FULL) ||
+    getIsTruthy(env.CI_FULL) ||
     env.GITHUB_EVENT_NAME === "release" ||
     env.GITHUB_REF?.startsWith("refs/tags/") === true
   if (release) return false
-  return input.flag ?? isTruthy(env.REPO_CONTRACT_FAIL_FAST)
+  return input.flag ?? getIsTruthy(env.REPO_CONTRACT_FAIL_FAST)
 }

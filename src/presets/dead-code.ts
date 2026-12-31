@@ -2,13 +2,17 @@ import type { CheckDefinitionConfig } from "../types.js"
 import { exitsWith, listsAny, reportOf, requiringExit } from "./shared/tool-run.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
+import { ownOptions } from "./rules/option-checks.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { getIsObject } from "../parsing/get-is-object.js"
+import { getIsStringList } from "../parsing/get-is-string-list.js"
+import { ownFields, parseOwnJson } from "../parsing/own-fields.js"
 
 /**
  * Knip does not expose the serialized JSON reporter result as a public
  * TypeScript type, so the local evidence type below intentionally models
  * that JSON contract. This targets knip's `json` reporter as of knip 6:
- * `{ issues: KnipIssue[] }`, one entry per file. Each entry carries an array
+ * `{ issues: [...] }`, one entry per file. Each entry carries an array
  * per issue category, and knip 6 reports unused files in `issues[].files`.
  * The policy reports each issue's category and name instead of only a
  * count.
@@ -23,30 +27,70 @@ interface KnipIssueEntry {
 /** `duplicates`/`cycles` group several symbols together; every other category is a flat entry. */
 type KnipCategory = readonly (KnipIssueEntry | readonly KnipIssueEntry[])[]
 
-interface KnipIssue {
-  readonly file: string
-  readonly dependencies?: KnipCategory
-  readonly devDependencies?: KnipCategory
-  readonly optionalPeerDependencies?: KnipCategory
-  readonly unlisted?: KnipCategory
-  readonly unresolved?: KnipCategory
-  readonly exports?: KnipCategory
-  readonly types?: KnipCategory
-  readonly nsExports?: KnipCategory
-  readonly nsTypes?: KnipCategory
-  readonly namespaceMembers?: KnipCategory
-  readonly enumMembers?: KnipCategory
-  readonly binaries?: KnipCategory
-  readonly duplicates?: KnipCategory
-  readonly cycles?: KnipCategory
-  readonly files?: KnipCategory
+/** The issue categories the verdict lists, in order, with the label each finding gets. */
+const CATEGORIES: readonly (readonly [category: string, label: string])[] = [
+  ["dependencies", "unused dependency"],
+  ["devDependencies", "unused devDependency"],
+  ["optionalPeerDependencies", "unused optional peer dependency"],
+  ["unlisted", "unlisted dependency"],
+  ["unresolved", "unresolved import"],
+  ["exports", "unused export"],
+  ["nsExports", "unused export (namespace)"],
+  ["types", "unused type"],
+  ["nsTypes", "unused type (namespace)"],
+  ["namespaceMembers", "unused namespace member"],
+  ["enumMembers", "unused enum member"],
+  ["binaries", "unlisted binary"],
+  ["duplicates", "duplicate export"],
+  ["cycles", "circular dependency"],
+  ["files", "unused file"],
+]
+
+const INVALID = "Knip produced invalid JSON report data."
+
+/**
+ * @param value - one entry of a category, untrusted.
+ * @returns whether it has a text name and, when present, a numeric line, column and position.
+ */
+function getIsKnipEntry(value: unknown): value is KnipIssueEntry {
+  return (
+    getIsObject(value) &&
+    typeof value.name === "string" &&
+    (value.line === undefined || typeof value.line === "number") &&
+    (value.col === undefined || typeof value.col === "number") &&
+    (value.pos === undefined || typeof value.pos === "number")
+  )
 }
 
-interface KnipReport {
-  readonly issues: readonly KnipIssue[]
+/**
+ * Reads one category of an issue. knip writes a list of entries, and for `duplicates` and
+ * `cycles` a list of groups of entries.
+ * @param value - the category's value, untrusted; `undefined` when knip did not report it.
+ * @returns its entries, or `undefined` when it is not well formed.
+ */
+function readCategory(value: unknown): KnipCategory | undefined {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) return undefined
+  const listed: readonly unknown[] = value
+  const entries: (KnipIssueEntry | readonly KnipIssueEntry[])[] = []
+  for (const entry of listed) {
+    if (getIsKnipEntry(entry)) {
+      entries.push(entry)
+      continue
+    }
+    if (!Array.isArray(entry)) return undefined
+    const members: readonly unknown[] = entry
+    const group: KnipIssueEntry[] = []
+    for (const member of members) {
+      if (!getIsKnipEntry(member)) return undefined
+      group.push(member)
+    }
+    entries.push(group)
+  }
+  return entries
 }
 
-/** Options accepted by {@link deadCode}. */
+/** Options accepted by {@link createDeadCodeCheck}. */
 interface DeadCodeOptions {
   /**
    * devDependency names to exclude from the "unused devDependency" issue
@@ -62,37 +106,25 @@ interface DeadCodeOptions {
 }
 
 /**
- * Recovers the JSON payload knip's `--reporter-options` flag was invoked
- * with, if any. This is how `deadCode`'s exempt list gets from `run` back
- * into the policy purely via `result.args`: see {@link DeadCodeOptions}.
+ * Recovers the exempt list knip's `--reporter-options` flag was invoked with. This is how
+ * `createDeadCodeCheck()`'s exempt list gets from `run` back into the policy purely via
+ * `result.args`: see {@link DeadCodeOptions}.
  * @param args - the exact argv the check's command was spawned with (`CheckEvidence.args`).
- * @returns the parsed `--reporter-options` payload, or `undefined` if the flag is absent or its value isn't valid JSON.
+ * @returns the exempt devDependency names, or none when the flag is absent or its value is not a
+ *   JSON object with a list of names.
  */
-function readReporterOptions(args: readonly string[]): DeadCodeOptions | undefined {
+function readExemptDevDependencies(args: readonly string[]): readonly string[] {
   const flagIndex = args.indexOf("--reporter-options")
   const raw = flagIndex === -1 ? undefined : args[flagIndex + 1]
-
-  // Provably equivalent, not a coverage gap. `JSON.parse(undefined)` (what
-  // happens if this guard is removed or forced false) always throws
-  // ("undefined" is not valid JSON, confirmed empirically). The catch block
-  // below already converts that back to `undefined`: the exact same
-  // observable result this early return produces. Kept for clarity (avoids
-  // relying on that throw-and-catch as the mechanism), not for behavior no
-  // test can otherwise reach.
-  if (raw === undefined) {
-    return undefined
-  }
-
-  // Provably equivalent, not a coverage gap. The catch block below is the
-  // last statement in the function. An empty block there falls off the
-  // end and implicitly returns `undefined` anyway, identical to its
-  // explicit `return undefined`. Kept for clarity, not for behavior no
-  // test can otherwise reach.
+  if (raw === undefined) return []
+  let parsed: unknown
   try {
-    return JSON.parse(raw) as DeadCodeOptions
+    parsed = parseOwnJson(raw)
   } catch {
-    return undefined
+    return []
   }
+  const exempt = getIsObject(parsed) ? parsed.exemptUnusedDevDependencies : undefined
+  return getIsStringList(exempt) ? exempt : []
 }
 
 /**
@@ -106,15 +138,12 @@ function formatEntry(entry: KnipIssueEntry | readonly KnipIssueEntry[]): {
   readonly name: string
   readonly location: string
 } {
-  if (Array.isArray(entry)) {
-    const group = entry as readonly KnipIssueEntry[]
-    return { name: group.map((member) => member.name).join(", "), location: "" }
+  if (!("name" in entry)) {
+    return { name: entry.map((member) => member.name).join(", "), location: "" }
   }
-
-  const single = entry as KnipIssueEntry
   const location =
-    typeof single.line === "number" ? `:${String(single.line)}:${String(single.col ?? 1)}` : ""
-  return { name: single.name, location }
+    typeof entry.line === "number" ? `:${String(entry.line)}:${String(entry.col ?? 1)}` : ""
+  return { name: entry.name, location }
 }
 
 /**
@@ -124,114 +153,79 @@ function formatEntry(entry: KnipIssueEntry | readonly KnipIssueEntry[]): {
  * @throws {TypeError} when `options` is not an object.
  * @example
  * ```ts
- * import { deadCode } from "repo-contract/presets"
+ * import { createDeadCodeCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   "dead-code": deadCode(),
+ *   "dead-code": createDeadCodeCheck(),
  * }
  * ```
  * @beta
  */
-export function deadCode(options: DeadCodeOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("deadCode", options)
+export function createDeadCodeCheck(options: DeadCodeOptions = {}): CheckDefinitionConfig {
+  options = ownOptions("createDeadCodeCheck", options)
   const { exemptUnusedDevDependencies = [] } = options
 
-  return {
-    run: [
-      "knip",
-      "--reporter",
-      "json",
-      "--reporter-options",
-      JSON.stringify({ exemptUnusedDevDependencies } satisfies DeadCodeOptions),
-    ],
-    output: { format: "json" },
-    policy: requiringExit(
-      "Knip",
-      ({ result }) => exitsWith(listsAny(reportOf(result).issues)),
-      ({ result }) => {
-        const missing = checkDependencyInstalled(result, "knip")
-        if (missing) return missing
+  return withFixOnFail(
+    {
+      run: [
+        "knip",
+        "--reporter",
+        "json",
+        "--reporter-options",
+        JSON.stringify({ exemptUnusedDevDependencies } satisfies DeadCodeOptions),
+      ],
+      output: { format: "json" },
+      policy: requiringExit(
+        "Knip",
+        ({ result }) => exitsWith(listsAny(reportOf(result).issues)),
+        ({ result }) => {
+          const missing = checkDependencyInstalled(result, "knip")
+          if (missing) return missing
 
-        const terminated = checkTerminatedAbnormally(result, "Knip")
-        if (terminated) return terminated
+          const terminated = checkTerminatedAbnormally(result, "Knip")
+          if (terminated) return terminated
 
-        if (!result.output?.success) {
-          return { outcome: "fail", rationale: "Knip output could not be parsed as JSON." }
-        }
+          if (!result.output?.success) {
+            return { outcome: "fail", rationale: "Knip output could not be parsed as JSON." }
+          }
 
-        // `output.success` only means `JSON.parse` didn't throw: `value` is `unknown` at
-        // runtime. Guard that it is an object (not `null` or a primitive) before trusting the
-        // `KnipReport` cast. A policy TypeError then never escapes into the run.
-        const value: unknown = result.output.value
-
-        if (typeof value !== "object" || value === null) {
-          return { outcome: "fail", rationale: "Knip produced invalid JSON report data." }
-        }
-
-        const report = value as KnipReport
-
-        if (!Array.isArray(report.issues)) {
-          return { outcome: "fail", rationale: "Knip produced invalid JSON report data." }
-        }
-
-        // Re-annotated rather than used directly. `Array.isArray` narrows its
-        // argument to `any[]` regardless of the checked value's declared type (a
-        // long-standing TypeScript limitation). So `report.issues` would
-        // otherwise silently lose its element type below.
-        const issues: readonly KnipIssue[] = report.issues
-
-        const exemptDevDependencies = new Set(
-          readReporterOptions(result.args)?.exemptUnusedDevDependencies ?? [],
-        )
-
-        const details: string[] = []
-
-        for (const issue of issues) {
-          const addEntries = (
-            label: string,
-            entries: KnipCategory | undefined,
-            ignored: ReadonlySet<string> = new Set(),
-          ): void => {
-            for (const entry of entries ?? []) {
-              const { name, location } = formatEntry(entry)
-
-              if (ignored.has(name)) {
-                continue
+          // `output.success` only means `JSON.parse` didn't throw: every issue, category and entry
+          // is checked as it is read, so a policy TypeError never escapes into the run.
+          const value: unknown = ownFields(result.output.value)
+          const issues = getIsObject(value) ? value.issues : undefined
+          if (!Array.isArray(issues)) return { outcome: "fail", rationale: INVALID }
+          const listed: readonly unknown[] = issues
+          const exempt = new Set(readExemptDevDependencies(result.args))
+          const details: string[] = []
+          for (const issue of listed) {
+            if (!getIsObject(issue) || typeof issue.file !== "string") {
+              return { outcome: "fail", rationale: INVALID }
+            }
+            for (const [category, label] of CATEGORIES) {
+              const entries = readCategory(issue[category])
+              if (entries === undefined) return { outcome: "fail", rationale: INVALID }
+              for (const entry of entries) {
+                const { name, location } = formatEntry(entry)
+                if (category === "devDependencies" && exempt.has(name)) continue
+                details.push(`${issue.file}${location}: ${label}: ${name}`)
               }
-
-              details.push(`${issue.file}${location}: ${label}: ${name}`)
             }
           }
 
-          addEntries("unused dependency", issue.dependencies)
-          addEntries("unused devDependency", issue.devDependencies, exemptDevDependencies)
-          addEntries("unused optional peer dependency", issue.optionalPeerDependencies)
-          addEntries("unlisted dependency", issue.unlisted)
-          addEntries("unresolved import", issue.unresolved)
-          addEntries("unused export", issue.exports)
-          addEntries("unused export (namespace)", issue.nsExports)
-          addEntries("unused type", issue.types)
-          addEntries("unused type (namespace)", issue.nsTypes)
-          addEntries("unused namespace member", issue.namespaceMembers)
-          addEntries("unused enum member", issue.enumMembers)
-          addEntries("unlisted binary", issue.binaries)
-          addEntries("duplicate export", issue.duplicates)
-          addEntries("circular dependency", issue.cycles)
-          addEntries("unused file", issue.files)
-        }
+          if (details.length === 0) {
+            return { outcome: "pass", rationale: "Knip reported 0 issues." }
+          }
 
-        if (details.length === 0) {
-          return { outcome: "pass", rationale: "Knip reported 0 issues." }
-        }
-
-        return {
-          outcome: "fail",
-          rationale: [
-            `Knip reported ${String(details.length)} issue(s):`,
-            ...details.map((detail: string) => `- ${detail}`),
-          ].join("\n"),
-        }
-      },
-    ),
-  }
+          return {
+            outcome: "fail",
+            rationale: [
+              `Knip reported ${String(details.length)} issue(s):`,
+              ...details.map((detail: string) => `- ${detail}`),
+            ].join("\n"),
+          }
+        },
+      ),
+    },
+    guideFix("presets"),
+  )
 }

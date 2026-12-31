@@ -1,6 +1,6 @@
 import path from "node:path"
 /**
- * The `securityDeps` registry policy: no known vulnerability ships in what users install, unless
+ * The `createSecurityDepsCheck()` registry policy: no known vulnerability ships in what users install, unless
  * a complete record in the registry accepts it. A record accepts its own severity and every lower
  * one. A `critical` advisory fails whatever its record
  * says. A record whose advisory is gone is stale and fails. An `info` finding never blocks.
@@ -12,11 +12,11 @@ import path from "node:path"
 import {
   EXCEPTION_TYPES,
   EXCEPTION_V2_FIELD_KEYS,
-  emptyV2Fields,
+  createEmptyV2Fields,
   evaluateFindingVerdict,
   isCalendarDate,
-  isExpired,
-  isValidNonEmptyStringField,
+  getIsExpired,
+  getIsValidNonEmptyStringField,
   SECURITY_EXCEPTION_FIELD_KEYS,
   validateSecurityExceptionFields,
 } from "../../helpers/exception-record.js"
@@ -28,6 +28,7 @@ import type {
 import type { ExceptionPolicy, ExceptionPolicyConfig } from "../../helpers/exception-policy.js"
 import type { PersistedExceptionRegistry } from "../../helpers/persist-exception-registry.js"
 import type { PolicyFix, PolicyResult } from "../../types.js"
+import { getIsOneOf } from "../../parsing/get-is-one-of.js"
 import { fixCommand } from "../shared/fix-command.js"
 
 /** An `npm audit` severity, or `"unknown"` for a value npm did not document. */
@@ -77,6 +78,14 @@ export const REMEDIATION_DAYS: Readonly<Record<RemediationSeverity, number>> = O
   unknown: 14,
 })
 
+/** The severities a remediation frame may be given for: every one but `info` and `critical`. */
+const REMEDIATION_SEVERITIES: readonly RemediationSeverity[] = [
+  "high",
+  "moderate",
+  "low",
+  "unknown",
+]
+
 /**
  * @param given - the `remediationDays` option, untrusted.
  * @returns the frames of `REMEDIATION_DAYS`, with each given frame in place of its default.
@@ -84,31 +93,37 @@ export const REMEDIATION_DAYS: Readonly<Record<RemediationSeverity, number>> = O
  */
 export function remediationFrames(given: unknown): Readonly<Record<RemediationSeverity, number>> {
   if (given === undefined) return REMEDIATION_DAYS
-  if (!isPlainObject(given)) {
+  if (!getIsPlainObject(given)) {
     throw new TypeError(
-      `securityDeps: remediationDays must be an object, got ${JSON.stringify(given)}.`,
+      `createSecurityDepsCheck: remediationDays must be an object, got ${JSON.stringify(given)}.`,
     )
   }
+  const frames: Record<RemediationSeverity, number> = { ...REMEDIATION_DAYS }
   for (const [severity, days] of Object.entries(given)) {
-    if (!Object.hasOwn(REMEDIATION_DAYS, severity)) {
+    if (!getIsOneOf(REMEDIATION_SEVERITIES, severity)) {
       throw new TypeError(
-        `securityDeps: remediationDays has no frame for ${JSON.stringify(severity)}; give high, moderate, low or unknown. A critical advisory is never accepted.`,
+        `createSecurityDepsCheck: remediationDays has no frame for ${JSON.stringify(severity)}; give high, moderate, low or unknown. A critical advisory is never accepted.`,
       )
     }
     // A fraction, NaN and Infinity all leave a remainder.
     if (typeof days !== "number" || days % 1 !== 0 || days < 0 || days > 365) {
       throw new TypeError(
-        `securityDeps: remediationDays.${severity} must be a whole number of days from 0 to 365, got ${JSON.stringify(days)}.`,
+        `createSecurityDepsCheck: remediationDays.${severity} must be a whole number of days from 0 to 365, got ${JSON.stringify(days)}.`,
       )
     }
+    frames[severity] = days
   }
-  return Object.freeze({
-    ...REMEDIATION_DAYS,
-    ...(given as Partial<Record<RemediationSeverity, number>>),
-  })
+  return Object.freeze(frames)
 }
 
-const SEVERITIES: readonly string[] = ["info", "low", "moderate", "high", "critical", "unknown"]
+const SEVERITIES: readonly AuditSeverity[] = [
+  "info",
+  "low",
+  "moderate",
+  "high",
+  "critical",
+  "unknown",
+]
 
 /** Every field a record must fill before it accepts an advisory. */
 export const SECURITY_DEPS_REQUIREMENTS = [
@@ -134,7 +149,7 @@ const FALLBACK_POLICY: ExceptionPolicy = {
  * @param value - a candidate value.
  * @returns whether it is a non-`null`, non-array object.
  */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -154,9 +169,14 @@ export const SECURITY_DEPS_EXCEPTION_SCHEMA: ExceptionRegistrySchema<SecurityDep
       "detected",
       "published",
     ],
-    validateRecord: (core, raw, index, errors) => {
+    validateRecord: ({ core, raw, index, errors }) => {
       const at = `exceptions[${String(index)}]`
-      const security = validateSecurityExceptionFields(raw, index, EXCEPTION_TYPES, errors)
+      const security = validateSecurityExceptionFields({
+        raw,
+        index,
+        allowedExceptionTypes: EXCEPTION_TYPES,
+        errors,
+      })
       const { package: pkg, range, advisory, severity, detected, published } = raw
       if (advisory === undefined) {
         errors.push(
@@ -164,9 +184,9 @@ export const SECURITY_DEPS_EXCEPTION_SCHEMA: ExceptionRegistrySchema<SecurityDep
         )
         return undefined
       }
-      const pkgValid = isValidNonEmptyStringField(pkg, `${at}.package`, errors)
-      const rangeValid = isValidNonEmptyStringField(range, `${at}.range`, errors)
-      const advisoryValid = isValidNonEmptyStringField(advisory, `${at}.advisory`, errors)
+      const pkgValid = getIsValidNonEmptyStringField(pkg, `${at}.package`, errors)
+      const rangeValid = getIsValidNonEmptyStringField(range, `${at}.range`, errors)
+      const advisoryValid = getIsValidNonEmptyStringField(advisory, `${at}.advisory`, errors)
       const detectedValid = isCalendarDate(detected)
       if (!detectedValid) {
         errors.push(
@@ -179,13 +199,15 @@ export const SECURITY_DEPS_EXCEPTION_SCHEMA: ExceptionRegistrySchema<SecurityDep
           `${at}.published must be the advisory's publication date written YYYY-MM-DD, or "" until it is known (got ${JSON.stringify(published)}).`,
         )
       }
-      const severityValid = SEVERITIES.includes(severity as string)
-      if (!severityValid) {
+      const knownSeverity = getIsOneOf(SEVERITIES, severity) ? severity : undefined
+      if (knownSeverity === undefined) {
         errors.push(
           `${at}.severity must be one of ${SEVERITIES.map((s) => JSON.stringify(s)).join(", ")} (got ${JSON.stringify(severity)}).`,
         )
       }
-      if (security === undefined || !pkgValid || !rangeValid || !severityValid) return undefined
+      if (security === undefined || !pkgValid || !rangeValid || knownSeverity === undefined) {
+        return undefined
+      }
 
       if (!advisoryValid || !detectedValid || !publishedValid) return undefined
 
@@ -204,7 +226,7 @@ export const SECURITY_DEPS_EXCEPTION_SCHEMA: ExceptionRegistrySchema<SecurityDep
         package: pkg,
         range,
         advisory,
-        severity: severity as AuditSeverity,
+        severity: knownSeverity,
         detected,
         published,
       }
@@ -233,15 +255,15 @@ export function securityDepsExceptionId(finding: {
  * @returns why the report cannot be judged, or `undefined` for a completed report.
  */
 export function auditReportProblem(report: unknown): string | undefined {
-  if (!isPlainObject(report)) return "npm audit produced invalid JSON report data."
+  if (!getIsPlainObject(report)) return "npm audit produced invalid JSON report data."
   const { error, vulnerabilities } = report
   if (error !== undefined && error !== null) {
-    const detail = isPlainObject(error)
+    const detail = getIsPlainObject(error)
       ? [error.code, error.summary].filter((part) => typeof part === "string").join(": ")
       : ""
     return `npm audit could not complete the scan${detail === "" ? "" : `: ${detail}`}.`
   }
-  if (!isPlainObject(vulnerabilities)) {
+  if (!getIsPlainObject(vulnerabilities)) {
     return 'npm audit\'s report has no "vulnerabilities" object, so the scan may not have completed.'
   }
   return undefined
@@ -253,7 +275,7 @@ export function auditReportProblem(report: unknown): string | undefined {
  * @returns the severity.
  */
 function severityOf(value: unknown, fallback: AuditSeverity): AuditSeverity {
-  return SEVERITIES.includes(value as string) ? (value as AuditSeverity) : fallback
+  return getIsOneOf(SEVERITIES, value) ? value : fallback
 }
 
 /**
@@ -278,7 +300,7 @@ function advisoriesOf(
   const severity = severityOf(vulnerability.severity, "unknown")
   const via: readonly unknown[] = Array.isArray(vulnerability.via) ? vulnerability.via : []
   const named = via
-    .filter(isPlainObject)
+    .filter(getIsPlainObject)
     .map((entry) => [advisoryId(entry), severityOf(entry.severity, severity)] as const)
   const packages = via.filter((entry): entry is string => typeof entry === "string").sort()
   if (named.length > 0 && packages.length === 0) return [...new Map(named)]
@@ -291,10 +313,10 @@ function advisoriesOf(
  * @returns one finding per advisory of each vulnerable package, `info` included.
  */
 export function normalizeAuditFindings(report: unknown): readonly AuditFinding[] {
-  const vulnerabilities = isPlainObject(report) ? report.vulnerabilities : undefined
-  if (!isPlainObject(vulnerabilities)) return []
+  const vulnerabilities = getIsPlainObject(report) ? report.vulnerabilities : undefined
+  if (!getIsPlainObject(vulnerabilities)) return []
   return Object.entries(vulnerabilities).flatMap(([name, vulnerability]) => {
-    const entry = isPlainObject(vulnerability) ? vulnerability : {}
+    const entry = getIsPlainObject(vulnerability) ? vulnerability : {}
     const range = typeof entry.range === "string" && entry.range !== "" ? entry.range : "unknown"
     return advisoriesOf(entry).map(([advisory, severity]) => ({
       id: securityDepsExceptionId({ package: name, range, advisory }),
@@ -323,7 +345,7 @@ export function createSecurityDepsStub(
     remediation: "",
     method: "",
     exceptionType: "",
-    ...emptyV2Fields(),
+    ...createEmptyV2Fields(),
     package: finding.package,
     range: finding.range,
     advisory: finding.advisory,
@@ -366,17 +388,17 @@ function findingProblem(
   const fillable = (detail: string) => ({ detail, fillable: true })
   const upgrade = (detail: string) => ({ detail, fillable: false })
   if (record === undefined) return fillable("no exception record.")
-  if (isExpired(record.expires)) {
+  if (getIsExpired(record.expires)) {
     return fillable(
       `the record is incomplete: it expired on ${String(record.expires)}. Review it and set a later date.`,
     )
   }
-  const { verdict, missing } = evaluateFindingVerdict(
+  const { verdict, missing } = evaluateFindingVerdict({
     record,
-    [{ group: "security-deps", category: finding.severity }],
-    SECURITY_DEPS_POLICY,
-    FALLBACK_POLICY,
-  )
+    classifications: [{ group: "security-deps", category: finding.severity }],
+    config: SECURITY_DEPS_POLICY,
+    globalDefault: FALLBACK_POLICY,
+  })
   if (verdict === "forbidden") {
     return upgrade("a critical advisory is never waivable; upgrade or remove the package.")
   }

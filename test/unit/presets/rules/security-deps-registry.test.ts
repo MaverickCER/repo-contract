@@ -4,12 +4,12 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
   EXCEPTION_TYPES,
-  emptyV2Fields,
+  createEmptyV2Fields,
   validateExceptionPolicyConfig,
   validateExceptionRegistry,
 } from "../../../../src/helpers/index.js"
 import type { PersistedExceptionRegistry } from "../../../../src/helpers/index.js"
-import { securityDeps } from "../../../../src/presets/security-deps.js"
+import { createSecurityDepsCheck } from "../../../../src/presets/security-deps.js"
 import {
   auditReportProblem,
   createSecurityDepsStub,
@@ -27,6 +27,7 @@ import type {
   SecurityDepsExceptionRecord,
 } from "../../../../src/presets/rules/security-deps-registry.js"
 import { fakeCheckEvidence, fakeContext } from "../fixtures.js"
+import { expectNonEmpty } from "../../../helpers/expect-non-empty.js"
 
 function finding(
   pkg: string,
@@ -164,7 +165,7 @@ describe("records", () => {
       remediation: "",
       method: "",
       exceptionType: "",
-      ...emptyV2Fields(),
+      ...createEmptyV2Fields(),
       package: "tar",
       range: "<6.2.1",
       advisory: "GHSA-test",
@@ -233,7 +234,7 @@ describe("records", () => {
 
   it("SECURITY_DEPS_EXCEPTION_SCHEMA accepts all eight exception types", () => {
     const f = finding("tar", "high")
-    for (const exceptionType of EXCEPTION_TYPES) {
+    for (const exceptionType of expectNonEmpty(EXCEPTION_TYPES, "EXCEPTION_TYPES")) {
       const method =
         exceptionType === "validated-false-positive"
           ? "mechanical-reverification"
@@ -254,6 +255,17 @@ describe("records", () => {
     )
     expect(result.ok ? [] : result.errors).toEqual([
       'exceptions[0].id "security-deps:tar@<1.0.0#GHSA-test" does not match the id derived from its own package, range and advisory ("security-deps:tar@<2.0.0#GHSA-test").',
+    ])
+  })
+
+  it("names only the bad severity of a record that also reuses an id", () => {
+    const good = complete(finding("tar", "high"))
+    const result = validateExceptionRegistry(
+      [good, { ...good, severity: "severe" }],
+      SECURITY_DEPS_EXCEPTION_SCHEMA,
+    )
+    expect(result.ok ? [] : result.errors).toEqual([
+      'exceptions[1].severity must be one of "info", "low", "moderate", "high", "critical", "unknown" (got "severe").',
     ])
   })
 
@@ -291,12 +303,12 @@ describe("records", () => {
     const { id, justification, ...raw } = { ...complete(f), method: "vibes" }
     const errors: string[] = []
     expect(
-      SECURITY_DEPS_EXCEPTION_SCHEMA.validateRecord(
-        { id, version: 1, justification },
+      SECURITY_DEPS_EXCEPTION_SCHEMA.validateRecord({
+        core: { id, version: 1, justification },
         raw,
-        0,
+        index: 0,
         errors,
-      ),
+      }),
     ).toBeUndefined()
     expect(errors).toEqual([
       'exceptions[0].method must be "" or one of "mechanical-reverification", "independent-human-review", "policy-rule" (got "vibes").',
@@ -484,7 +496,7 @@ describe("judgeAuditFindings", () => {
   })
 })
 
-describe("the securityDeps preset with a registry", () => {
+describe("the createSecurityDepsCheck preset with a registry", () => {
   let dir: string
   let registryPath: string
 
@@ -501,9 +513,9 @@ describe("the securityDeps preset with a registry", () => {
     return fakeContext(fakeCheckEvidence({ output: { format: "json", success: true, value } }))
   }
 
-  it("securityDeps() with no registry keeps today's verdicts and writes nothing", async () => {
-    const check = securityDeps({ registry: false })
-    expect(check.run).toEqual(["npm", "audit", "--omit=dev", "--json"])
+  it("createSecurityDepsCheck() with no registry keeps today's verdicts and writes nothing", async () => {
+    const check = createSecurityDepsCheck({ registry: false })
+    expect(check.run).toEqual(["npm", "audit", "--omit=dev", "--offline=false", "--json"])
     const report = {
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 1, critical: 0 } },
       vulnerabilities: { tar: { severity: "high", range: "<6.2.1" } },
@@ -514,9 +526,9 @@ describe("the securityDeps preset with a registry", () => {
     await expect(readFile(registryPath, "utf8")).rejects.toThrow(/ENOENT/)
   })
 
-  it("securityDeps({ registry }) writes a stub for a new advisory and fails until it is filled", async () => {
-    const check = securityDeps({ registry: registryPath })
-    expect(check.run).toEqual(["npm", "audit", "--omit=dev", "--json"])
+  it("createSecurityDepsCheck({ registry }) writes a stub for a new advisory and fails until it is filled", async () => {
+    const check = createSecurityDepsCheck({ registry: registryPath })
+    expect(check.run).toEqual(["npm", "audit", "--omit=dev", "--offline=false", "--json"])
     expect(check.output).toEqual({ format: "json" })
     const report = {
       vulnerabilities: {
@@ -532,8 +544,10 @@ describe("the securityDeps preset with a registry", () => {
     )
     // The registry sits outside the default folder, so the next step names its folder.
     const folder = path.dirname(registryPath).replaceAll("\\", "/")
+    // A temp folder with a character the shell treats specially, such as Windows' short-name `~`, is quoted.
+    const word = /^[\w./:=@%+,-]+$/.test(folder) ? folder : `'${folder}'`
     expect(first.fix).toEqual({
-      command: `npx repo-contract except 'security-deps:tar@<6.2.1#unknown' --dir ${folder}`,
+      command: `npx repo-contract except 'security-deps:tar@<6.2.1#unknown' --dir ${word}`,
     })
     const written = JSON.parse(await readFile(registryPath, "utf8")) as {
       exceptions: SecurityDepsExceptionRecord[]
@@ -562,7 +576,7 @@ describe("the securityDeps preset with a registry", () => {
     const { mkdir, writeFile } = await import("node:fs/promises")
     await mkdir(path.dirname(registryPath), { recursive: true })
     await writeFile(registryPath, "{ not json")
-    const result = await securityDeps({ registry: registryPath }).policy(
+    const result = await createSecurityDepsCheck({ registry: registryPath }).policy(
       audit({ vulnerabilities: {} }),
     )
     expect(result.outcome).toBe("fail")
@@ -571,7 +585,7 @@ describe("the securityDeps preset with a registry", () => {
   })
 
   it("fails before touching the registry when the audit did not run", async () => {
-    const check = securityDeps({ registry: registryPath })
+    const check = createSecurityDepsCheck({ registry: registryPath })
     const cases = [
       [
         fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "x" } })),
@@ -587,7 +601,7 @@ describe("the securityDeps preset with a registry", () => {
   })
 
   it("fails when npm audit terminated abnormally", async () => {
-    const result = await securityDeps({ registry: registryPath }).policy(
+    const result = await createSecurityDepsCheck({ registry: registryPath }).policy(
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
     )
     expect(result.outcome).toBe("fail")
@@ -597,13 +611,13 @@ describe("the securityDeps preset with a registry", () => {
 describe("remediationFrames", () => {
   it("rejects a value that is not an object with the exact message", () => {
     expect(() => remediationFrames(null)).toThrow(
-      new TypeError("securityDeps: remediationDays must be an object, got null."),
+      new TypeError("createSecurityDepsCheck: remediationDays must be an object, got null."),
     )
     expect(() => remediationFrames("x")).toThrow(
-      new TypeError('securityDeps: remediationDays must be an object, got "x".'),
+      new TypeError('createSecurityDepsCheck: remediationDays must be an object, got "x".'),
     )
     expect(() => remediationFrames([7])).toThrow(
-      new TypeError("securityDeps: remediationDays must be an object, got [7]."),
+      new TypeError("createSecurityDepsCheck: remediationDays must be an object, got [7]."),
     )
   })
 
@@ -657,12 +671,12 @@ describe("record validation, each field on its own", () => {
     const f = finding("tar", "high")
     const { id, justification, ...raw } = { ...complete(f), ...change }
     const errors: string[] = []
-    const record = SECURITY_DEPS_EXCEPTION_SCHEMA.validateRecord(
-      { id, version: 2, justification },
+    const record = SECURITY_DEPS_EXCEPTION_SCHEMA.validateRecord({
+      core: { id, version: 2, justification },
       raw,
-      0,
+      index: 0,
       errors,
-    )
+    })
     expect(record).toBeUndefined()
     return errors
   }

@@ -67,7 +67,7 @@ describe("evaluateGitHubActionsPolicy", () => {
       evidence: { ok: false, error: "actionlint could not be started: spawn ENOENT" },
     })
     expect(result.outcome).toBe("fail")
-    expect(result.rationale).toContain("actionlint could not be evaluated")
+    expect(result.rationale).toContain("could not be evaluated")
     expect(result.rationale).toContain("spawn ENOENT")
   })
 })

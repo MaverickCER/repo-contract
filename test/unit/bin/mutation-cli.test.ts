@@ -9,17 +9,23 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import {
   CAUGHT_ALONE,
+  getFileTimingsMs,
+  getShardWeightsMs,
   MUTATION_USAGE,
   parseMutationArgs,
   runMutation,
 } from "../../../bin/mutation-cli.mjs"
 import * as affected from "../../../src/affected/index.js"
 import * as helpers from "../../../src/helpers/index.js"
+import { createHiddenMembers, runWithPollutedPrototype } from "../../helpers/polluted-prototype.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
+import { assertScratchDir } from "../../helpers/scratch-dir.js"
 
 const root = mkdtempSync(path.join(tmpdir(), "rc-mutation-cli-"))
 afterAll(() => {
@@ -41,6 +47,7 @@ let projects = 0
  * @returns the project directory.
  */
 function project(files: Record<string, string>, config: object | null = CONFIG): string {
+  assertScratchDir(root)
   projects += 1
   const dir = path.join(root, `p${String(projects)}`)
   for (const [file, text] of Object.entries({
@@ -157,9 +164,9 @@ async function invoke(
       return Promise.resolve({ exitCode: behaviour(args, options.cwd) })
     },
     // `--cached` asks what git tracks: nothing, unless a test says otherwise.
-    git: (args: readonly string[]) =>
+    runGit: (args: readonly string[]) =>
       Promise.resolve(args.includes("--cached") ? "" : listing(dir)),
-    now: () => new Date("2026-11-16T12:00:00Z"),
+    getNow: () => Date.parse("2026-11-16T12:00:00Z"),
     ...extra,
   })
   const out = stdout.join("")
@@ -231,6 +238,14 @@ describe("parseMutationArgs", () => {
       ["run", "--report", "r.json", "--shard", "1/2"],
       { kind: "error", message: "options '--report' and '--shard' cannot be used together" },
     ],
+    [
+      ["run", "--shard-timings", "t.json"],
+      { kind: "error", message: "option '--shard-timings' needs '--shard'" },
+    ],
+    [
+      ["plan", "--shard-timings", "t.json"],
+      { kind: "error", message: "unknown option '--shard-timings'" },
+    ],
   ])("parses %j", (argv, expected) => {
     expect(parseMutationArgs(argv)).toEqual(expected)
   })
@@ -277,6 +292,12 @@ describe("parseMutationArgs", () => {
         cwd: "pkg",
       },
     })
+  })
+
+  it("reads --shard-timings with --shard", () => {
+    expect(parseMutationArgs(["run", "--shard", "1/2", "--shard-timings", "t.json"])).toMatchObject(
+      { kind: "run", options: { shard: "1/2", shardTimings: "t.json" } },
+    )
   })
 
   it("reads --mutate= as an empty list", () => {
@@ -451,6 +472,154 @@ describe("repo-contract mutation run", () => {
     expect(readFileSync(path.join(dir, "build/keep.txt"), "utf8")).toBe("keep")
   })
 
+  it("removes an earlier run's sandbox before Stryker starts, so the run is cold", async () => {
+    const dir = project({ ...SOURCES, ".stryker-tmp/sandbox-1/x": "x" })
+    let sandboxAtStart: boolean | undefined
+    await invoke(dir, ["run", "--json"], (args, cwd) => {
+      sandboxAtStart = existsSync(path.join(cwd, ".stryker-tmp"))
+      return writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] }))(args, cwd)
+    })
+    expect(sandboxAtStart).toBe(false)
+  })
+
+  it("never judges an earlier run's report when Stryker writes none, as when its first test run times out", async () => {
+    const dir = project({ ...SOURCES, [REPORT]: '{"files":{}}' })
+    const result = await invoke(dir, ["run", "--json"], () => 1)
+    expect(result.code).toBe(1)
+    expect(existsSync(path.join(dir, REPORT))).toBe(false)
+    expect(result.json()).toMatchObject({ state: "error", exitCode: 1 })
+  })
+
+  describe("survivors that ran no tests", () => {
+    /**
+     * @param dir - the project.
+     * @param tests - testsCompleted for each Survived mutant in src/a.ts.
+     * @returns a behaviour writing a report with those survivors and one killed mutant.
+     */
+    const survivors =
+      (dir: string, tests: readonly number[]): Behaviour =>
+      (args, cwd) => {
+        const report = reportFor(dir, { "src/a.ts": [...tests.map(() => "Survived"), "Killed"] })
+        const [entry] = Object.values(report.files)
+        for (const [index, count] of tests.entries()) {
+          const mutant = entry?.mutants[index]
+          if (mutant !== undefined) mutant.testsCompleted = count
+        }
+        return writes(dir, report, 1)(args, cwd)
+      }
+
+    it("names each survivor that ran no tests on stderr, since the runner, not the tests, may have failed", async () => {
+      const dir = project(SOURCES)
+      const result = await invoke(dir, ["run", "--json"], survivors(dir, [0, 3, 0]))
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain(
+        "[mutation] 2 survived mutant(s) ran no tests, so the test runner may have failed rather than the tests: src/a.ts:1:1, src/a.ts:3:1. Run them again alone with VITEST_MAX_WORKERS unset or 1 before counting them.\n",
+      )
+    })
+
+    it("lists the first 10 and counts the rest", async () => {
+      const dir = project(SOURCES)
+      const result = await invoke(dir, ["run", "--json"], survivors(dir, Array(12).fill(0)))
+      expect(result.stderr).toContain(
+        "[mutation] 12 survived mutant(s) ran no tests, so the test runner may have failed rather than the tests: src/a.ts:1:1, src/a.ts:2:1, src/a.ts:3:1, src/a.ts:4:1, src/a.ts:5:1, src/a.ts:6:1, src/a.ts:7:1, src/a.ts:8:1, src/a.ts:9:1, src/a.ts:10:1 and 2 more.",
+      )
+    })
+
+    it("names exactly 10 with no count of the rest", async () => {
+      const dir = project(SOURCES)
+      const result = await invoke(dir, ["run", "--json"], survivors(dir, Array(10).fill(0)))
+      expect(result.stderr).toContain("src/a.ts:10:1. Run them again alone")
+    })
+
+    it("names just the file of a survivor whose report gives no location", async () => {
+      const dir = project(SOURCES)
+      const result = await invoke(dir, ["run", "--json"], (args, cwd) => {
+        const report = reportFor(dir, { "src/a.ts": ["Survived"] })
+        for (const entry of Object.values(report.files)) {
+          for (const mutant of entry.mutants) {
+            mutant.testsCompleted = 0
+            delete (mutant as { location?: unknown }).location
+          }
+        }
+        return writes(dir, report, 1)(args, cwd)
+      })
+      expect(result.stderr).toContain("rather than the tests: src/a.ts. Run them again alone")
+    })
+
+    it("skips a file whose report holds no mutant list", async () => {
+      const dir = project(SOURCES)
+      const result = await invoke(dir, ["run", "--json"], (args, cwd) => {
+        const report = reportFor(dir, { "src/a.ts": ["Killed"] })
+        for (const entry of Object.values(report.files)) {
+          ;(entry as { mutants: unknown }).mutants = "none"
+        }
+        return writes(dir, report, 1)(args, cwd)
+      })
+      expect(result.stderr).not.toContain("ran no tests")
+    })
+
+    it("says nothing when every survivor ran tests, or a report gives no count", async () => {
+      const dir = project(SOURCES)
+      const ran = await invoke(dir, ["run", "--json"], survivors(dir, [2, 1]))
+      expect(ran.stderr).not.toContain("ran no tests")
+      const uncounted = await invoke(dir, ["run", "--json"], (args, cwd) => {
+        const report = reportFor(dir, { "src/a.ts": ["Survived"] })
+        for (const entry of Object.values(report.files)) {
+          for (const mutant of entry.mutants) delete mutant.testsCompleted
+        }
+        return writes(dir, report, 1)(args, cwd)
+      })
+      expect(uncounted.stderr).not.toContain("ran no tests")
+    })
+  })
+
+  describe("VITEST_MAX_WORKERS", () => {
+    /**
+     * @param env - the environment the run sees.
+     * @returns the stderr and the environment each Stryker call was given.
+     */
+    async function runWith(env: Record<string, string | undefined>) {
+      const dir = project(SOURCES)
+      const given: (Record<string, string> | undefined)[] = []
+      let first = true
+      const result = await invoke(dir, ["run", "--json"], () => 0, {
+        env,
+        stryker: (
+          args: readonly string[],
+          options: { cwd: string; quiet: boolean; env?: Record<string, string> },
+        ) => {
+          given.push(options.env)
+          const status = first ? "Timeout" : "Killed"
+          first = false
+          writes(dir, reportFor(dir, { "src/a.ts": [status] }))(args, options.cwd)
+          return Promise.resolve({ exitCode: 0 })
+        },
+      })
+      return { stderr: result.stderr, given, code: result.code }
+    }
+
+    it.each([[{}], [{ VITEST_MAX_WORKERS: "" }], [{ VITEST_MAX_WORKERS: "1" }]])(
+      "is left alone when unset or 1: %j",
+      async (env) => {
+        const { stderr, given } = await runWith(env)
+        expect(given).toEqual([undefined, undefined])
+        expect(stderr).not.toContain("VITEST_MAX_WORKERS")
+      },
+    )
+
+    it.each(["4", "50%", "0", "many"])(
+      "runs Stryker, and each timed-out mutant again, with 1 worker in place of %j, and says so",
+      async (value) => {
+        const { stderr, given, code } = await runWith({ VITEST_MAX_WORKERS: value })
+        expect(code).toBe(0)
+        expect(given).toEqual([{ VITEST_MAX_WORKERS: "1" }, { VITEST_MAX_WORKERS: "1" }])
+        expect(stderr).toContain(
+          `[mutation] VITEST_MAX_WORKERS is ${JSON.stringify(value)}: Stryker runs with 1 Vitest worker. With more, Stryker's Vitest runner can run no tests for a mutant and record it as survived.\n`,
+        )
+      },
+    )
+  })
+
   it("prints an error report when Stryker writes no report or cannot start", async () => {
     const dir = project(SOURCES)
     const silent = await invoke(dir, ["run", "--json"], () => 1)
@@ -458,7 +627,19 @@ describe("repo-contract mutation run", () => {
     expect(silent.json()).toMatchObject({
       state: "error",
       exitCode: 1,
-      message: `Stryker exited 1 without writing ${REPORT}. Its output is above, on stderr.`,
+      message: `Stryker exited 1 without writing ${REPORT}, and printed nothing.`,
+    })
+    const said = await invoke(dir, ["run", "--json"], () => 1, {
+      stryker: () =>
+        Promise.resolve({
+          exitCode: 1,
+          output: "Error: There were failed tests in the initial test run.\n",
+        }),
+    })
+    expect(said.json()).toMatchObject({
+      state: "error",
+      exitCode: 1,
+      message: `Stryker exited 1 without writing ${REPORT}. The end of its output:\nError: There were failed tests in the initial test run.\n`,
     })
     const missing = await invoke(dir, ["run", "--json"], () => 0, {
       stryker: () => Promise.resolve({ exitCode: null, error: "spawn stryker ENOENT" }),
@@ -467,8 +648,7 @@ describe("repo-contract mutation run", () => {
     expect(missing.json()).toMatchObject({
       state: "error",
       exitCode: null,
-      message:
-        "Stryker could not start (spawn stryker ENOENT). Install @stryker-mutator/core as a development dependency.",
+      message: "Stryker could not start: spawn stryker ENOENT",
     })
   })
 
@@ -493,7 +673,7 @@ describe("repo-contract mutation run", () => {
   it("run --shard i/n mutates one slice planned by size", async () => {
     const dir = project({ ...SOURCES, "src/big.ts": "x".repeat(70_000) })
     const plan = (await invoke(dir, ["plan", "--json"])).json() as { shards: string[][] }
-    for (const [index, files] of plan.shards.entries()) {
+    for (const [index, files] of expectNonEmpty(plan.shards.entries(), "plan.shards.entries()")) {
       const spec = `${String(index + 1)}/${String(plan.shards.length)}`
       const result = await invoke(
         dir,
@@ -506,6 +686,114 @@ describe("repo-contract mutation run", () => {
         `Stryker ran shard ${spec} cold: ${String(files.length)} file(s).`,
       )
     }
+  })
+
+  describe("--shard-timings", () => {
+    /**
+     * @param durations - each file's mutant durations, or a non-list for a file's mutants.
+     * @returns a Stryker report holding them.
+     */
+    const timed = (durations: Record<string, readonly unknown[] | string>) => ({
+      files: Object.fromEntries(
+        Object.entries(durations).map(([file, list]) => [
+          file,
+          { mutants: typeof list === "string" ? list : list.map((duration) => ({ duration })) },
+        ]),
+      ),
+    })
+
+    it("sums each file's mutant durations, skipping one without a number", () => {
+      expect(
+        getFileTimingsMs(
+          timed({ "a.ts": [100, 20.5, undefined, Number.NaN, "7", Infinity], "b.ts": [] }),
+        ),
+      ).toEqual({ "a.ts": 120.5, "b.ts": 0 })
+    })
+
+    it("leaves out a file with no mutant list, so it weighs the mean", () => {
+      expect(getFileTimingsMs(timed({ "a.ts": [5], "b.ts": "none" }))).toEqual({ "a.ts": 5 })
+    })
+
+    it("weighs a measured file by its time and an unmeasured one by its size at the measured rate", () => {
+      const sizes = [
+        { path: "a.ts", bytes: 100 },
+        { path: "b.ts", bytes: 300 },
+        { path: "new.ts", bytes: 50 },
+      ]
+      // 800 ms over 400 measured bytes is 2 ms a byte, so new.ts's 50 bytes weigh 100 ms.
+      expect(getShardWeightsMs(sizes, { "a.ts": 500, "b.ts": 300, "gone.ts": 9 })).toEqual({
+        "a.ts": 500,
+        "b.ts": 300,
+        "new.ts": 100,
+      })
+    })
+
+    it("leaves an unmeasured file to the mean when no measured file has bytes", () => {
+      const sizes = [
+        { path: "empty.ts", bytes: 0 },
+        { path: "new.ts", bytes: 50 },
+      ]
+      expect(getShardWeightsMs(sizes, { "empty.ts": 40 })).toEqual({ "empty.ts": 40 })
+      expect(getShardWeightsMs(sizes, {})).toEqual({})
+    })
+
+    it("leaves out a null file entry and adds nothing for a null mutant", () => {
+      const report = { files: { "a.ts": null, "b.ts": { mutants: [null, { duration: 4 }] } } }
+      expect(getFileTimingsMs(report)).toEqual({ "b.ts": 4 })
+    })
+
+    it.each([[undefined], [null], [{}], [{ files: null }], [{ files: [] }], [{ files: "x" }]])(
+      "finds no timings in %j",
+      (report) => {
+        expect(getFileTimingsMs(report)).toBeUndefined()
+      },
+    )
+
+    it("cuts the slices by the report's times instead of file size", async () => {
+      const dir = project({
+        ...SOURCES,
+        "last.json": JSON.stringify(timed({ "src/a.ts": [900, 100], "src/b.ts": [10] })),
+      })
+      const bySize = await invoke(
+        dir,
+        ["run", "--json", "--shard", "1/2"],
+        writes(dir, reportFor(dir, { "src/c.ts": ["Killed"] })),
+      )
+      expect(mutateArg(bySize.calls[0])).toBe("src/c.ts")
+      // a weighs 1000 ms (38 bytes) and b 10 ms (72 bytes). c, not in the report, weighs its 162
+      // bytes at their 1010 ms per 110 bytes: about 1487 ms, so it outweighs a and goes alone.
+      for (const [spec, files] of [
+        ["1/2", "src/c.ts"],
+        ["2/2", "src/a.ts,src/b.ts"],
+      ] as const) {
+        const result = await invoke(
+          dir,
+          ["run", "--json", "--shard", spec, "--shard-timings", "last.json"],
+          writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
+        )
+        expect(mutateArg(result.calls[0])).toBe(files)
+      }
+    })
+
+    it("refuses a timings file that is not a Stryker report, before Stryker starts", async () => {
+      const dir = project({ ...SOURCES, "notes.json": '{"files": []}' })
+      for (const file of ["notes.json", "missing.json"]) {
+        const result = await invoke(dir, [
+          "run",
+          "--json",
+          "--shard",
+          "1/2",
+          "--shard-timings",
+          file,
+        ])
+        expect(result.code).toBe(1)
+        expect(result.calls).toEqual([])
+        expect(result.json()).toMatchObject({
+          state: "error",
+          message: `--shard-timings ${file} is not a Stryker JSON report: it is missing, is not JSON, or holds no files.`,
+        })
+      }
+    })
   })
 
   it("refuses a shard count above the number of files", async () => {
@@ -575,7 +863,7 @@ describe("repo-contract mutation run: the Vitest 5 runner patch", () => {
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
     )
     expect(result.code).toBe(0)
-    for (const file of runnerFiles) {
+    for (const file of expectNonEmpty(runnerFiles, "runnerFiles")) {
       expect(readFileSync(path.join(dir, file), "utf8")).toBe(
         "const name = nameParts.join(' > ').trim()\n",
       )
@@ -636,7 +924,8 @@ describe("repo-contract mutation run: the Vitest 5 runner patch", () => {
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
     )
     expect(result.code).toBe(0)
-    for (const file of runnerFiles) expect(readFileSync(path.join(dir, file), "utf8")).toBe(LEGACY)
+    for (const file of expectNonEmpty(runnerFiles, "runnerFiles"))
+      expect(readFileSync(path.join(dir, file), "utf8")).toBe(LEGACY)
     expect(result.stderr).toBe(
       "[mutation] --no-patch-vitest-runner: @stryker-mutator/vitest-runner is left as installed. On Vitest 5, a runner without the stryker-js#6210 fix runs 0 tests per mutant.\n",
     )
@@ -718,7 +1007,8 @@ describe("repo-contract mutation run: a path it deletes outside the project", ()
     expect(result.json().message).toBe(
       `stryker.config.json sets ${setting} to ${JSON.stringify(chosen)}. It must be a relative path inside the project, because the run deletes it. Nothing was run or deleted.`,
     )
-    for (const canary of canaries) expect(readFileSync(canary, "utf8")).toBe("alive")
+    for (const canary of expectNonEmpty(canaries, "canaries"))
+      expect(readFileSync(canary, "utf8")).toBe("alive")
   })
 
   // A setting can point the run's recursive delete at work the run did not make: source, tests
@@ -744,12 +1034,12 @@ describe("repo-contract mutation run: a path it deletes outside the project", ()
       setting === "jsonReporter" ? { jsonReporter: { fileName: value } } : { [setting]: value }
     writeFileSync(path.join(dir, "stryker.config.json"), JSON.stringify({ ...CONFIG, ...config }))
     const tracked = ["src/a.ts", "tracked/a.json"]
-    const git = (args: readonly string[]) => {
+    const runGit = (args: readonly string[]) => {
       if (args[0] !== "ls-files") return Promise.resolve(undefined)
       return Promise.resolve(args.includes("--cached") ? tracked.join("\0") : listing(dir))
     }
 
-    const result = await invoke(dir, ["run", "--json"], () => 1, { git })
+    const result = await invoke(dir, ["run", "--json"], () => 1, { runGit })
 
     expect(result.calls).toEqual([])
     expect(result.json()).toMatchObject({ state: "error" })
@@ -785,7 +1075,7 @@ describe("repo-contract mutation run: a path it deletes outside the project", ()
       setting === "jsonReporter" ? { jsonReporter: { fileName: value } } : { [setting]: value }
     writeFileSync(path.join(dir, "stryker.config.json"), JSON.stringify({ ...CONFIG, ...config }))
     const tracked = ["package.json", "src/a.ts", "src/notes.txt", "gitlink"]
-    const git = (args: readonly string[]) =>
+    const runGit = (args: readonly string[]) =>
       Promise.resolve(
         args[0] !== "ls-files"
           ? undefined
@@ -794,10 +1084,15 @@ describe("repo-contract mutation run: a path it deletes outside the project", ()
             : listing(dir),
       )
     // The fake disk ignores case only where the real one does; where it does not, the variant
-    // names no file and there is nothing to delete.
-    if (!existsSync(path.join(dir, value))) return
+    // names no file and there is nothing to delete. That row still asserts its premise: the value
+    // differs only by case from a file that exists, so a misspelled row cannot pass unchecked.
+    if (!existsSync(path.join(dir, value))) {
+      expect(value.toLowerCase()).not.toBe(value)
+      expect(existsSync(path.join(dir, value.toLowerCase()))).toBe(true)
+      return
+    }
 
-    const result = await invoke(dir, ["run", "--json"], () => 1, { git })
+    const result = await invoke(dir, ["run", "--json"], () => 1, { runGit })
 
     expect(result.calls).toEqual([])
     expect(String(result.json().message)).toContain(reason)
@@ -827,7 +1122,8 @@ describe("repo-contract mutation run: a path it deletes outside the project", ()
     expect(result.json()).toMatchObject({ state: "ran", exitCode: 0 })
     expect(existsSync(path.join(dir, "build/tmp"))).toBe(false)
     expect(existsSync(path.join(dir, "build/incremental.json"))).toBe(false)
-    for (const canary of canaries) expect(readFileSync(canary, "utf8")).toBe("alive")
+    for (const canary of expectNonEmpty(canaries, "canaries"))
+      expect(readFileSync(canary, "utf8")).toBe("alive")
   })
 })
 
@@ -1150,14 +1446,13 @@ describe("repo-contract mutation run: cache", () => {
       dir,
       ["run", "--json", "--cache", "read-write"],
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
-      { git: () => Promise.resolve(undefined) },
+      { runGit: () => Promise.resolve(undefined) },
     )
     expect(result.json()).toMatchObject({ state: "ran", inputs: null })
     expect(result.stderr).toContain("the cache is off for this run: git cannot list the files")
   })
 })
 
-const repository = path.resolve(__dirname, "../../..")
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const parseError = (text: string) => {
   try {
@@ -1308,18 +1603,50 @@ describe("repo-contract mutation: the Stryker config", () => {
 describe("repo-contract mutation run: endings", () => {
   const sandboxed = () => project({ ...SOURCES, ".stryker-tmp/sandbox-1/x": "x" })
 
+  // The run removes an earlier sandbox before Stryker starts, so each of these has Stryker make its
+  // own, as a real run does, for the removal after it to find.
+  const makeSandbox = (dir: string) => {
+    mkdirSync(path.join(dir, ".stryker-tmp", "sandbox-2"), { recursive: true })
+    writeFileSync(path.join(dir, ".stryker-tmp", "sandbox-2", "x"), "x")
+  }
+
   it("removes the sandbox when Stryker cannot start", async () => {
     const dir = sandboxed()
     await invoke(dir, ["run", "--json"], () => 0, {
-      stryker: () => Promise.resolve({ exitCode: null, error: "spawn stryker ENOENT" }),
+      stryker: () => {
+        makeSandbox(dir)
+        return Promise.resolve({ exitCode: null, error: "spawn stryker ENOENT" })
+      },
     })
     expect(existsSync(path.join(dir, ".stryker-tmp"))).toBe(false)
   })
 
   it("removes the sandbox when Stryker writes no report", async () => {
     const dir = sandboxed()
-    await invoke(dir, ["run", "--json"], () => 1)
+    await invoke(dir, ["run", "--json"], () => {
+      makeSandbox(dir)
+      return 1
+    })
     expect(existsSync(path.join(dir, ".stryker-tmp"))).toBe(false)
+  })
+
+  it("removes the sandbox Stryker made during a run that wrote its report", async () => {
+    const dir = project(SOURCES)
+    await invoke(dir, ["run", "--json"], (args, cwd) => {
+      makeSandbox(dir)
+      return writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] }))(args, cwd)
+    })
+    expect(existsSync(path.join(dir, ".stryker-tmp"))).toBe(false)
+  })
+
+  it("says Stryker printed nothing when its output is empty", async () => {
+    const dir = project(SOURCES)
+    const result = await invoke(dir, ["run", "--json"], () => 1, {
+      stryker: () => Promise.resolve({ exitCode: 1, output: "" }),
+    })
+    expect(result.json().message).toBe(
+      `Stryker exited 1 without writing ${REPORT}, and printed nothing.`,
+    )
   })
 
   it("says how many files a --mutate run covered", async () => {
@@ -1431,10 +1758,20 @@ describe("repo-contract mutation run --report: what a report must hold", () => {
   })
 
   describe("with Stryker's own instrumenter", () => {
-    // The project borrows this repository's node_modules, where the instrumenter is installed.
+    // The project borrows the node_modules folder the instrumenter resolves from, not
+    // `<repository>/node_modules`: under Stryker the tests run in a sandbox whose node_modules may
+    // be absent (Stryker links it only when the project's is a real folder).
+    const instrumenterEntry = createRequire(import.meta.url).resolve(
+      "@stryker-mutator/instrumenter",
+    )
+    const marker = `${path.sep}node_modules${path.sep}`
+    const nodeModules = instrumenterEntry.slice(
+      0,
+      instrumenterEntry.lastIndexOf(marker) + marker.length - 1,
+    )
     const withInstrumenter = (files: Record<string, string>) => {
       const dir = project(files)
-      symlinkSync(path.join(repository, "node_modules"), path.join(dir, "node_modules"))
+      symlinkSync(nodeModules, path.join(dir, "node_modules"))
       return dir
     }
     const TS = {
@@ -1588,9 +1925,9 @@ describe("repo-contract mutation run: the cache key", () => {
     const stored: { durationMs: number }[] = []
     const engine = {
       ...affected,
-      cacheKey: (input: KeyInput & { check: string }) => {
+      computeCacheKey: (input: KeyInput & { check: string }) => {
         keys.push(input)
-        return affected.cacheKey(input)
+        return affected.computeCacheKey(input)
       },
       createCache: (options: Parameters<typeof affected.createCache>[0]) => {
         const cache = affected.createCache(options)
@@ -1614,7 +1951,7 @@ describe("repo-contract mutation run: the cache key", () => {
       ["run", "--json", "--cache", "read-write"],
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
       {
-        git: (args: string[], at: string) => {
+        runGit: (args: string[], at: string) => {
           asked.push([args, at])
           return Promise.resolve(listing(dir))
         },
@@ -1627,16 +1964,63 @@ describe("repo-contract mutation run: the cache key", () => {
     ])
   })
 
-  it("runs without the cache when git fails", async () => {
+  // The cache's git listing failing must turn the cache off, never replay a result: Stryker runs once, over everything.
+  // An overflow on the listing the delete guard reads refuses the run instead (see "refuses to run, deleting nothing").
+  it.each([
+    ["git is missing (ENOENT)", () => true, "ENOENT"],
+    [
+      "the cache's listing overflows the buffer",
+      (args: readonly string[]) => args.includes("-co"),
+      "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+    ],
+  ])("runs without the cache, skipping nothing, when %s", async (_name, failing, code) => {
     const dir = project(SOURCES)
     const result = await invoke(
       dir,
       ["run", "--json", "--cache", "read-write"],
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
-      { git: () => Promise.reject(new Error("not a git repository")) },
+      // The production runner rejects only when git cannot run: missing (ENOENT) or output past the buffer.
+      {
+        runGit: (args: readonly string[]) =>
+          failing(args)
+            ? Promise.reject(Object.assign(new Error(`git failed: ${code}`), { code }))
+            : Promise.resolve(args[0] === "ls-files" ? "" : undefined),
+      },
     )
     expect(result.json()).toMatchObject({ state: "ran", inputs: null })
     expect(result.stderr).toContain("the cache is off for this run")
+    expect(result.calls).toHaveLength(1)
+  })
+
+  it("refuses to run, deleting nothing, when git cannot list what it tracks for a reason other than being missing", async () => {
+    const dir = project(SOURCES)
+    const overflow = Object.assign(new Error("stdout maxBuffer length exceeded"), {
+      code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+    })
+    const result = await invoke(dir, ["run", "--json"], () => 1, {
+      runGit: () => Promise.reject(overflow),
+    })
+    expect(result.calls).toEqual([])
+    expect(result.json()).toMatchObject({ state: "error" })
+    expect(String(result.json().message)).toContain(
+      "git could not list the files it tracks (ERR_CHILD_PROCESS_STDIO_MAXBUFFER)",
+    )
+    for (const file of Object.keys(SOURCES)) expect(existsSync(path.join(dir, file))).toBe(true)
+  })
+
+  it("does not take a polluted Object.prototype.code as git being missing", async () => {
+    const dir = project(SOURCES)
+    const outcome = await runWithPollutedPrototype(createHiddenMembers("code", "ENOENT"), () =>
+      invoke(dir, ["run", "--json"], () => 1, {
+        runGit: () => Promise.reject(new Error("stdout maxBuffer length exceeded")),
+      }),
+    )
+    expect(outcome.ok).toBe(true)
+    const result = outcome.ok ? outcome.value : undefined
+    expect(result?.calls).toEqual([])
+    expect(String(result?.json().message)).toContain(
+      "git could not list the files it tracks (UNKNOWN)",
+    )
   })
 
   it("keys on the listed sources, the config, the restriction and Node.js, never on output", async () => {
@@ -1661,7 +2045,7 @@ describe("repo-contract mutation run: the cache key", () => {
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
       {
         affected: engine,
-        git: () => Promise.resolve(listed),
+        runGit: () => Promise.resolve(listed),
       },
     )
     expect(keys).toHaveLength(1)
@@ -1953,14 +2337,14 @@ describe("repo-contract mutation run: what it refuses to delete", () => {
 
   it("does not take a differently spelled name for a tracked file", async () => {
     const dir = projectWith({}, { incrementalFile: "ss.json" })
-    const git = (args: readonly string[]) =>
+    const runGit = (args: readonly string[]) =>
       Promise.resolve(args.includes("--cached") ? "\u00DF.json\0" : listing(dir))
 
     const result = await invoke(
       dir,
       ["run", "--json"],
       writes(dir, reportFor(dir, { "src/a.ts": ["Killed"] })),
-      { git },
+      { runGit },
     )
 
     expect(result.json()).toMatchObject({ state: "ran", exitCode: 0 })
@@ -1989,13 +2373,13 @@ describe("repo-contract mutation run: what it refuses to delete", () => {
         )
         const outside = mkdtempSync(path.join(root, "outside-"))
         writeFileSync(path.join(outside, "stryker.json"), "precious")
-        const git = changingGit(() => {
+        const runGit = changingGit(() => {
           rmSync(path.join(dir, "inc"), { recursive: true })
           symlinkSync(outside, path.join(dir, "inc"), "dir")
         })
 
         const result = await invoke(dir, ["run", "--json", "--cache", "read-write"], () => 1, {
-          git,
+          runGit,
         })
 
         expect(result.calls).toEqual([])
@@ -2008,11 +2392,13 @@ describe("repo-contract mutation run: what it refuses to delete", () => {
 
     it("refuses to delete a file that stopped being a Stryker report", async () => {
       const dir = projectWith({ "inc.json": "{}" }, { incrementalFile: "inc.json" })
-      const git = changingGit(() => {
+      const runGit = changingGit(() => {
         writeFileSync(path.join(dir, "inc.json"), "precious")
       })
 
-      const result = await invoke(dir, ["run", "--json", "--cache", "read-write"], () => 1, { git })
+      const result = await invoke(dir, ["run", "--json", "--cache", "read-write"], () => 1, {
+        runGit,
+      })
 
       expect(result.calls).toEqual([])
       expect(result.json().message).toBe(

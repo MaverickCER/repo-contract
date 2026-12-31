@@ -5,7 +5,7 @@
 //
 // Run from the `setup` npm script (`npm run setup`, one command after
 // `npm install` in a fresh clone; see
-// specs/decisions/0009-conventional-commits-versioning-and-local-gates.md). It is
+// specs/tooling.md). It is
 // deliberately NOT an npm lifecycle hook (`prepare` etc.). The published package
 // ships with no install scripts at all, so consumers' `npm install` never runs
 // this.
@@ -25,7 +25,7 @@ import path from "node:path"
 
 const HOOKS_PATH = ".githooks"
 
-function gitConfigGet(key) {
+function readGitConfig(key) {
   try {
     return execFileSync("git", ["config", "--local", "--get", key], { encoding: "utf8" }).trim()
   } catch {
@@ -34,7 +34,7 @@ function gitConfigGet(key) {
   }
 }
 
-function gitConfigSet(key, value) {
+function writeGitConfig(key, value) {
   try {
     execFileSync("git", ["config", "--local", key, value])
     return true
@@ -55,14 +55,14 @@ function gitConfigSet(key, value) {
  * @param value - The value this repository wants.
  * @param hint - How a contributor would opt in manually, shown when their value is left alone.
  */
-function wire(key, value, hint) {
-  const current = gitConfigGet(key)
+function setHookConfig(key, value, hint) {
+  const current = readGitConfig(key)
   if (current === value) return `${key} already set`
   if (current !== "") {
     console.warn(`[install-hooks] ${key} is set to '${current}'; leaving it. ${hint}`)
     return `${key} left as contributor's own`
   }
-  return gitConfigSet(key, value) ? `${key} = ${value}` : `${key} could not be set`
+  return writeGitConfig(key, value) ? `${key} = ${value}` : `${key} could not be set`
 }
 
 if (process.env.CI) {
@@ -85,8 +85,12 @@ const repoRoot = process.cwd()
 const commitTemplate = path.join(repoRoot, ".gitmessage")
 
 const results = [
-  wire("core.hooksPath", HOOKS_PATH, `Run 'git config core.hooksPath ${HOOKS_PATH}' to use them.`),
-  wire(
+  setHookConfig(
+    "core.hooksPath",
+    HOOKS_PATH,
+    `Run 'git config core.hooksPath ${HOOKS_PATH}' to use them.`,
+  ),
+  setHookConfig(
     "commit.template",
     commitTemplate,
     `Run 'git config commit.template ${commitTemplate}' to use it.`,

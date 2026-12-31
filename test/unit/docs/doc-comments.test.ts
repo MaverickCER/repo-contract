@@ -1,7 +1,12 @@
 import path from "node:path"
-import * as ts from "typescript"
 import { describe, expect, it } from "vitest"
-import { docExamples, docGaps, ENTRIES, publicExports, ROOT } from "../../helpers/doc-comments.js"
+import { compileVirtual } from "../../helpers/compile-virtual.js"
+import {
+  listDocExamples,
+  listDocGaps,
+  listPublicExports,
+  ROOT,
+} from "../../helpers/doc-comments.js"
 
 /**
  * The hover a developer reads is the doc comment, so every public export carries one: a summary, `@returns` for a
@@ -12,16 +17,16 @@ describe("public doc comments", () => {
   it("give every public export a summary, a function its @returns and @example, a setting its default", () => {
     const seen = new Set<string>()
     const gaps: string[] = []
-    for (const item of publicExports().exports) {
+    for (const item of listPublicExports().exports) {
       if (seen.has(item.name)) continue
       seen.add(item.name)
-      for (const gap of docGaps(item)) gaps.push(`${item.file} ${item.name}: ${gap}`)
+      for (const gap of listDocGaps(item)) gaps.push(`${item.file} ${item.name}: ${gap}`)
     }
     expect(gaps).toEqual([])
   })
 
   it("compile every TypeScript @example against the package's types", () => {
-    const examples = docExamples().filter((example) =>
+    const examples = listDocExamples().filter((example) =>
       ["ts", "typescript", ""].includes(example.language),
     )
     expect(examples.length).toBeGreaterThan(0)
@@ -32,42 +37,12 @@ describe("public doc comments", () => {
         `${example.code}\nexport {}\n`,
       ]),
     )
-    const read = ts.readConfigFile(path.join(ROOT, "tsconfig.json"), (file) =>
-      ts.sys.readFile(file),
+    // Many examples import the repository's config, as a runner does; this stands in for it, typed.
+    virtual.set(
+      path.join(folder, "repo-contract.config.mts"),
+      'import type { RepoContractConfig } from "repo-contract"\ndeclare const config: RepoContractConfig\nexport default config\n',
     )
-    const { options } = ts.parseJsonConfigFileContent(read.config, ts.sys, ROOT)
-    const paths = Object.fromEntries(
-      Object.entries(ENTRIES).map(([specifier, file]) => [specifier, [path.join(ROOT, file)]]),
-    )
-    const compilerOptions: ts.CompilerOptions = {
-      ...options,
-      noEmit: true,
-      noUnusedLocals: false,
-      noUnusedParameters: false,
-      paths,
-    }
-    const host = ts.createCompilerHost(compilerOptions)
-    const getSourceFile = host.getSourceFile.bind(host)
-    host.getSourceFile = (file, language, ...rest) => {
-      const text = virtual.get(path.resolve(file))
-      return text === undefined
-        ? getSourceFile(file, language, ...rest)
-        : ts.createSourceFile(file, text, language, true)
-    }
-    const fileExists = host.fileExists.bind(host)
-    host.fileExists = (file) => virtual.has(path.resolve(file)) || fileExists(file)
-    const readFile = host.readFile.bind(host)
-    host.readFile = (file) => virtual.get(path.resolve(file)) ?? readFile(file)
-    const program = ts.createProgram([...virtual.keys()], compilerOptions, host)
-    const problems = [...virtual.keys()].flatMap((file) =>
-      ts
-        .getPreEmitDiagnostics(program, program.getSourceFile(file))
-        .filter((diagnostic) => diagnostic.file?.fileName === file)
-        .map((diagnostic) => {
-          const where = diagnostic.file?.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
-          return `${path.basename(file)}:${String((where?.line ?? 0) + 1)}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`
-        }),
-    )
+    const problems = compileVirtual(virtual)
     expect(problems).toEqual([])
   })
 })

@@ -21,7 +21,7 @@ import { testSpawn } from "../helpers/test-spawn.js"
  * Empirically, about 6% of runs drew zero "timed_out" scenarios. Those runs left the
  * timeout-wins-when-it-fires-first direction (the second and fourth scenarios below) unverified.
  * `it.each` still generalizes over both possible winners (the model-based property under test). It
- * guarantees all four scenarios run every time.
+ * ensures all four scenarios run every time.
  */
 
 const okPolicy = (): PolicyResult => ({ outcome: "pass", rationale: "ok" })

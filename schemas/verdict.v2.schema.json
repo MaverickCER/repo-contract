@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://maverickcer.github.io/repo-contract/schema/verdict.v2.schema.json",
+  "title": "repo-contract Verdict",
+  "description": "Machine-readable aggregate pass/fail result produced by evaluating repository-owned policies against an Evidence object. It has one entry per configured check, each individually inspectable. Generated from src/types.ts's Verdict type, never hand-authored.",
+  "$ref": "#/definitions/VerdictSchemaSource",
+  "definitions": {
+    "VerdictSchemaSource": {
+      "$ref": "#/definitions/Verdict"
+    },
+    "Verdict": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 2,
+          "description": "Schema version of this shape; see `VERSIONING.md`."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "`true` only if every check's `outcome` is `\"pass\"` or `\"warn\"`."
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/PolicyResult"
+          },
+          "description": "Each configured check's `PolicyResult`, verbatim, keyed by check id."
+        }
+      },
+      "required": [
+        "version",
+        "passed",
+        "checks"
+      ],
+      "description": "Versioned, immutable aggregate result of evaluating every configured check's policy against its evidence: each check's `PolicyResult`, verbatim, keyed by check id. `passed` is `true` only if every check's `outcome` is `\"pass\"` or `\"warn\"`. `\"fail\"` is the only outcome that fails the run. One failing check never collapses into a single generic message; every check remains individually inspectable under `checks`. Versioned independently of `Evidence` (see `VERSIONING.md`'s schema-versioning policy). `version: 2` reflects `checks[id]` changing shape from `{ passed, reason? }` to a full `PolicyResult` (`{ outcome, rationale }`); see specs/execution.md."
+    },
+    "PolicyResult": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "$ref": "#/definitions/PolicyOutcome",
+          "description": "The policy's pass/fail/warn decision."
+        },
+        "rationale": {
+          "type": "string",
+          "description": "Why the policy reached `outcome`, in enough detail to act on without rerunning anything."
+        },
+        "fix": {
+          "$ref": "#/definitions/PolicyFix",
+          "description": "The next step, for a reader who has to act on `outcome`. Renderers print it after the rationale, so the command is the last line a person sees and can copy. Absent by default: leave it out when no single command or page helps."
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Named whole numbers behind `outcome`, such as `{ verified: 40, rateLimited: 2 }`, so a tool reads them without parsing `rationale`. Each name is lowerCamelCase of at most 64 characters, each value a whole number from 0 to 2^53 - 1, and there are at most 32. The JSON verdict carries them verbatim. Absent by default."
+        },
+        "skipped": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when the check judged nothing, because it is turned off or does not apply here. Reports then show the check as skipped instead of passed. It goes with `outcome: \"pass\"` only, so it never changes `Verdict.passed`, and `rationale` says why the check was skipped. Absent by default."
+        }
+      },
+      "required": [
+        "outcome",
+        "rationale"
+      ],
+      "description": "A repository-owned policy's interpretation of one check's captured evidence. It is a plain object of primitives, never an `Error`, class instance, function or tool-specific object. So it can be persisted, transmitted, aggregated across parallel checks, and read by a human or an AI without rerunning anything.\n\n`rationale` is mandatory. It must hold enough actionable detail (specific file/line locations, rule ids, test names, counts) to explain *why* the policy reached its outcome. A consumer should need nothing but this value. A rationale like \"see output above\" or \"check the report for details\" defeats the purpose. It sends the consumer back to raw command output, which this type exists to avoid. `runPolicies` rejects such a rationale at runtime (`src/policy/run-policies.ts`'s `VAGUE_RATIONALE_PATTERNS`; see specs/execution.md, \"The verdict contract\"), the same as any other malformed `PolicyResult`. So a check that regresses to a vague deferral fails loudly instead of shipping silently. specs/architecture.md describes the split this type is built around. Evidence answers \"what happened?\". `rationale` answers \"what does the repository's policy conclude about what happened?\". A policy's `outcome` is not the final word: a human or AI consumer still judges using both."
+    },
+    "PolicyOutcome": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "warn"
+      ],
+      "description": "`\"pass\"`: the repository-owned policy evaluated the captured evidence as satisfying its configured requirements. `\"fail\"`: the evidence did not satisfy them. `\"warn\"`: the evidence does not violate the policy's blocking requirements, but the policy decided the condition matters and wants it surfaced. It is not a synonym for \"minor failure\". A `warn` never fails `Verdict.passed` (see `runPolicies` in `src/policy/run-policies.ts`)."
+    },
+    "PolicyFix": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "A shell command that fixes the finding or starts the fix, such as `npx eslint . --fix`. Absent by default."
+        },
+        "docs": {
+          "type": "string",
+          "description": "A link to the page that explains the finding and its fix. Absent by default."
+        }
+      },
+      "description": "The next step a policy hands its reader. It holds a command, a link to the docs, or both. Each is one line. `runPolicies` refuses any other shape."
+    }
+  }
+}

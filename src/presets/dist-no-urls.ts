@@ -1,8 +1,12 @@
 import { globMatch } from "../helpers/glob-match.js"
+import { getIsObject } from "../parsing/get-is-object.js"
 import { requiringExit } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig } from "../types.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
+import { ownOptions } from "./rules/option-checks.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { ownFields } from "../parsing/own-fields.js"
+import { READ_IF_PRESENT_SOURCE, checkUnreadableFile } from "./shared/unreadable-file.js"
 
 /** One allowlisted URL (glob) and the reviewable reason it may ship. */
 export interface DistNoUrlsAllowEntry {
@@ -12,7 +16,7 @@ export interface DistNoUrlsAllowEntry {
   readonly reason: string
 }
 
-/** Options accepted by {@link distNoUrls}. */
+/** Options accepted by {@link createDistNoUrlsCheck}. */
 export interface DistNoUrlsOptions {
   /**
    * Build-output directory to scan, relative to the working directory. Defaults to `"dist"`.
@@ -45,6 +49,7 @@ interface UrlScanReport {
  */
 const SCANNER_SOURCE = `
 const fs = require("node:fs")
+${READ_IF_PRESENT_SOURCE}
 const path = require("node:path")
 const root = process.argv[1]
 const URL_PATTERN = /[A-Za-z][A-Za-z0-9+.-]*:\\/\\/[^\\s"'\`<>)\\]\\\\}]*/g
@@ -67,7 +72,8 @@ function scan(file) {
     }
   })
 }
-const dirExists = fs.existsSync(root) && fs.statSync(root).isDirectory()
+// Only a dist/ that is not there reads as absent; one that cannot be inspected stops the scan (exit 74).
+const dirExists = statIfPresent(root)?.isDirectory() === true
 if (dirExists) walk(root)
 process.stdout.write(JSON.stringify({ dirExists, filesScanned, findings }))
 `
@@ -100,13 +106,26 @@ function allowlistProblems(allow: readonly DistNoUrlsAllowEntry[]): readonly str
  * @param value - the parsed scanner output.
  * @returns `true` when it is a well-formed scan report.
  */
-function isReport(value: unknown): value is UrlScanReport {
-  if (typeof value !== "object" || value === null) return false
-  const report = value as Partial<UrlScanReport>
+function getIsReport(value: unknown): value is UrlScanReport {
+  if (!getIsObject(value) || !Array.isArray(value.findings)) return false
+  const findings: readonly unknown[] = value.findings
   return (
-    typeof report.dirExists === "boolean" &&
-    typeof report.filesScanned === "number" &&
-    Array.isArray(report.findings)
+    typeof value.dirExists === "boolean" &&
+    typeof value.filesScanned === "number" &&
+    findings.every(getIsUrlFinding)
+  )
+}
+
+/**
+ * @param value - one finding, untrusted.
+ * @returns whether it names a file, a line number and the URL.
+ */
+function getIsUrlFinding(value: unknown): value is UrlFinding {
+  return (
+    getIsObject(value) &&
+    typeof value.file === "string" &&
+    typeof value.line === "number" &&
+    typeof value.url === "string"
   )
 }
 
@@ -121,78 +140,83 @@ function isReport(value: unknown): value is UrlScanReport {
  * @throws {TypeError} when `options` is not an object.
  * @example
  * ```ts
- * import { distNoUrls } from "repo-contract/presets"
+ * import { createDistNoUrlsCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   "dist-no-urls": distNoUrls({ dir: "dist" }),
+ *   "dist-no-urls": createDistNoUrlsCheck({ dir: "dist" }),
  * }
  * ```
  * @beta
  */
-export function distNoUrls(options: DistNoUrlsOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("distNoUrls", options)
+export function createDistNoUrlsCheck(options: DistNoUrlsOptions = {}): CheckDefinitionConfig {
+  options = ownOptions("createDistNoUrlsCheck", options)
   const { dir = "dist", allow = [] } = options
 
-  return {
-    run: ["node", "-e", SCANNER_SOURCE, dir],
-    output: { format: "json" },
-    policy: requiringExit("The dist URL scan", [0], ({ result }) => {
-      const terminated = checkTerminatedAbnormally(result, "The dist URL scan")
-      if (terminated) return terminated
+  return withFixOnFail(
+    {
+      run: ["node", "-e", SCANNER_SOURCE, dir],
+      output: { format: "json" },
+      policy: requiringExit("The dist URL scan", [0], ({ result }) => {
+        const terminated = checkTerminatedAbnormally(result, "The dist URL scan")
+        if (terminated) return terminated
+        const unreadable = checkUnreadableFile(result)
+        if (unreadable) return unreadable
 
-      const problems = allowlistProblems(allow)
-      if (problems.length > 0) {
+        const problems = allowlistProblems(allow)
+        if (problems.length > 0) {
+          return {
+            outcome: "fail",
+            rationale: `createDistNoUrlsCheck is misconfigured:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+          }
+        }
+
+        if (!result.output?.success) {
+          return {
+            outcome: "fail",
+            rationale: "The dist URL scan output could not be parsed as JSON.",
+          }
+        }
+        const value: unknown = ownFields(result.output.value)
+        if (!getIsReport(value)) {
+          return {
+            outcome: "fail",
+            rationale: "The dist URL scan produced invalid JSON report data.",
+          }
+        }
+        if (!value.dirExists) {
+          return {
+            outcome: "fail",
+            rationale: `Build output directory "${dir}" does not exist. Build before running this check.`,
+          }
+        }
+
+        const offenders = value.findings.filter(
+          (finding) => !allow.some((entry) => globMatch(finding.url, entry.url)),
+        )
+        if (offenders.length === 0) {
+          return {
+            outcome: "pass",
+            rationale: `No non-allowlisted URLs in ${String(value.filesScanned)} file(s) under "${dir}".`,
+          }
+        }
+
+        const listed = offenders
+          .slice(0, MAX_LISTED)
+          .map((finding) => `- ${finding.file}:${String(finding.line)} ${finding.url}`)
+        const more =
+          offenders.length > MAX_LISTED
+            ? [`- ...and ${String(offenders.length - MAX_LISTED)} more`]
+            : []
         return {
           outcome: "fail",
-          rationale: `distNoUrls is misconfigured:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+          rationale: [
+            `${String(offenders.length)} URL(s) found in the build output "${dir}" (scanners flag shipped URLs). Remove them from the source (comments, JSDoc, string literals, sourcemap content), or allowlist a specific URL with a reason:`,
+            ...listed,
+            ...more,
+          ].join("\n"),
         }
-      }
-
-      if (!result.output?.success) {
-        return {
-          outcome: "fail",
-          rationale: "The dist URL scan output could not be parsed as JSON.",
-        }
-      }
-      const value: unknown = result.output.value
-      if (!isReport(value)) {
-        return {
-          outcome: "fail",
-          rationale: "The dist URL scan produced invalid JSON report data.",
-        }
-      }
-      if (!value.dirExists) {
-        return {
-          outcome: "fail",
-          rationale: `Build output directory "${dir}" does not exist. Build before running this check.`,
-        }
-      }
-
-      const offenders = value.findings.filter(
-        (finding) => !allow.some((entry) => globMatch(finding.url, entry.url)),
-      )
-      if (offenders.length === 0) {
-        return {
-          outcome: "pass",
-          rationale: `No non-allowlisted URLs in ${String(value.filesScanned)} file(s) under "${dir}".`,
-        }
-      }
-
-      const listed = offenders
-        .slice(0, MAX_LISTED)
-        .map((finding) => `- ${finding.file}:${String(finding.line)} ${finding.url}`)
-      const more =
-        offenders.length > MAX_LISTED
-          ? [`- ...and ${String(offenders.length - MAX_LISTED)} more`]
-          : []
-      return {
-        outcome: "fail",
-        rationale: [
-          `${String(offenders.length)} URL(s) found in the build output "${dir}" (scanners flag shipped URLs). Remove them from the source (comments, JSDoc, string literals, sourcemap content), or allowlist a specific URL with a reason:`,
-          ...listed,
-          ...more,
-        ].join("\n"),
-      }
-    }),
-  }
+      }),
+    },
+    guideFix("presets"),
+  )
 }

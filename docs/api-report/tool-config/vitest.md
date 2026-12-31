@@ -1,6 +1,6 @@
 # tool-config/vitest
 
-A Vitest config whose coverage writes what the `coverage` and `crap` presets read, over the
+A Vitest config whose coverage writes what the `createCoverageCheck()` and `createCrapCheck()` presets read, over the
 source directory minus the exclude list.
 
 ## Interfaces
@@ -27,6 +27,8 @@ readonly test: {
   include: string[];
 };
 ```
+
+The `test` block to merge into the Vitest config: test globs and coverage settings.
 
 ###### coverage
 
@@ -79,7 +81,7 @@ readonly reportOnFailure: boolean;
 readonly reportsDirectory: string;
 ```
 
-`coverage`: the presets read `coverage/coverage-summary.json` and `coverage/coverage-final.json`.
+`createCoverageCheck()`: the presets read `coverage/coverage-summary.json` and `coverage/coverage-final.json`.
 
 ###### include
 
@@ -91,7 +93,7 @@ readonly include: string[];
 
 ### VitestConfigOptions
 
-Options for [vitestConfig](#vitestconfig).
+Options for [createVitestConfig](#createvitestconfig).
 
 #### Extends
 
@@ -122,7 +124,11 @@ Defaults to `[]`: only `DEFAULT_EXCLUDE` is left out.
 readonly include?: readonly string[];
 ```
 
-Test file globs. Defaults to `["test/**/*.test.ts"]`.
+Test file globs.
+
+###### Default Value
+
+`["test/**/*.test.ts"]`
 
 ##### srcDir?
 
@@ -152,15 +158,15 @@ A coverage report format the fragment names.
 
 ## Functions
 
-### vitestConfig()
+### createVitestConfig()
 
 ```ts
-function vitestConfig(options?): VitestConfigFragment;
+function createVitestConfig(options?): VitestConfigFragment;
 ```
 
 **`Beta`**
 
-`reportOnFailure` is on so a failing run still leaves a summary for the `coverage` preset to
+`reportOnFailure` is on so a failing run still leaves a summary for the `createCoverageCheck()` preset to
 judge, rather than a stale one from an earlier run.
 
 #### Parameters
@@ -179,7 +185,11 @@ the Vitest settings.
 
 ```ts
 // vitest.config.ts
-import { vitestConfig } from "repo-contract/config/vitest"
+import { createVitestConfig } from "repo-contract/config/vitest"
 
-export default vitestConfig({ include: ["test/unit/*.test.ts"] })
+export default createVitestConfig({ include: ["test/unit/*.test.ts"] })
 ```
+
+#### Throws
+
+If an `exclude` glob is blank or starts with `!`, or `srcDir` names no directory.

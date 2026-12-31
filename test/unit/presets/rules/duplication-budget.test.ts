@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { duplication } from "../../../../src/presets/duplication.js"
+import { createDuplicationCheck } from "../../../../src/presets/duplication.js"
 import {
   type DuplicateBlock,
   type DuplicationSummary,
@@ -13,7 +13,10 @@ const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
 // The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
 vi.mock("node:fs/promises", async () => {
   const { openOver } = await import("../../../helpers/open-over-read-file.js")
-  return { readFile, open: openOver(readFile) }
+  // No report on disk: stat rejects as the file system does for a missing file, with an own ENOENT code.
+  const stat = () =>
+    Promise.reject(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))
+  return { readFile, stat, open: openOver(readFile) }
 })
 
 beforeEach(() => {
@@ -107,11 +110,13 @@ describe("R2 duplication budget", () => {
       }),
     )
 
-    const within = await duplication({ maxPercentage: 2 }).policy(fakeContext(fakeCheckEvidence()))
+    const within = await createDuplicationCheck({ maxPercentage: 2 }).policy(
+      fakeContext(fakeCheckEvidence()),
+    )
     expect(within.outcome).toBe("pass")
     expect(within.rationale).toContain("within the 2% budget")
 
-    const above = await duplication({ maxPercentage: 0.75 }).policy(
+    const above = await createDuplicationCheck({ maxPercentage: 0.75 }).policy(
       fakeContext(fakeCheckEvidence()),
     )
     expect(above.outcome).toBe("fail")
@@ -119,13 +124,13 @@ describe("R2 duplication budget", () => {
       "(1.00% of 1000 lines across 9 file(s)), above the 0.75% budget",
     )
 
-    const byDefault = await duplication().policy(fakeContext(fakeCheckEvidence()))
+    const byDefault = await createDuplicationCheck().policy(fakeContext(fakeCheckEvidence()))
     expect(byDefault.outcome).toBe("fail")
     expect(byDefault.rationale).not.toContain("budget")
   })
 
   it("maxPercentage leaves the run command unchanged", () => {
-    expect(duplication({ maxPercentage: 2 }).run).toEqual(duplication().run)
+    expect(createDuplicationCheck({ maxPercentage: 2 }).run).toEqual(createDuplicationCheck().run)
   })
 
   it.each([
@@ -134,15 +139,15 @@ describe("R2 duplication budget", () => {
     ["infinite", Number.POSITIVE_INFINITY],
     ["above 100", 100.5],
   ])("a %s maxPercentage is rejected when the preset is built", (_label, maxPercentage) => {
-    expect(() => duplication({ maxPercentage })).toThrow(
+    expect(() => createDuplicationCheck({ maxPercentage })).toThrow(
       new RangeError(
-        `duplication: maxPercentage must be a number from 0 to 100, got ${String(maxPercentage)}.`,
+        `createDuplicationCheck: maxPercentage must be a number from 0 to 100, got ${String(maxPercentage)}.`,
       ),
     )
   })
 
   it("accepts the bounds 0 and 100", () => {
-    expect(() => duplication({ maxPercentage: 0 })).not.toThrow()
-    expect(() => duplication({ maxPercentage: 100 })).not.toThrow()
+    expect(() => createDuplicationCheck({ maxPercentage: 0 })).not.toThrow()
+    expect(() => createDuplicationCheck({ maxPercentage: 100 })).not.toThrow()
   })
 })

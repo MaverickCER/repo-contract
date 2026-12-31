@@ -3,8 +3,9 @@ import {
   mergeMutationReports,
   parseShardSpec,
   planShards,
-  shardMatrix,
+  createShardMatrix,
 } from "../../../src/affected/shard.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 describe("parseShardSpec", () => {
   it("reads multi-digit indexes and totals", () => {
@@ -36,7 +37,7 @@ describe("planShards", () => {
     const plan = planShards({ targets, shards: 2 })
     expect(plan.count).toBe(2)
     expect(plan.shards.flat().sort()).toEqual([...targets].sort())
-    for (const shard of plan.shards) {
+    for (const shard of expectNonEmpty(plan.shards, "plan.shards")) {
       expect(shard).toEqual([...shard].sort())
     }
   })
@@ -176,9 +177,9 @@ describe("planShards", () => {
   })
 })
 
-describe("shardMatrix", () => {
+describe("createShardMatrix", () => {
   it("is a GitHub Actions matrix with one entry per shard", () => {
-    expect(shardMatrix(3)).toEqual({
+    expect(createShardMatrix(3)).toEqual({
       include: [
         { shard: 1, total: 3, spec: "1/3" },
         { shard: 2, total: 3, spec: "2/3" },
@@ -348,6 +349,7 @@ describe("mergeMutationReports", () => {
             { "b.ts": file("b") },
             {
               framework: { name: "other" },
+              projectRoot: "/shard-2-only",
               testFiles: { "t.test.ts": { tests: [2] }, "u.test.ts": { tests: [3] } },
             },
           ),
@@ -362,6 +364,7 @@ describe("mergeMutationReports", () => {
         testFiles: Record<string, unknown>
       }
       expect(merged.framework.name).toBe("vitest")
+      expect(Object.hasOwn(merged, "projectRoot")).toBe(false)
       expect(merged.testFiles).toEqual({ "t.test.ts": { tests: [1] }, "u.test.ts": { tests: [3] } })
     }
   })

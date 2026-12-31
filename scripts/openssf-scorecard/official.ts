@@ -63,14 +63,14 @@ export interface ComparisonRow {
   readonly differs: boolean
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const getIsRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 /**
  * @param slug - The `owner/repo` slug.
  * @returns The public Scorecard API URL for the project.
  */
-export function officialResultUrl(slug: string): string {
+export function createOfficialResultUrl(slug: string): string {
   return `https://api.scorecard.dev/projects/github.com/${slug}`
 }
 
@@ -79,7 +79,7 @@ export function officialResultUrl(slug: string): string {
  * @returns The check, or `undefined` if any field this document renders is missing.
  */
 function parseCheck(value: unknown): OfficialCheck | undefined {
-  if (!isRecord(value)) return undefined
+  if (!getIsRecord(value)) return undefined
   const { name, score, reason } = value
   if (typeof name !== "string" || typeof score !== "number" || typeof reason !== "string") {
     return undefined
@@ -94,13 +94,13 @@ function parseCheck(value: unknown): OfficialCheck | undefined {
  * @returns The result, or `undefined` if the body is not a complete result.
  */
 export function parseOfficialResult(body: unknown): OfficialScorecard | undefined {
-  if (!isRecord(body)) return undefined
+  if (!getIsRecord(body)) return undefined
   const { date, score, scorecard, repo, checks } = body
   if (typeof date !== "string" || typeof score !== "number" || !Array.isArray(checks)) {
     return undefined
   }
-  const version = isRecord(scorecard) ? scorecard.version : undefined
-  const commit = isRecord(repo) ? repo.commit : undefined
+  const version = getIsRecord(scorecard) ? scorecard.version : undefined
+  const commit = getIsRecord(repo) ? repo.commit : undefined
   if (typeof version !== "string" || typeof commit !== "string") return undefined
   const parsed = checks.map(parseCheck)
   if (parsed.some((check) => check === undefined)) return undefined
@@ -121,7 +121,7 @@ export function parseOfficialResult(body: unknown): OfficialScorecard | undefine
  * @returns The result, or why it could not be read.
  */
 export async function fetchOfficialResult(slug: string): Promise<GhApiResult<OfficialScorecard>> {
-  const url = officialResultUrl(slug)
+  const url = createOfficialResultUrl(slug)
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
     if (response.status === 404) {
@@ -153,7 +153,7 @@ export async function fetchOfficialResult(slug: string): Promise<GhApiResult<Off
  * @param local - This evaluation's score.
  * @returns Whether both scored the check and the scores differ.
  */
-function scoresDiffer(official: number, local: ScorecardCheckResult["score"]): boolean {
+function getHasScoreDifference(official: number, local: ScorecardCheckResult["score"]): boolean {
   const officialScored = official >= 0
   const localScored = local !== "not-applicable"
   if (!officialScored && !localScored) return false
@@ -177,7 +177,7 @@ export function compareWithOfficial(
       name: check.name,
       official: check,
       local: mine,
-      differs: mine !== undefined && scoresDiffer(check.score, mine.score),
+      differs: mine !== undefined && getHasScoreDifference(check.score, mine.score),
     }
   })
   const officialNames = new Set(official.checks.map((check) => check.name))
@@ -193,7 +193,7 @@ export function compareWithOfficial(
  * @param local - This evaluation's results.
  * @returns Every upstream check this evaluation did not score, alphabetical.
  */
-export function notEvaluatedChecks(local: readonly ScorecardCheckResult[]): readonly string[] {
+export function listNotEvaluatedChecks(local: readonly ScorecardCheckResult[]): readonly string[] {
   const evaluated = new Set(local.map((result) => result.name))
   return UPSTREAM_CHECKS.filter((name) => !evaluated.has(name))
 }

@@ -77,3 +77,28 @@ benchmarks/performance-*/BENCHMARKS.md
 
 # Written by `internal-package-contract skill` and checked against what it would write, so reformatting it would only make that check fail.
 /skills/
+test/fixtures/standards/*.json
+test/fixtures/ctrf/*.json
+test/fixtures/openvex/*.json
+test/fixtures/documents/**/*.json
+# A byte-for-byte copy of internal-package-contract's template/contract.yml, which the image digest guard reads.
+test/fixtures/workflow-images/*.yml
+test/fixtures/consumer-registries
+# A tool copied byte-identical into every package (pollution-sites); a sha meta test pins it, so it is
+# never reformatted.
+test/support/pollution-sites.cjs
+# Copied tool, verified by sha (peer-floors v2; test/meta/peer-floors.test.ts pins it), and the OSV records
+# it reads byte for byte.
+test/support/peer-floors.cjs
+test/fixtures/peer-floors
+# Copied fleet tool, verified by sha (pollution v5; test/unit/meta/pollution-v5-copies.test.ts pins both).
+test/helpers/polluted-prototype.ts
+test/helpers/prototype-writes.ts
+# Copied fleet tools, verified by sha (asvs-render v5; test/unit/meta/asvs-render-v5-copies.test.ts pins all seven).
+scripts/asvs-guard.mjs
+scripts/asvs-guard.d.mts
+scripts/asvs-render.mjs
+scripts/asvs-render.d.mts
+test/support/naming/check-verb-first.mjs
+test/support/naming/naming-verbs.txt
+test/support/naming/wordnet-verbs.txt

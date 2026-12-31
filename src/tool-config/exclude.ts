@@ -24,12 +24,12 @@ function assertPlainGlobs(globs: readonly string[]): void {
  * @throws {TypeError} on a blank glob or one that starts with `!`.
  * @example
  * ```ts
- * import { excludeGlobs } from "repo-contract/config"
+ * import { mergeExcludeGlobs } from "repo-contract/config"
  *
- * const exclude = excludeGlobs(["src/generated/**"]) // the defaults plus yours
+ * const exclude = mergeExcludeGlobs(["src/generated/**"]) // the defaults plus yours
  * ```
  */
-export function excludeGlobs(exclude: readonly string[] = []): readonly string[] {
+export function mergeExcludeGlobs(exclude: readonly string[] = []): readonly string[] {
   assertPlainGlobs(exclude)
   return [...new Set([...DEFAULT_EXCLUDE, ...exclude])]
 }
@@ -41,12 +41,12 @@ export function excludeGlobs(exclude: readonly string[] = []): readonly string[]
  * @throws {TypeError} on a blank glob or one that already starts with `!`.
  * @example
  * ```ts
- * import { excludeGlobs, negateGlobs } from "repo-contract/config"
+ * import { mergeExcludeGlobs, createExclusionGlobs } from "repo-contract/config"
  *
- * const project = ["src/**", ...negateGlobs(excludeGlobs())]
+ * const project = ["src/**", ...createExclusionGlobs(mergeExcludeGlobs())]
  * ```
  */
-export function negateGlobs(globs: readonly string[]): readonly string[] {
+export function createExclusionGlobs(globs: readonly string[]): readonly string[] {
   assertPlainGlobs(globs)
   return globs.map((glob) => `!${glob}`)
 }

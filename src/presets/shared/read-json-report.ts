@@ -1,8 +1,10 @@
 import type { PolicyResult } from "../../types.js"
+import { parseOwnJson } from "../../parsing/own-fields.js"
 
-/** The report, already JSON-parsed and narrowed to `T`, or the fail `PolicyResult` to return verbatim when reading or parsing it failed. See `readJsonReport`. */
-type ReadJsonReportResult<T> =
-  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly result: PolicyResult }
+/** The report, JSON-parsed but unchecked, or the fail `PolicyResult` to return verbatim when reading or parsing it failed. See `readJsonReport`. */
+type ReadJsonReportResult =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly result: PolicyResult }
 
 /**
  * Reads and JSON-parses a report a tool wrote to disk rather than printing to stdout. Every preset
@@ -22,13 +24,13 @@ type ReadJsonReportResult<T> =
  * @param readRaw - reads the report's raw text (typically `() => readFile(REPORT_PATH, "utf8")`).
  * @param onReadFailed - the rationale to fail with if `readRaw` rejects.
  * @param onParseFailed - the rationale to fail with if the read text isn't valid JSON.
- * @returns `{ ok: true, value }` with the parsed JSON narrowed to `T`, or `{ ok: false, result }` with the fail `PolicyResult` to return verbatim.
+ * @returns `{ ok: true, value }` with the parsed JSON, still `unknown` for the caller to check, or `{ ok: false, result }` with the fail `PolicyResult` to return verbatim.
  */
-export async function readJsonReport<T>(
+export async function readJsonReport(
   readRaw: () => Promise<string>,
   onReadFailed: string,
   onParseFailed: string,
-): Promise<ReadJsonReportResult<T>> {
+): Promise<ReadJsonReportResult> {
   let raw: string
 
   try {
@@ -38,7 +40,7 @@ export async function readJsonReport<T>(
   }
 
   try {
-    return { ok: true, value: JSON.parse(raw) as T }
+    return { ok: true, value: parseOwnJson(raw) }
   } catch {
     return { ok: false, result: { outcome: "fail", rationale: onParseFailed } }
   }

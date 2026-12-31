@@ -3,10 +3,10 @@
  * `github-actions` check's `output: { format: "json" }` to parse) and consumed by
  * checks/github-actions.ts's policy.
  *
- * The specialized analysis is owned by `actionlint` (rhysd/actionlint, run through the
- * `github-actionlint` npm wrapper). This repository owns only two things: whether that analysis
+ * The specialized analysis is owned by `actionlint` (rhysd/actionlint, run through
+ * internal-package-contract's verified runner, scripts/github-actions/actionlint.mjs). This repository owns only two things: whether that analysis
  * satisfies the contract, and how its result participates in the verdict. See
- * specs/decisions/0010-review-driven-contracts-and-shared-internal-system-contracts.md.
+ * specs/exceptions.md.
  */
 
 /** One actionlint finding, normalized from actionlint's `-format '{{json .}}'` output. */

@@ -1,5 +1,6 @@
 import { defineConfig, mergeConfig } from "vitest/config"
-import baseConfig from "./vitest.base.config.js"
+import baseConfig from "./vitest.base.config.ts"
+import { RUNTIME_SUITES } from "./vitest.runtimes.config.ts"
 
 // Execution boundary: test/e2e/** only. Coverage is intentionally disabled:
 // E2E exercises dist/ (the built, bundled artifact) in a separate subprocess,
@@ -13,7 +14,8 @@ export default mergeConfig(
     test: {
       name: "e2e",
       include: ["test/e2e/**/*.test.ts"],
-      exclude: ["test/e2e/*/fixtures/**", "**/node_modules/**"],
+      // The Bun and Deno suites run in vitest.runtimes.config.ts, which CI runs with both installed.
+      exclude: ["test/e2e/*/fixtures/**", "**/node_modules/**", ...RUNTIME_SUITES],
       coverage: {
         enabled: false,
       },

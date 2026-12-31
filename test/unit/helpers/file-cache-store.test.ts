@@ -150,18 +150,21 @@ describe("createFileCacheStore: edges", () => {
     expect(await store.list("a/b")).toEqual([])
   })
 
-  it("lets a permission failure through on read and on list rather than calling it absent", async () => {
-    if (process.platform === "win32" || process.getuid?.() === 0) return
-    const store = createFileCacheStore(root)
-    await store.write("locked/a.json", "x")
-    await chmod(path.join(root, "locked"), 0o000)
-    try {
-      await expect(store.read("locked/a.json")).rejects.toThrow(/EACCES/)
-      await expect(store.list("locked/")).rejects.toThrow(/EACCES/)
-    } finally {
-      await chmod(path.join(root, "locked"), 0o700)
-    }
-  })
+  // Windows ignores mode bits and root bypasses them, so the permission failure only happens elsewhere.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "lets a permission failure through on read and on list rather than calling it absent",
+    async () => {
+      const store = createFileCacheStore(root)
+      await store.write("locked/a.json", "x")
+      await chmod(path.join(root, "locked"), 0o000)
+      try {
+        await expect(store.read("locked/a.json")).rejects.toThrow(/EACCES/)
+        await expect(store.list("locked/")).rejects.toThrow(/EACCES/)
+      } finally {
+        await chmod(path.join(root, "locked"), 0o700)
+      }
+    },
+  )
 
   it("cleans up its temporary file and reports the failure when it cannot put the file in place", async () => {
     const store = createFileCacheStore(root)
@@ -224,17 +227,20 @@ describe("createFileCacheStore: edges", () => {
 })
 
 describe("createFileCacheStore: failures and order", () => {
-  it("reports the real error, not a missing temporary file, when the write itself fails", async () => {
-    if (process.platform === "win32" || process.getuid?.() === 0) return
-    const store = createFileCacheStore(root)
-    await mkdir(path.join(root, "ro"))
-    await chmod(path.join(root, "ro"), 0o500)
-    try {
-      await expect(store.write("ro/a.json", "x")).rejects.toThrow(/EACCES/)
-    } finally {
-      await chmod(path.join(root, "ro"), 0o700)
-    }
-  })
+  // Windows ignores mode bits and root bypasses them, so the permission failure only happens elsewhere.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "reports the real error, not a missing temporary file, when the write itself fails",
+    async () => {
+      const store = createFileCacheStore(root)
+      await mkdir(path.join(root, "ro"))
+      await chmod(path.join(root, "ro"), 0o500)
+      try {
+        await expect(store.write("ro/a.json", "x")).rejects.toThrow(/EACCES/)
+      } finally {
+        await chmod(path.join(root, "ro"), 0o700)
+      }
+    },
+  )
 
   it("lists in plain string order even when a directory and a file share a name stem", async () => {
     const store = createFileCacheStore(root)

@@ -107,11 +107,11 @@ export function evaluateDeadCodePolicy(input: {
   }
 }
 
-// Self-hosted instead of the published `deadCode` preset (src/presets/dead-code.ts). A
+// Self-hosted instead of the published `createDeadCodeCheck()` preset (src/presets/dead-code.ts). A
 // config-time exempt list cannot express a reconciled registry. scripts/dead-code/check.ts's doc
-// comment and the amendment to specs/decisions/0008-self-hosting-tool-and-dependency-choices.md
+// comment and specs/exceptions.md#dead-code-detection
 // explain why.
-export const deadCode: CheckDefinitionConfig = {
+export const DEAD_CODE_CHECK: CheckDefinitionConfig = {
   run: ["tsx", "scripts/dead-code/check.ts"],
   output: { format: "json" },
   policy: ({ result }) => {

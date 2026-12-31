@@ -13,7 +13,7 @@
 import { spawn } from "node:child_process"
 
 import { defineRepoContract } from "repo-contract"
-import { typecheck } from "repo-contract/presets"
+import { createTypecheckCheck } from "repo-contract/presets"
 
 import { exampleAdoptionPolicy } from "./adoption-policy.js"
 
@@ -27,7 +27,7 @@ export default defineRepoContract({
   env: process.env,
   checks: {
     // The inherited baseline: `tsc --noEmit -p tsconfig.json`, read-only, preset policy unchanged.
-    Types: typecheck,
+    Types: createTypecheckCheck(),
 
     // A requirement the organization rolled out months ago. Its date is in the past, so a
     // repository that did not satisfy it would now `fail`; this one does, so it `pass`es. In a real

@@ -41,7 +41,7 @@ async function invoke(argv: string[], files: Record<string, string> = {}) {
       read.push(file)
       return files[file]
     },
-    now: () => new Date("2026-11-10T00:00:00.000Z"),
+    getNow: () => Date.parse("2026-11-10T00:00:00.000Z"),
   })
   return { code, stdout: out.join(""), stderr: err.join(""), read }
 }
@@ -128,6 +128,18 @@ describe("runMetrics", () => {
     expect(read).toEqual([at("pkg", "out", "runs.jsonl")])
   })
 
+  it("shows the share of failures that named a next step", async () => {
+    const { stdout } = await invoke([], {
+      [LOG]: record({
+        checks: [
+          { id: "a", durationMs: 1, verdict: "fail", nextStep: true },
+          { id: "b", durationMs: 1, verdict: "fail", nextStep: false },
+        ],
+      }),
+    })
+    expect(stdout).toContain("failures naming a next step: 50.0%")
+  })
+
   it("shows ratios only when they are supported by the data", async () => {
     const { stdout } = await invoke([], {
       [LOG]: record({
@@ -142,6 +154,7 @@ describe("runMetrics", () => {
     expect(stdout).toContain("mutation score: 99")
     expect(stdout).not.toContain("minutes saved")
     expect(stdout).not.toContain("first-pass rate")
+    expect(stdout).not.toContain("next step")
   })
 
   it("filters by actor and by a relative --since measured from now", async () => {
@@ -184,7 +197,7 @@ describe("runMetrics", () => {
         path.basename(dir) === "missing" ? `the directory ${dir} does not exist` : undefined,
       engine: { parseRunLog, summarizeRuns },
       readFile: () => Promise.reject(new Error("EIO")),
-      now: () => new Date(),
+      getNow: () => Date.now(),
     })
     expect(code).toBe(1)
   })

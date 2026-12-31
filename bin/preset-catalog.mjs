@@ -1,12 +1,11 @@
 // Fixed, hand-maintained table from each published preset (src/presets/index.ts) to the npm
 // dependency its underlying CLI needs. It is taken from GUIDE.md's preset table. It is not
 // derived from metadata added to the preset modules themselves. That would change
-// already-published preset modules for the sake of a scaffolding helper. See the 2026-09-09
-// amendment of specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md,
-// "Alternatives considered (amendment)".
+// already-published preset modules for the sake of a scaffolding helper. See
+// specs/surface.md#init.
 //
-// test/unit/bin/preset-catalog.test.ts proves these *names* match src/presets/index.ts's exports.
-// test/unit/docs/guide-presets.test.ts proves each mapping, and FACTORY_PRESETS, match GUIDE.md's
+// test/unit/bin/preset-catalog.test.ts proves these ids, through getPresetFactoryName, match
+// src/presets/index.ts's exports. test/unit/docs/guide-presets.test.ts proves each mapping matches GUIDE.md's
 // table. Neither proves a mapping names the package that ships the preset's CLI. That is
 // the accepted limit of a hand-maintained table.
 //
@@ -51,8 +50,14 @@ export const NPM_LOCKFILE = "npm lockfile"
 /** The pseudo-dependency `npmScript` maps to. It runs a script the consumer names, so `init` cannot tell which. */
 export const NPM_SCRIPT = "npm script"
 
+/**
+ * The pseudo-dependency of presets that need no tool but would fail a repository without the file they check
+ * (CODEOWNERS, `.changeset/`, an `.nvmrc`), or that need options (`command`).
+ */
+export const OPT_IN = "opt-in"
+
 /** Pseudo-dependencies `init` never detects: the consumer opts in by writing the check. */
-const NEVER_DETECTED = new Set([AGENT_COMMAND, QUICK_START_BLOCK, NPM_LOCKFILE, NPM_SCRIPT])
+const NEVER_DETECTED = new Set([AGENT_COMMAND, QUICK_START_BLOCK, NPM_LOCKFILE, NPM_SCRIPT, OPT_IN])
 
 // Flat `init` leaves these to tiers. Coverage reads the reports a test run writes only when Tests
 // gets the coverage flags, Crap reads Coverage's, and Mutation must run alone. A tier wires all
@@ -134,6 +139,7 @@ export const PRESET_DEPENDENCIES = {
   duplication: "jscpd",
   stylelint: "stylelint",
   markdownlint: "markdownlint-cli2",
+  cspell: "cspell",
   brokenLinks: "linkinator",
   distNoUrls: DIST_OUTPUT,
   bundledDependencies: PUBLISHED_PACKAGE,
@@ -148,32 +154,43 @@ export const PRESET_DEPENDENCIES = {
   sbom: NPM_LOCKFILE,
   coverage: "@vitest/coverage-v8",
   crap: "@danibram/crap4ts",
-  // strykerConfig() sets testRunner "vitest", which Stryker loads only from its runner plugin.
+  // createStrykerConfig() sets testRunner "vitest", which Stryker loads only from its runner plugin.
   mutation: ["@stryker-mutator/core", "@stryker-mutator/vitest-runner"],
   npmScript: NPM_SCRIPT,
+  lockfile: OPT_IN,
+  engines: OPT_IN,
+  codeowners: OPT_IN,
+  changeset: OPT_IN,
+  command: OPT_IN,
+  editorconfig: "editorconfig",
+  githubActions: OPT_IN,
+  adrGovernance: OPT_IN,
+  securityNetwork: OPT_IN,
+  suppressionGovernance: OPT_IN,
+  openssfScorecard: OPT_IN,
+  // It uploads the manifests to Socket, so `init` never adds it on its own.
+  socket: OPT_IN,
+  size: OPT_IN,
 }
 
-// Presets published as factories (`lint(options?)`, `deadCode(options?)`, ...): the generated
-// config must call these, not spread them bare, to match how GUIDE.md documents each one.
-export const FACTORY_PRESETS = new Set([
-  "lint",
-  "deadCode",
-  "duplication",
-  "stylelint",
-  "markdownlint",
-  "brokenLinks",
-  "commitlint",
-  "distNoUrls",
-  "aiReview",
-  "quickStart",
-  "sbom",
-  "arethetypeswrong",
-  "securityDeps",
-  "coverage",
-  "crap",
-  "mutation",
-  "npmScript",
-])
+/**
+ * The factory `repo-contract/presets` exports for a preset id: `deadCode` -> `createDeadCodeCheck`.
+ * The id stays the generated config's check id; only the import is the factory.
+ * @param {string} preset - A PRESET_DEPENDENCIES key.
+ * @returns {string} The exported factory's name.
+ */
+export function getPresetFactoryName(preset) {
+  return `create${preset.charAt(0).toUpperCase()}${preset.slice(1)}Check`
+}
+
+/**
+ * The factory `repo-contract/tiers` exports for a tier: `strict` -> `createStrictTier`.
+ * @param {string} tier - One of TIER_PRESET_NAMES.
+ * @returns {string} The exported factory's name.
+ */
+export function getTierFactoryName(tier) {
+  return `create${tier.charAt(0).toUpperCase()}${tier.slice(1)}Tier`
+}
 
 /**
  * Every value anywhere inside `value` that is not an object or array. An `exports` map nests
@@ -239,4 +256,102 @@ export function detectPresets(packageJson) {
   }
 
   return { detected, skipped }
+}
+
+/**
+ * The version range each installable tool is tested with. `init --install` installs
+ * `name@range`, so a new project gets the versions the presets are verified against. A unit test
+ * compares every range to this package's own devDependencies, so the table cannot drift.
+ */
+export const TESTED_RANGES = {
+  "@arethetypeswrong/cli": "^0.18.5",
+  "@commitlint/cli": "^21.2.2",
+  "@danibram/crap4ts": "^0.6.0",
+  "@secretlint/secretlint-rule-preset-recommend": "^13.0.5",
+  "@stryker-mutator/core": "^10.2.0",
+  "@stryker-mutator/vitest-runner": "^10.2.0",
+  "@types/node": "^26.6.5",
+  "@vitest/coverage-v8": "^5.0.5",
+  eslint: "^10.13.0",
+  jscpd: "^5.0.16",
+  knip: "^6.32.3",
+  licensee: "^12.0.2",
+  linkinator: "^8.0.4",
+  "markdownlint-cli2": "^0.24.0",
+  prettier: "3.9.10",
+  publint: "^0.3.24",
+  secretlint: "^13.0.5",
+  tsx: "^4.23.12",
+  typescript: "^6.0.3",
+  "typescript-eslint": "^8.65.0",
+  vitest: "^5.0.5",
+}
+
+/** Packages a generated tool config imports, by the preset whose config needs them. */
+export const TOOL_CONFIG_PACKAGES = {
+  format: [],
+  typecheck: ["@types/node"],
+  lint: ["typescript-eslint"],
+  test: [],
+  deadCode: [],
+  securitySecrets: ["@secretlint/secretlint-rule-preset-recommend"],
+}
+
+/**
+ * @param names - Package names.
+ * @returns `name@range` for each name with a tested range, and the bare name for any other.
+ */
+export function installSpecs(names) {
+  return names.map((name) =>
+    Object.hasOwn(TESTED_RANGES, name) ? `${name}@${TESTED_RANGES[name]}` : name,
+  )
+}
+
+/**
+ * Picks the package manager from the lockfile in the project.
+ * @param exists - Whether a file exists in the project directory.
+ * @returns `pnpm`, `yarn` or `npm`; `npm` when neither lockfile is there.
+ */
+export function packageManagerFor(exists) {
+  if (exists("pnpm-lock.yaml")) return "pnpm"
+  if (exists("yarn.lock")) return "yarn"
+  return "npm"
+}
+
+/** Lockfiles of package managers `init` does not support. Each one alone makes it fall back to npm. */
+const UNSUPPORTED_LOCKFILES = ["bun.lock", "bun.lockb"]
+
+/**
+ * Says why `init` uses npm when the only lockfile is one it does not support, so the fallback is never silent.
+ * @param exists - Whether a file exists in the project directory.
+ * @returns The one-line notice, or `undefined` when a supported lockfile decides or none is there.
+ */
+export function unsupportedLockfileNotice(exists) {
+  const supported = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"]
+  if (supported.some((name) => exists(name))) return undefined
+  const found = UNSUPPORTED_LOCKFILES.find((name) => exists(name))
+  if (found === undefined) return undefined
+  return (
+    `repo-contract init: found ${found}, but Bun is not a supported package manager, so init uses npm. ` +
+    "To use pnpm or Yarn instead, run `pnpm install` or `yarn install` first so its lockfile exists, then run init again."
+  )
+}
+
+/**
+ * @param manager - A package manager from {@link packageManagerFor}.
+ * @param specs - The `name@range` arguments to install as devDependencies.
+ * @returns The program and its argument array. No shell reads it.
+ */
+export function installCommand(manager, specs) {
+  return manager === "npm"
+    ? { command: "npm", args: ["i", "-D", ...specs] }
+    : { command: manager, args: ["add", "-D", ...specs] }
+}
+
+/**
+ * @param manager - A package manager from {@link packageManagerFor}.
+ * @returns The command line that runs the `contract` script.
+ */
+export function runCommandFor(manager) {
+  return `${manager} run contract`
 }

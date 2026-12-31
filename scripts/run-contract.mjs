@@ -14,26 +14,29 @@
 // devDependency (also used by test/unit/execution/run-checks.test.ts's
 // SIGINT fixture).
 
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises"
-import { scopedEnv } from "./contract-env.mjs"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { CI_JOB_CHECKS, listChecksLeftToCiJobs } from "./ci-job-checks.mjs"
+import { createScopedEnv } from "./contract-env.mjs"
+import { writeContractSummary } from "./contract-summary.mjs"
+import {
+  appendLine,
+  formatCompactEntry,
+  readHistoryMaxBytes,
+  trimHistory,
+  updateHistory,
+} from "./contract-history.mjs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { execFileSync } from "node:child_process"
 import { parseFailFastArgs, resolveFailFast } from "../dist/affected.js"
-import { runRepoContract } from "../dist/index.js"
+import { renderMarkdownSummary, renderSarif, runRepoContract } from "../dist/index.js"
 import { buildEvidenceManifest, createRunRecord, serializeRunRecord } from "../dist/metrics.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const historyPath = path.join(root, "history.json")
-// Each run's evidence includes every check's full stdout/stderr. It is
-// capped per-check at 10 MiB by src/execution/spawn-check.ts, but it is
-// still full output, not a summary. Keeping every run ever executed would
-// grow this file without bound: tens of MB after a handful of local runs.
-// This is a local developer scratch log, not the check's pass/fail
-// record. That record is `npm run contract`'s exit code and printed
-// summary each time. Bounding the log to the most recent runs
-// loses nothing load-bearing.
-const MAX_HISTORY_ENTRIES = 20
+// history.json is a local scratch log of recent runs, bounded by run count and size (contract-history.mjs).
+// REPO_CONTRACT_HISTORY_MAX_BYTES sets its byte budget; the default is DEFAULT_HISTORY_MAX_BYTES (50 MiB).
+const historyMaxBytes = readHistoryMaxBytes(process.env)
 // Uses pathToFileURL, not a bare path. On Windows `import()` treats an absolute
 // path like `D:\...` as a URL with scheme `d:` and rejects it
 // (ERR_UNSUPPORTED_ESM_URL_SCHEME). It requires a file:// URL.
@@ -45,7 +48,14 @@ const { default: config } = await import(
 // way every package that runs internal-package-contract's contract does.
 const { prepare } = await import(
   pathToFileURL(
-    path.join(root, "node_modules", "internal-package-contract", "scripts", "contract-prepare.mjs"),
+    path.join(
+      root,
+      "node_modules",
+      "@maverickcer",
+      "internal-package-contract",
+      "scripts",
+      "contract-prepare.mjs",
+    ),
   ).href
 )
 prepare({ cwd: root, out: process.stdout })
@@ -65,19 +75,28 @@ const EXPENSIVE = new Set([
 ])
 // Every check runs with an explicit, minimal environment (scripts/contract-env.mjs), never the
 // whole of this process's. The release job inherits secrets, and a check never needs them.
-const env = scopedEnv(process.env)
+const env = createScopedEnv(process.env)
+// In GitHub Actions, checks whose command a CI job of its own runs are left to that job (ci-job-checks.mjs).
+// The run says which, so the skip stays visible, and it no longer counts as a run of every check.
+const leftToCi = new Set(listChecksLeftToCiJobs({ env: process.env, requested: checks }))
+for (const id of leftToCi) {
+  process.stdout.write(`[CI] ${id} runs in CI's ${CI_JOB_CHECKS[id]} job, not in this run.\n`)
+}
+const complete = checks.length === 0 && leftToCi.size === 0
 const runConfig = {
   ...config,
   checks: Object.fromEntries(
-    Object.entries(config.checks).map(([id, check]) => [
-      id,
-      {
-        ...check,
-        inheritEnv: false,
-        env: { ...env, ...check.env },
-        ...(EXPENSIVE.has(id) ? { expensive: true } : {}),
-      },
-    ]),
+    Object.entries(config.checks)
+      .filter(([id]) => !leftToCi.has(id))
+      .map(([id, check]) => [
+        id,
+        {
+          ...check,
+          inheritEnv: false,
+          env: { ...env, ...check.env },
+          ...(EXPENSIVE.has(id) ? { expensive: true } : {}),
+        },
+      ]),
   ),
 }
 
@@ -86,10 +105,35 @@ const { evidence, verdict } = await runRepoContract(runConfig, {
   ...(checks.length > 0 ? { checks } : {}),
   ...(failFast ? { failFast: true } : {}),
 })
-await recordRun(evidence, verdict, startedAt, checks.length === 0)
-await writeManifest(evidence, verdict, checks.length === 0 && verdict.passed)
+await recordRun(evidence, verdict, startedAt, complete)
+await writeManifest(evidence, verdict, complete && verdict.passed)
 
 await appendHistory(evidence, verdict)
+
+// REPO_CONTRACT_SARIF names a file for the verdict as SARIF, which CI uploads to code scanning. A failure to
+// write is reported, never fatal, so the printed verdict below still decides the run.
+const sarifPath = process.env.REPO_CONTRACT_SARIF
+if (sarifPath) {
+  try {
+    await mkdir(path.dirname(path.resolve(root, sarifPath)), { recursive: true })
+    await writeFile(
+      path.resolve(root, sarifPath),
+      renderSarif(verdict, { location: "repo-contract.config.ts" }),
+      "utf8",
+    )
+  } catch (error) {
+    process.stderr.write(`Could not write the SARIF report to ${sarifPath}: ${String(error)}\n`)
+  }
+}
+
+await writeContractSummary({
+  evidence,
+  verdict,
+  root,
+  stepSummary: process.env.GITHUB_STEP_SUMMARY,
+  render: renderMarkdownSummary,
+  onProblem: (message) => process.stderr.write(message),
+})
 
 process.stdout.write("\n\nrepo-contract self-assurance results:\n\n\n")
 for (const [id, checkVerdict] of Object.entries(verdict.checks)) {
@@ -105,7 +149,7 @@ process.stdout.write(
 process.exitCode = verdict.passed ? 0 : 1
 
 function printCheck(id, checkVerdict, checkEvidence) {
-  const status = checkVerdict.outcome.toUpperCase()
+  const status = checkVerdict.skipped === true ? "SKIP" : checkVerdict.outcome.toUpperCase()
   const { fix } = checkVerdict
   const next =
     checkVerdict.outcome === "pass" || fix === undefined
@@ -129,11 +173,17 @@ async function recordRun(evidence, verdict, startedAt, complete) {
         id,
         durationMs: evidence.checks[id].durationMs,
         verdict: checkVerdict.outcome,
+        ...(checkVerdict.outcome === "pass"
+          ? {}
+          : {
+              nextStep:
+                checkVerdict.fix?.command !== undefined || checkVerdict.fix?.docs !== undefined,
+            }),
       })),
     })
     const directory = path.join(root, ".repo-contract", "metrics")
     await mkdir(directory, { recursive: true })
-    await appendFile(path.join(directory, "runs.jsonl"), serializeRunRecord(record), "utf8")
+    await appendLine({ file: path.join(directory, "runs.jsonl"), line: serializeRunRecord(record) })
   } catch (error) {
     console.warn(
       `[run-contract] could not record this run: ${error instanceof Error ? error.message : String(error)}`,
@@ -189,38 +239,20 @@ async function writeManifest(evidence, verdict, complete) {
 
 async function appendHistory(evidence, verdict, shouldSave = true) {
   if (!shouldSave) return
-  let history = await loadHistory()
-  history.push({ evidence, verdict })
-  if (history.length > MAX_HISTORY_ENTRIES) {
-    history = history.slice(history.length - MAX_HISTORY_ENTRIES)
-  }
-  await writeFile(historyPath, `${JSON.stringify(history, null, 2)}\n`, "utf8")
-}
-
-async function loadHistory() {
   try {
-    const raw = await readFile(historyPath, "utf8")
-    const parsed = JSON.parse(raw)
-
-    if (!Array.isArray(parsed)) {
-      throw new Error("history.json must contain a JSON array.")
-    }
-
-    return parsed
+    await updateHistory({
+      file: historyPath,
+      update: (history) =>
+        trimHistory(
+          [...history, formatCompactEntry({ evidence, verdict })],
+          undefined,
+          historyMaxBytes,
+        ),
+    })
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      await writeFile(historyPath, "[]\n", "utf8")
-      return []
-    }
-
-    // A corrupt or non-array history.json is a disposable local scratch log
-    // (see MAX_HISTORY_ENTRIES's note). Reset it and carry on rather than
-    // crashing the run before its summary and exit code are emitted.
+    // history.json is a scratch log: a run that cannot record itself still prints its summary and exit code.
     console.warn(
-      `[run-contract] ${path.relative(root, historyPath)} was unreadable ` +
-        `(${error instanceof Error ? error.message : String(error)}); resetting it.`,
+      `[run-contract] could not record this run in ${path.relative(root, historyPath)}: ${error instanceof Error ? error.message : String(error)}`,
     )
-    await writeFile(historyPath, "[]\n", "utf8")
-    return []
   }
 }

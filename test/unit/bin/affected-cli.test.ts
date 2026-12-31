@@ -8,7 +8,7 @@ import {
   parseShardSpec,
   planShards,
   readContractConfig,
-  shardMatrix,
+  createShardMatrix,
 } from "../../../src/affected/index.js"
 import { fakeGit } from "../affected/fake-git.js"
 import type { FakeRepo } from "../affected/fake-git.js"
@@ -55,7 +55,7 @@ async function invoke(
       parseShardSpec,
       planShards,
       readContractConfig,
-      shardMatrix,
+      createShardMatrix,
     },
     createCapabilities: (dir: string) => {
       harness.dirs.push(dir)

@@ -4,12 +4,12 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
 import {
-  allProblems,
-  claimWordsIn,
-  percentages,
-  level1Failures,
-  mapProblems,
-  rowProblems,
+  listAllProblems,
+  listClaimWords,
+  computePercentages,
+  listLevel1Failures,
+  listMapProblems,
+  listRowProblems,
 } from "../../../scripts/asvs-guard.mjs"
 import type { AsvsMap } from "../../../scripts/asvs-guard.mjs"
 import {
@@ -21,6 +21,7 @@ import {
   renderHostList,
   renderMap,
 } from "../../../scripts/asvs-render.mjs"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 // The ASVS map of this package, read as the guard reads it. The public Level 1 line is allowed only while this passes.
 
@@ -46,7 +47,7 @@ describe("the ASVS map", () => {
   })
 
   it("holds all 345 requirements of ASVS 5.0.0 once, 70 at Level 1, 183 at Level 2 and 92 at Level 3", () => {
-    expect(mapProblems(map)).toEqual([])
+    expect(listMapProblems(map)).toEqual([])
     expect(map.rows).toHaveLength(345)
     expect(map.rows.filter((row) => !ID.test(row.id))).toEqual([])
     for (const [level, expected] of [
@@ -60,14 +61,14 @@ describe("the ASVS map", () => {
   })
 
   it("gives every row the requirement text and the chapter the standard gives it", () => {
-    for (const row of map.rows) {
+    for (const row of expectNonEmpty(map.rows, "map.rows")) {
       expect(row.text.length, row.id).toBeGreaterThan(20)
       expect(row.chapter, row.id).toMatch(/^V\d+ \S/)
     }
   })
 
   it("has no problem in any row: evidence that exists, a pointer, a reason, a gap and a next step", () => {
-    expect(allProblems(map, root)).toEqual([])
+    expect(listAllProblems(map, root)).toEqual([])
   })
 
   it("backs every Level 1 row that is met with at least one test or document that exists", () => {
@@ -75,7 +76,7 @@ describe("the ASVS map", () => {
     expect(applying.length).toBeGreaterThan(10)
     for (const row of applying) {
       expect(row.evidence?.length ?? 0, row.id).toBeGreaterThan(0)
-      expect(rowProblems(row, root), row.id).toEqual([])
+      expect(listRowProblems(row, root), row.id).toEqual([])
     }
   })
 
@@ -88,7 +89,7 @@ describe("the ASVS map", () => {
   })
 
   it("names a gap and a next step on every row that is partial or planned", () => {
-    for (const row of map.rows) {
+    for (const row of expectNonEmpty(map.rows, "map.rows")) {
       const open = row.status === "partial" || row.status === "planned"
       // An open row says what is missing and what comes next; a closed one carries neither.
       expect(Boolean(row.gap), row.id).toBe(open)
@@ -101,7 +102,7 @@ describe("the ASVS map", () => {
   })
 
   it("keeps the README block equal to what the JSON renders, with the Level 1 line only while no Level 1 row fails", () => {
-    const failures = level1Failures(map, root)
+    const failures = listLevel1Failures(map, root)
     expect(readmeBlock()).toBe(renderBlock(map, failures.length === 0))
     if (failures.length === 0) expect(read("README.md")).toContain(LINE)
     else expect(read("README.md")).not.toContain(LINE)
@@ -109,7 +110,7 @@ describe("the ASVS map", () => {
   })
 
   it("shows each level's share in the README block, with Level 2 at the target", () => {
-    const figures = percentages(map)
+    const figures = computePercentages(map)
     const block = renderBlock(map)
     for (const level of [1, 2]) {
       expect(block).toContain(
@@ -120,7 +121,7 @@ describe("the ASVS map", () => {
   })
 
   it("shows the counts of the JSON in the README block, never a number written by hand", () => {
-    const figures = percentages(map)
+    const figures = computePercentages(map)
     const block = renderBlock(map)
     for (const level of [1, 2, 3]) {
       const row = block.split("\n").find((line) => line.startsWith(`| ${level} `)) ?? ""
@@ -143,14 +144,14 @@ describe("the ASVS map", () => {
 
   it("keeps the generated host list equal to what the JSON renders", () => {
     expect(read("specs/asvs-host.md")).toBe(renderHostList(map))
-    expect(claimWordsIn(read("specs/asvs-host.md"))).toEqual([])
+    expect(listClaimWords(read("specs/asvs-host.md"))).toEqual([])
   })
 
   it("uses no claim word in the README block or the map file", () => {
-    expect(claimWordsIn(renderBlock(map))).toEqual([])
-    expect(claimWordsIn(read("specs/asvs.md"))).toEqual([])
+    expect(listClaimWords(renderBlock(map))).toEqual([])
+    expect(listClaimWords(read("specs/asvs.md"))).toEqual([])
     const block = readmeBlock()
-    if (block !== undefined) expect(claimWordsIn(block)).toEqual([])
+    if (block !== undefined) expect(listClaimWords(block)).toEqual([])
   })
 
   it("says in the block that the map is engineering practice and no certification", () => {

@@ -1,33 +1,33 @@
 import { spawnSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
   createConsumerFixture,
-  distIsBuilt,
-  isRuntimeAvailable,
-  isRuntimeRequired,
+  getIsRuntimeAvailable,
   removeConsumerFixture,
-  REQUIRED_RUNTIMES_VARIABLE,
 } from "../helpers/pack-consumer.js"
+import { requireBuilt } from "../helpers/dist-built.js"
 
 /**
- * Bun counterpart to consumer-install.test.ts: see
- * specs/decisions/0003-cross-platform-command-execution-and-process-cleanup.md. Proves the packed
+ * Bun counterpart to consumer-install.test.ts: see specs/execution.md#runtimes. Proves the packed
  * tarball resolves and runs under Bun with no non-default permissions. It covers both entry points
  * (`import` and `require`) and the `./presets` subpath export. This is the surface most likely to
  * differ across runtimes, because it depends on each runtime's module resolution and CJS interop
- * rather than on this package. Most machines have no Bun, so the suite skips when `bun` is not on
- * `PATH` or `dist/` is not built. CI's `runtime-compat` job (see .github/workflows/ci.yml) sets
- * `REPO_CONTRACT_REQUIRED_RUNTIMES` to name Bun, and there the suite runs and fails on either gap.
+ * rather than on this package. The suite never skips: a missing `bun` or a missing build fails it. It runs only in its own config,
+ * vitest.runtimes.config.ts (`npm run test:runtimes`), which CI's `runtime-compat` job runs after installing
+ * Bun; the local gate does not run it (test/unit/ci/ci-gate-parity.test.ts names it CI-only).
  */
-const bunAvailable = isRuntimeAvailable("bun")
-const skipBun = !isRuntimeRequired("bun") && (!distIsBuilt || !bunAvailable)
+const bunAvailable = getIsRuntimeAvailable("bun")
 
-describe.skipIf(skipBun)("consumer install (packed tarball) via Bun", () => {
-  it("finds Bun on PATH and a built dist/ when the run requires Bun", () => {
-    expect(bunAvailable, `${REQUIRED_RUNTIMES_VARIABLE} names bun; install Bun`).toBe(true)
-    expect(distIsBuilt, "run `npm run build` first").toBe(true)
+describe("consumer install (packed tarball) via Bun", () => {
+  requireBuilt(["index.js"])
+
+  it("finds Bun on PATH", () => {
+    expect(
+      bunAvailable,
+      "`bun --version` failed: install Bun (https://bun.sh) to run npm run test:runtimes",
+    ).toBe(true)
   })
 
   let consumerDir: string
@@ -121,13 +121,13 @@ describe.skipIf(skipBun)("consumer install (packed tarball) via Bun", () => {
   it("resolves the ./presets export and runs a real check built from a preset", () => {
     const script = `
       import { defineRepoContract, runRepoContract } from "repo-contract";
-      import { format } from "repo-contract/presets";
+      import { createFormatCheck } from "repo-contract/presets";
       import { spawn } from "node:child_process";
 
       const config = defineRepoContract({
         checks: {
           ok: {
-            ...format,
+            ...createFormatCheck(),
             run: [process.execPath, "--version"],
           },
         },
@@ -175,5 +175,20 @@ describe.skipIf(skipBun)("consumer install (packed tarball) via Bun", () => {
     expect(result.stderr).toBe("")
     expect(result.stdout).toContain("BUN_CONSUMER_BARRELS_OK")
     expect(result.status).toBe(0)
+  }, 20_000)
+
+  it("runs the installed CLI's --version and --help under Bun", () => {
+    const installed = path.join(consumerDir, "node_modules", "repo-contract")
+    const bin = path.join(installed, "bin", "repo-contract.mjs")
+    const { version } = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8")) as {
+      version: string
+    }
+    const run = (flag: string) =>
+      spawnSync("bun", [bin, flag], { cwd: consumerDir, encoding: "utf8" })
+    const shown = run("--version")
+    expect([shown.status, shown.stdout.trim(), shown.stderr]).toEqual([0, version, ""])
+    const help = run("--help")
+    expect(help.status).toBe(0)
+    expect(help.stdout).toMatch(/^Usage: repo-contract <command> \[options\]/)
   }, 20_000)
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { brokenLinks } from "../../../../src/presets/broken-links.js"
+import { createBrokenLinksCheck } from "../../../../src/presets/broken-links.js"
 import {
   type CheckedLink,
   judgeLinks,
@@ -19,24 +19,89 @@ describe("R2 link judgement", () => {
     expect(judgeLinks({ links, existsLocally })).toEqual({
       outcome: "pass",
       rationale: "linkinator found 0 broken link(s) across 2 checked.",
+      counts: { checked: 2, verified: 1, rateLimited: 0, broken: 0, onDisk: 0, skipped: 1 },
     })
     expect(existsLocally).not.toHaveBeenCalled()
   })
 
-  it("passes a link that answered HTTP 429 and lists it", () => {
-    const links: CheckedLink[] = [
-      { url: "https://github.com/x", status: 429, state: "BROKEN", parent: "README.md" },
-      { url: "https://a.test/y", status: 429, state: "BROKEN" },
-      { url: "https://a.test/ok", status: 200, state: "OK" },
-    ]
+  const rateLimitedLinks: CheckedLink[] = [
+    { url: "https://github.com/x", status: 429, state: "BROKEN", parent: "README.md" },
+    { url: "https://a.test/y", status: 429, state: "BROKEN" },
+    { url: "https://a.test/ok", status: 200, state: "OK" },
+  ]
+  const notVerified = [
+    "2 link(s) not verified (rate-limited): each answered HTTP 429, which says nothing about whether the page exists:",
+    "- https://github.com/x (linked from README.md)",
+    "- https://a.test/y",
+  ]
+
+  it("never passes a crawl whose links all answered HTTP 429: it warns, and counts them apart", () => {
+    const links: CheckedLink[] = [{ url: "https://a.test/y", status: 429, state: "BROKEN" }]
     expect(judgeLinks({ links, existsLocally: nothingOnDisk })).toEqual({
-      outcome: "pass",
+      outcome: "warn",
       rationale: [
-        "linkinator found 0 broken link(s) across 3 checked.",
-        "2 link(s) answered HTTP 429, a rate limit that says nothing about whether the page exists:",
-        "- https://github.com/x (linked from README.md)",
+        "linkinator found 0 broken link(s) across 1 checked: 0 verified, 1 not verified (rate-limited).",
+        "1 link(s) not verified (rate-limited): each answered HTTP 429, which says nothing about whether the page exists:",
         "- https://a.test/y",
       ].join("\n"),
+      counts: { checked: 1, verified: 0, rateLimited: 1, broken: 0, onDisk: 0, skipped: 0 },
+    })
+  })
+
+  it("warns on HTTP 429 links and lists them, with no maxRateLimited", () => {
+    expect(judgeLinks({ links: rateLimitedLinks, existsLocally: nothingOnDisk })).toEqual({
+      outcome: "warn",
+      rationale: [
+        "linkinator found 0 broken link(s) across 3 checked: 1 verified, 2 not verified (rate-limited).",
+        ...notVerified,
+      ].join("\n"),
+      counts: { checked: 3, verified: 1, rateLimited: 2, broken: 0, onDisk: 0, skipped: 0 },
+    })
+  })
+
+  it("still warns when the HTTP 429 links are within maxRateLimited", () => {
+    const result = judgeLinks({
+      links: rateLimitedLinks,
+      existsLocally: nothingOnDisk,
+      maxRateLimited: 2,
+    })
+    expect(result.outcome).toBe("warn")
+  })
+
+  it("fails when more links answered HTTP 429 than maxRateLimited allows, naming how to clear it", () => {
+    expect(
+      judgeLinks({ links: rateLimitedLinks, existsLocally: nothingOnDisk, maxRateLimited: 1 }),
+    ).toEqual({
+      outcome: "fail",
+      rationale: [
+        "linkinator could not verify 2 link(s), more than maxRateLimited allows (1): each answered HTTP 429 after linkinator's retries.",
+        ...notVerified,
+        "Run the check again later, lower linkinator's --concurrency so the host limits it less, or raise maxRateLimited.",
+      ].join("\n"),
+      counts: { checked: 3, verified: 1, rateLimited: 2, broken: 0, onDisk: 0, skipped: 0 },
+    })
+  })
+
+  it("fails a single HTTP 429 link under maxRateLimited 0", () => {
+    const links: CheckedLink[] = [{ url: "https://a.test/y", status: 429, state: "BROKEN" }]
+    expect(judgeLinks({ links, existsLocally: nothingOnDisk, maxRateLimited: 0 }).outcome).toBe(
+      "fail",
+    )
+  })
+
+  it("counts verified, on-disk and skipped links apart", () => {
+    const links: CheckedLink[] = [
+      { url: "https://a.test", status: 200, state: "OK" },
+      { url: "mailto:x", state: "SKIPPED" },
+      { url: "docs/", status: 404, state: "BROKEN" },
+    ]
+    expect(judgeLinks({ links, existsLocally: () => true }).counts).toEqual({
+      checked: 3,
+      verified: 2,
+      rateLimited: 0,
+      broken: 0,
+      onDisk: 1,
+      skipped: 1,
     })
   })
 
@@ -54,6 +119,7 @@ describe("R2 link judgement", () => {
         "- specs/decisions/ (linked from README.md)",
         "- docs/guide.md",
       ].join("\n"),
+      counts: { checked: 2, verified: 2, rateLimited: 0, broken: 0, onDisk: 2, skipped: 0 },
     })
     expect(existsLocally).toHaveBeenCalledWith("specs/decisions/", "README.md")
     expect(existsLocally).toHaveBeenCalledWith("docs/guide.md", undefined)
@@ -132,6 +198,14 @@ describe("R2 link judgement", () => {
     ])
   })
 
+  it.each([
+    ["an http link", "http://a.test/docs", []],
+    ["an https link, in any case", "HTTPS://a.test/docs", []],
+    ["a local path that holds a web address", "docs/https://a.test", ["docs/https://a.test"]],
+  ])("for %s, probes only what is local", (_what, url, expected) => {
+    expect(linksToProbe([{ url, status: 404, state: "BROKEN" }])).toEqual(expected)
+  })
+
   it("linksToProbe lists each distinct path a broken, non-429 local link names", () => {
     expect(
       linksToProbe([
@@ -159,7 +233,10 @@ describe("R2 link judgement", () => {
       rationale: [
         "linkinator found 1 broken link(s):",
         "- missing.md returned HTTP 404 (linked from README.md)",
+        "1 link(s) not verified (rate-limited): each answered HTTP 429, which says nothing about whether the page exists:",
+        "- https://a.test/slow",
       ].join("\n"),
+      counts: { checked: 3, verified: 1, rateLimited: 1, broken: 1, onDisk: 1, skipped: 0 },
     })
   })
 
@@ -176,15 +253,17 @@ describe("R2 link judgement", () => {
         "- https://a.test/gone returned HTTP 404 (linked from README.md)",
         "- HTTP://a.test/down returned no HTTP status",
       ].join("\n"),
+      counts: { checked: 2, verified: 0, rateLimited: 0, broken: 2, onDisk: 0, skipped: 0 },
     })
     expect(existsLocally).not.toHaveBeenCalled()
   })
 })
 
-describe("R2 brokenLinks start points", () => {
-  it("brokenLinks runs one crawl over every start point, with --markdown when any start is markdown", () => {
+describe("R2 createBrokenLinksCheck start points", () => {
+  it("createBrokenLinksCheck runs one crawl over every start point, with --markdown when any start is markdown", () => {
     expect(
-      brokenLinks({ start: [{ path: "README.md", mode: "markdown" }, { path: "docs" }] }).run,
+      createBrokenLinksCheck({ start: [{ path: "README.md", mode: "markdown" }, { path: "docs" }] })
+        .run,
     ).toEqual([
       "linkinator",
       "README.md",
@@ -198,8 +277,10 @@ describe("R2 brokenLinks start points", () => {
     ])
   })
 
-  it("brokenLinks leaves out --markdown when every start is html", () => {
-    expect(brokenLinks({ start: [{ path: "docs", mode: "html" }, { path: "site" }] }).run).toEqual([
+  it("createBrokenLinksCheck leaves out --markdown when every start is html", () => {
+    expect(
+      createBrokenLinksCheck({ start: [{ path: "docs", mode: "html" }, { path: "site" }] }).run,
+    ).toEqual([
       "linkinator",
       "docs",
       "site",
@@ -211,8 +292,8 @@ describe("R2 brokenLinks start points", () => {
     ])
   })
 
-  it("brokenLinks keeps today's run for a single string start", () => {
-    expect(brokenLinks({ start: "docs" }).run).toEqual([
+  it("createBrokenLinksCheck keeps today's run for a single string start", () => {
+    expect(createBrokenLinksCheck({ start: "docs" }).run).toEqual([
       "linkinator",
       "docs",
       "--recurse",
@@ -223,14 +304,14 @@ describe("R2 brokenLinks start points", () => {
     ])
   })
 
-  it("brokenLinks rejects an empty start list when the preset is built", () => {
-    expect(() => brokenLinks({ start: [] })).toThrow(
-      new RangeError("brokenLinks: start must name at least one start point."),
+  it("createBrokenLinksCheck rejects an empty start list when the preset is built", () => {
+    expect(() => createBrokenLinksCheck({ start: [] })).toThrow(
+      new RangeError("createBrokenLinksCheck: start must name at least one start point."),
     )
   })
 
-  it("brokenLinks passes a broken local link that exists on disk and fails one that does not", async () => {
-    const check = brokenLinks({ start: [{ path: "README.md", mode: "markdown" }] })
+  it("createBrokenLinksCheck passes a broken local link that exists on disk and fails one that does not", async () => {
+    const check = createBrokenLinksCheck({ start: [{ path: "README.md", mode: "markdown" }] })
     const judge = (links: readonly CheckedLink[]) =>
       check.policy(
         fakeContext(

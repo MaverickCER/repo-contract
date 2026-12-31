@@ -52,7 +52,7 @@ const LEGACY_HASH = /^[0-9a-f]{12}$/
  * @param derived - the full id derived from the record's own file, severity and summary.
  * @returns `true` when the record matches.
  */
-function coderabbitIdMatches(id: string, derived: string): boolean {
+function getIsCoderabbitIdMatch(id: string, derived: string): boolean {
   if (id === derived) return true
   const stem = derived.slice(0, derived.lastIndexOf(":") + 1)
   return id.startsWith(stem) && LEGACY_HASH.test(id.slice(stem.length)) && derived.startsWith(id)
@@ -86,7 +86,7 @@ export function createCoderabbitStub(
 export const CODERABBIT_EXCEPTION_SCHEMA: ExceptionRegistrySchema<CoderabbitExceptionRecord> = {
   namespace: "coderabbit:",
   metadataKeys: [...SECURITY_EXCEPTION_FIELD_KEYS, "file", "severity", "summary"],
-  validateRecord(core, raw, index, errors) {
+  validateRecord({ core, raw, index, errors }) {
     const at = `exceptions[${String(index)}]`
     const { file, severity, summary } = raw
 
@@ -101,10 +101,15 @@ export const CODERABBIT_EXCEPTION_SCHEMA: ExceptionRegistrySchema<CoderabbitExce
     const summaryValid = typeof summary === "string" && summary.length > 0
     if (!summaryValid) errors.push(`${at}.summary must be a non-empty string.`)
 
-    const security = validateSecurityExceptionFields(raw, index, CODERABBIT_EXCEPTION_TYPES, errors)
+    const security = validateSecurityExceptionFields({
+      raw,
+      index,
+      allowedExceptionTypes: CODERABBIT_EXCEPTION_TYPES,
+      errors,
+    })
     if (security?.method === "mechanical-reverification") {
       errors.push(
-        `${at}.method must be "independent-human-review" for a CodeRabbit waiver. No tool this check can re-run substantiates dismissing an AI-generated finding (ADR 0014).`,
+        `${at}.method must be "independent-human-review" for a CodeRabbit waiver. No tool this check can re-run substantiates dismissing an AI-generated finding (specs/exceptions.md).`,
       )
       return undefined
     }
@@ -113,7 +118,7 @@ export const CODERABBIT_EXCEPTION_SCHEMA: ExceptionRegistrySchema<CoderabbitExce
 
     const identity = { file: file, severity: severity, summary: summary }
     const derived = deriveCoderabbitExceptionId(identity)
-    if (!coderabbitIdMatches(core.id, derived)) {
+    if (!getIsCoderabbitIdMatch(core.id, derived)) {
       errors.push(
         `${at}.id ${JSON.stringify(core.id)} does not match the id derived from its own file/severity/summary (${JSON.stringify(derived)}).`,
       )

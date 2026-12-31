@@ -14,7 +14,7 @@
 // legitimately need things this list forbids. For example, several .mjs
 // scripts under scripts/ spawn tools via child_process.
 // scripts/suppression-governance's tooling reads files by dynamic path.
-// specs/decisions/0007-no-network-surface.md has the full threat model.
+// specs/capabilities.md has the full threat model.
 // It also says why the model stops at this boundary.
 
 /**

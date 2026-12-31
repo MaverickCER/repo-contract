@@ -4,7 +4,7 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **47.2 ms** per operation compared with a bare-minimum baseline (**6.8% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 1.00). At list prices that is on the order of **~$0.1 – $1 per million operations** of compute.
+For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **47.2 ms** per operation. Against a bare-minimum baseline, that is **6.8% of the baseline**. Overall, it grows O(n) with workload size (measured exponent 1.00). At list prices that is on the order of **~$0.1 – $1 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
@@ -68,16 +68,16 @@ Every function the package exposes is measured on its own across the full size l
 
 > **Could not be determined.** The big-O of these could not be measured, so they are not checked against their documentation:
 >
-> - `run-repo-contract (plain)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate (R² 0.75, and a fit below 0.8 is not trusted; fitted exponent -0.32). The cost probably changes regime between sizes (a cache, a threshold, a batch size) or run-to-run noise outweighs the growth
-> - `run-repo-contract (with-hooks)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate (R² 0.77, and a fit below 0.8 is not trusted; fitted exponent -0.32). The cost probably changes regime between sizes (a cache, a threshold, a batch size) or run-to-run noise outweighs the growth
+> - `run-repo-contract (plain)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate. The fit has R² 0.75, and one below 0.8 is not trusted; its exponent is -0.32. The cost probably changes regime between sizes (a cache, a threshold, a batch size), or run-to-run noise outweighs the growth
+> - `run-repo-contract (with-hooks)` (varying concurrency): over the largest 5 concurrency sizes the timings do not follow one growth rate. The fit has R² 0.77, and one below 0.8 is not trusted; its exponent is -0.32. The cost probably changes regime between sizes (a cache, a threshold, a batch size), or run-to-run noise outweighs the growth
 
 ### `runChecks (scheduler and process orchestration)`
 
 **Why we benchmark it.** It is the engine of every contract run: every check in every repository passes through it. Its overhead is paid on every pre-push, every pull request and every CI job.
 
-**What poor performance would mean.** Slower pre-push hooks and CI jobs in direct proportion to how many checks a repository configures; developers start skipping hooks that feel slow, and a super-linear scheduler would punish exactly the repositories that adopt the most checks.
+**What poor performance would mean.** Slower pre-push hooks and CI jobs in direct proportion to how many checks a repository configures. Developers start skipping hooks that feel slow, and a super-linear scheduler would punish exactly the repositories that adopt the most checks.
 
-**Expected growth: O(n).** Each check is scheduled once, spawned once and its output captured once, with a bounded number running at a time; dependency edges are looked up in a map. So total time is proportional to the number of checks (divided by the concurrency).
+**Expected growth: O(n).** Each check is scheduled once, spawned once and its output captured once, with a bounded number running at a time. Dependency edges are looked up in a map. So total time is proportional to the number of checks (divided by the concurrency).
 
 **Variables that could change its cost**
 
@@ -150,7 +150,7 @@ Every twentieth check is isolated, which forces everything before it to finish a
 
 #### Variant `with-reporting-hook`
 
-The shape of a real contract (few dependencies) with an `onEvidence` hook that reads each check's evidence, as a progress printer or a log writer does.
+The shape of a real contract (few dependencies). It has an `onEvidence` hook that reads each check's evidence, as a progress printer or a log writer does.
 
 **Measured: O(n)** (exponent 0.99, 8 sizes): ✅ matches.
 
@@ -167,13 +167,13 @@ The shape of a real contract (few dependencies) with an `onEvidence` hook that r
 
 ### `runRepoContract`
 
-**Why we benchmark it.** It is the public entry point of every contract run: it validates the configuration, schedules and spawns the checks, assembles the evidence and judges it, so it is what every pre-push and every CI job calls.
+**Why we benchmark it.** It is the public entry point of every contract run. It validates the configuration, schedules and spawns the checks, assembles the evidence and judges it. So it is what every pre-push and every CI job calls.
 
-**What poor performance would mean.** Slower pre-push hooks and CI jobs in proportion to how many checks a repository configures, and a concurrency setting that no longer shortens a run would waste every extra core.
+**What poor performance would mean.** Slower pre-push hooks and CI jobs in proportion to how many checks a repository configures. A concurrency setting that no longer shortens a run would waste every extra core.
 
-**Expected growth: O(n).** Each check is scheduled, spawned and judged once, with a bounded number running at a time, so total time is proportional to the number of checks.
+**Expected growth: O(n).** Each check is scheduled, spawned and judged once, with a bounded number running at a time. So total time is proportional to the number of checks.
 
-**Measured on a shorter ladder (20, 40, 80, 160).** Every check spawns a real process and the whole run is measured, so sizes beyond a few hundred take minutes per sample; `run-checks` already measures the scheduler to 2,560.
+**Measured on a shorter ladder (20, 40, 80, 160).** Every check spawns a real process and the whole run is measured, so sizes beyond a few hundred take minutes per sample. `run-checks` already measures the scheduler to 2,560.
 
 **Variables that could change its cost**
 
@@ -204,7 +204,7 @@ No hooks: the shape of a run that only wants its verdict.
 
 How many checks run at a time.
 
-**Expected: O(1).** More checks running at once never makes a run take longer; it shortens it until the machine's cores are busy, so the cost does not grow with it.
+**Expected: O(1).** More checks running at once never makes a run take longer. It shortens it until the machine's cores are busy, so the cost does not grow with it.
 
 | concurrencys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ Both `onEvidence` and `onVerdict` read their argument, as a progress printer or 
 
 How many checks run at a time.
 
-**Expected: O(1).** More checks running at once never makes a run take longer; it shortens it until the machine's cores are busy, so the cost does not grow with it.
+**Expected: O(1).** More checks running at once never makes a run take longer. It shortens it until the machine's cores are busy, so the cost does not grow with it.
 
 | concurrencys | Median | p95 | CPU (median) | Heap Δ | Ops/s |
 | --- | --- | --- | --- | --- | --- |
@@ -262,7 +262,7 @@ Each function's measured cost is multiplied by how many times one end-to-end ope
 
 ## Cost model
 
-Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040 per vCPU-hour, billed on CPU time). **High** is duration-and-memory-priced functions ($0.000017 per GB-second, billed on wall time, at least 128 MB reserved). Both are rounded list prices and change over time; override them in `benchmark.config.json` → `costRates` to match your platform and negotiated pricing.
+Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040 per vCPU-hour, billed on CPU time). **High** is duration-and-memory-priced functions ($0.000017 per GB-second, billed on wall time, at least 128 MB reserved). Both are rounded list prices and change over time. Override them in `benchmark.config.json` → `costRates` to match your platform and negotiated pricing.
 
 ## Environment and method
 
@@ -271,5 +271,5 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 - Git: `bc46f7ff5ebe1f1e72b82f63ad7cd8cf3a2abf75` on `feat/mutation-queue-lease`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280, 2560 checks: One configured check that spawns a process. 100 is a large real repository's contract (this one runs around forty); the ladder reaches 2,560 to expose how scheduling scales. It stops there, not at 10,240, because every check spawns a real process and larger sizes take minutes per sample.
 
-**Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware, and how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
+**Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware. They also show how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
 

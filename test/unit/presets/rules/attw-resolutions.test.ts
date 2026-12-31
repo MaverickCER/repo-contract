@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { arethetypeswrong } from "../../../../src/presets/arethetypeswrong.js"
-import { dropResolutionProblems } from "../../../../src/presets/rules/attw-resolutions.js"
+import { createArethetypeswrongCheck } from "../../../../src/presets/arethetypeswrong.js"
+import {
+  checkResolutionKinds,
+  dropResolutionProblems,
+} from "../../../../src/presets/rules/attw-resolutions.js"
 import { fakeCheckEvidence, fakeContext } from "../fixtures.js"
 
 const node10 = { kind: "NoResolution", entrypoint: "./tiers", resolutionKind: "node10" }
@@ -9,6 +12,13 @@ const bundler = { kind: "FalseCJS", entrypoint: ".", resolutionKind: "bundler" }
 const noResolution = { kind: "InternalResolutionError", entrypoint: "." }
 
 describe("R2 attw resolution filter", () => {
+  it.each(["node10", "node16-cjs", "node16-esm", "bundler"] as const)(
+    "accepts the resolution %s, which attw judges",
+    (kind) => {
+      expect(checkResolutionKinds([kind])).toEqual([kind])
+    },
+  )
+
   it("drops every problem whose resolutionKind is listed", () => {
     const report = { problems: { NoResolution: [node10, node16], FalseCJS: [bundler] } }
     expect(dropResolutionProblems(report, ["node10", "bundler"])).toEqual({
@@ -54,8 +64,8 @@ describe("R2 attw resolution filter", () => {
     })
   })
 
-  it("arethetypeswrong({ ignoreResolutions: ['node10'] }) passes when only node10 problems exist", async () => {
-    const check = arethetypeswrong({ ignoreResolutions: ["node10"] })
+  it("createArethetypeswrongCheck({ ignoreResolutions: ['node10'] }) passes when only node10 problems exist", async () => {
+    const check = createArethetypeswrongCheck({ ignoreResolutions: ["node10"] })
     expect(check.run).toEqual(["attw", "--pack", ".", "--format", "json"])
     const result = await check.policy(
       fakeContext(
@@ -74,8 +84,8 @@ describe("R2 attw resolution filter", () => {
     })
   })
 
-  it("arethetypeswrong({ ignoreResolutions: ['node10'] }) still fails on other resolutions", async () => {
-    const result = await arethetypeswrong({ ignoreResolutions: ["node10"] }).policy(
+  it("createArethetypeswrongCheck({ ignoreResolutions: ['node10'] }) still fails on other resolutions", async () => {
+    const result = await createArethetypeswrongCheck({ ignoreResolutions: ["node10"] }).policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -88,6 +98,7 @@ describe("R2 attw resolution filter", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
         "@arethetypeswrong/cli found 1 packaged type-resolution problem(s):",
         "- NoResolution: entrypoint=./tiers resolution=node16-cjs",
@@ -95,8 +106,8 @@ describe("R2 attw resolution filter", () => {
     })
   })
 
-  it("arethetypeswrong() with no options judges every resolution, as before", async () => {
-    const result = await arethetypeswrong().policy(
+  it("createArethetypeswrongCheck() with no options judges every resolution, as before", async () => {
+    const result = await createArethetypeswrongCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: {
@@ -113,10 +124,10 @@ describe("R2 attw resolution filter", () => {
 
   it("arethetypeswrong rejects an unknown resolution when the preset is built", () => {
     expect(() =>
-      arethetypeswrong({ ignoreResolutions: ["node12" as unknown as "node10"] }),
+      createArethetypeswrongCheck({ ignoreResolutions: ["node12" as unknown as "node10"] }),
     ).toThrow(
       new RangeError(
-        'arethetypeswrong: ignoreResolutions accepts "node10", "node16-cjs", "node16-esm" and "bundler", got "node12".',
+        'createArethetypeswrongCheck: ignoreResolutions accepts "node10", "node16-cjs", "node16-esm" and "bundler", got "node12".',
       ),
     )
   })

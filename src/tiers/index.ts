@@ -8,16 +8,31 @@
  * subpath, independent of the other barrels.
  * @packageDocumentation
  */
-export { app, basic, library, strict, tier } from "./tiers.js"
+export {
+  createAppTier,
+  createBasicTier,
+  createLibraryTier,
+  createStrictTier,
+  createTier,
+} from "./tiers.js"
+export { defineTier } from "./define-tier.js"
+export type {
+  StandardConfig,
+  StandardDefinition,
+  StandardMetadata,
+  StandardOverrides,
+  TierCheckIds,
+  TierLayer,
+} from "./define-tier.js"
 export {
   LIBRARY_ONLY_CHECKS,
-  plannedChecks,
+  getPlannedChecks,
   TIER_NAMES,
-  tierChecks,
-  tierDefinition,
-  tierSettings,
+  getTierChecks,
+  getTierDefinition,
+  getTierSettings,
 } from "./catalog.js"
-export { explainTier, renderExplain, tierBaseline } from "./explain.js"
+export { explainTier, renderExplain, getTierBaseline } from "./explain.js"
 export { compareSetting, LOOSENING_RULES } from "./loosening.js"
 export type {
   AppCheckId,

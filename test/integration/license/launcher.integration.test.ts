@@ -2,14 +2,14 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { license } from "../../../src/presets/license.js"
+import { createLicenseCheck } from "../../../src/presets/license.js"
 import { runRepoContract } from "../../../src/run-repo-contract.js"
 import { removeTempDir } from "../../helpers/remove-temp-dir.js"
 import { testEnv } from "../../helpers/test-env.js"
 import { testSpawn } from "../../helpers/test-spawn.js"
 
 /**
- * Runs the real `license` preset (its `node -e` launcher included) against a temporary
+ * Runs the real `createLicenseCheck()` preset (its `node -e` launcher included) against a temporary
  * project whose `node_modules/licensee` is a stand-in CLI that records the arguments it was
  * given. Only the stand-in replaces licensee itself; the launcher's own resolution, `.licensee.json`
  * detection and in-process loading all run for real.
@@ -41,7 +41,7 @@ describe("license preset launcher", () => {
 
   async function runIn(cwd: string) {
     const { evidence, verdict } = await runRepoContract({
-      checks: { license: { ...license, cwd } },
+      checks: { license: { ...createLicenseCheck(), cwd } },
       spawn: testSpawn,
       env: testEnv,
     })

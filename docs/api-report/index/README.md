@@ -22,6 +22,24 @@ doc comment. Declaration order doubles as the required topological order. This i
 an invalid dependency graph can arise. A cycle is structurally impossible once every edge points
 backward. Thrown synchronously, before any check spawns.
 
+#### Remarks
+
+Move the named dependency above the check that lists it in `dependsOn`, so declaration order is the order the checks depend on each other.
+
+#### Example
+
+```ts
+import { DependencyDeclaredLaterError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof DependencyDeclaredLaterError) console.error(error.code, error.docs)
+  else throw error
+}
+```
+
 #### Extends
 
 - [`RepoContractError`](#abstract-repocontracterror)
@@ -47,7 +65,7 @@ new DependencyDeclaredLaterError(checkId, dependencyId): DependencyDeclaredLater
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -59,7 +77,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -79,7 +97,7 @@ Always `"REPO_CONTRACT_DEPENDENCY_DECLARED_LATER"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
 
 ##### dependencyId
 
@@ -89,6 +107,19 @@ readonly dependencyId: string;
 
 The later-declared check id named in `checkId`'s `dependsOn`.
 
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
+
 ##### message
 
 ```ts
@@ -97,7 +128,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -107,7 +138,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -117,7 +148,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -137,7 +168,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -204,7 +235,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -229,7 +260,271 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
+
+***
+
+### FileUnreadableError
+
+A file repo-contract needed is there but could not be read: its permissions refuse it, or the file system failed.
+repo-contract treats a file as missing only when the operating system says it does not exist (`ENOENT`, or
+`ENOTDIR` when a folder on the way is a file). Any other failure stops the run with this error, so a file that is
+there but unreadable never quietly turns into defaults, a smaller test selection or a skipped check.
+
+#### Remarks
+
+Read `developerMessage` for the path and the system's error code. Fix the file's permissions (or the disk), then
+run again. The message itself names neither, so it is safe to show to a user.
+
+#### Example
+
+```ts
+import { FileUnreadableError } from "repo-contract"
+import { readTextIfPresent } from "repo-contract/helpers"
+
+try {
+  const text = await readTextIfPresent("tsconfig.json")
+  console.log(text === undefined ? "no tsconfig.json" : "read tsconfig.json")
+} catch (error) {
+  if (error instanceof FileUnreadableError) console.error(error.developerMessage, error.docs)
+  else throw error
+}
+```
+
+#### Extends
+
+- [`RepoContractError`](#abstract-repocontracterror)
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new FileUnreadableError(
+   path, 
+   errno, 
+   cause
+): FileUnreadableError;
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `path` | `string` |
+| `errno` | `string` |
+| `cause` | `unknown` |
+
+###### Returns
+
+[`FileUnreadableError`](#fileunreadableerror)
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
+
+#### Properties
+
+##### cause?
+
+```ts
+cause?: unknown;
+```
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
+
+##### code
+
+```ts
+readonly code: "REPO_CONTRACT_FS_UNREADABLE" = "REPO_CONTRACT_FS_UNREADABLE";
+```
+
+Always `"REPO_CONTRACT_FS_UNREADABLE"`.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### developerMessage
+
+```ts
+readonly developerMessage: string;
+```
+
+For the developer, not the user: the path and the system's error code.
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
+
+##### errno
+
+```ts
+readonly errno: string;
+```
+
+The system's error code, such as `"EACCES"`, or `"UNKNOWN"` when the failure carried none.
+
+##### message
+
+```ts
+message: string;
+```
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
+
+##### name
+
+```ts
+name: string;
+```
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
+
+##### path
+
+```ts
+readonly path: string;
+```
+
+The path that could not be read, as the caller gave it.
+
+##### stack?
+
+```ts
+stack?: string;
+```
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
+
+##### stackTraceLimit
+
+```ts
+static stackTraceLimit: number;
+```
+
+The `Error.stackTraceLimit` property specifies the number of stack frames
+collected by a stack trace (whether generated by `new Error().stack` or
+`Error.captureStackTrace(obj)`).
+
+The default value is `10` but may be set to any valid JavaScript number. Changes
+will affect any stack trace captured _after_ the value has been changed.
+
+If set to a non-number value, or set to a negative number, stack traces will
+not capture any frames.
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
+
+#### Methods
+
+##### captureStackTrace()
+
+```ts
+static captureStackTrace(targetObject, constructorOpt?): void;
+```
+
+Creates a `.stack` property on `targetObject`, which when accessed returns
+a string representing the location in the code at which
+`Error.captureStackTrace()` was called.
+
+```js
+const myObject = {};
+Error.captureStackTrace(myObject);
+myObject.stack;  // Similar to `new Error().stack`
+```
+
+The first line of the trace will be prefixed with
+`${myObject.name}: ${myObject.message}`.
+
+The optional `constructorOpt` argument accepts a function. If given, all frames
+above `constructorOpt`, including `constructorOpt`, will be omitted from the
+generated stack trace.
+
+The `constructorOpt` argument is useful for hiding implementation
+details of error generation from the user. For instance:
+
+```js
+function a() {
+  b();
+}
+
+function b() {
+  c();
+}
+
+function c() {
+  // Create an error without stack trace to avoid calculating the stack trace twice.
+  const { stackTraceLimit } = Error;
+  Error.stackTraceLimit = 0;
+  const error = new Error();
+  Error.stackTraceLimit = stackTraceLimit;
+
+  // Capture the stack trace above function b
+  Error.captureStackTrace(error, b); // Neither function c, nor b is included in the stack trace
+  throw error;
+}
+
+a();
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `targetObject` | `object` |
+| `constructorOpt?` | `Function` |
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
+
+##### prepareStackTrace()
+
+```ts
+static prepareStackTrace(err, stackTraces): any;
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `err` | `Error` |
+| `stackTraces` | `CallSite`[] |
+
+###### Returns
+
+`any`
+
+###### See
+
+https://v8.dev/docs/stack-trace-api#customizing-stack-traces
+
+###### Inherited from
+
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -238,6 +533,24 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 One check's `CheckDefinition` is structurally invalid: e.g. an empty `run`, a `run` string
 containing an unquoted shell operator without `shell: true`, or a missing `policy`. Thrown
 synchronously, before that check (or any other) spawns.
+
+#### Remarks
+
+Read the check id and the reason in the message. Fix that check's `run`, `shell`, `policy` or other field in your config, then run again. Write a shell operator inside a quoted argument, or set `shell: true`.
+
+#### Example
+
+```ts
+import { InvalidCheckConfigError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof InvalidCheckConfigError) console.error(error.code, error.docs)
+  else throw error
+}
+```
 
 #### Extends
 
@@ -264,7 +577,7 @@ new InvalidCheckConfigError(checkId, reason): InvalidCheckConfigError;
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -276,7 +589,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -296,7 +609,20 @@ Always `"REPO_CONTRACT_INVALID_CHECK_CONFIG"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -306,7 +632,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -316,7 +642,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -326,7 +652,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -346,7 +672,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -413,7 +739,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -438,7 +764,7 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -449,6 +775,24 @@ object, or `concurrency` is not a positive integer. A `checks` object with zero 
 valid: the run produces an empty, passing `Verdict`. `runRepoContract` throws this
 synchronously, before anything spawns. `defineRepoContract` never throws it, because it
 performs no runtime validation (see its doc comment).
+
+#### Remarks
+
+Read the reason after the colon in the message. Fix that field in your `defineRepoContract` config (`checks` must be an object, `concurrency` a positive integer), then run again.
+
+#### Example
+
+```ts
+import { InvalidRepoContractConfigError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof InvalidRepoContractConfigError) console.error(error.code, error.docs)
+  else throw error
+}
+```
 
 #### Extends
 
@@ -474,7 +818,7 @@ new InvalidRepoContractConfigError(reason): InvalidRepoContractConfigError;
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -486,7 +830,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### code
 
@@ -498,7 +842,20 @@ Always `"REPO_CONTRACT_INVALID_CONFIG"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -508,7 +865,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -518,7 +875,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -528,7 +885,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -548,7 +905,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -615,7 +972,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -640,7 +997,7 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -650,16 +1007,34 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 `PolicyReadUnrequestedOutputError`. This check *did* request
 `output: { format: ... }`, but that parse failed
 (`result.output.success === false`). `ParsedOutputFailure` in types.ts has
-no `value` field, only `error`. The policy still read a property off
+no `value` field, only `error`. The policy read a property off
 `result.output.value` without checking `.success` first. `runPolicies` detects it as it does
 the sibling case: a thrown `TypeError` whose message shows a property read off `undefined`.
 It then confirms this check's evidence has `output.success === false`. So an unrelated
-`TypeError`, or a check whose parse succeeded, still becomes a plain `PolicyThrewError`.
+`TypeError`, or a check whose parse succeeded, becomes a plain `PolicyThrewError`.
 Unlike `PolicyReadUnrequestedOutputError`, this match does not restrict the read property to a
 known list. `result.output.value`'s shape is whatever the external tool printed, unknown to
-repo-contract. So this match is a little broader. `cause` still holds the original `TypeError`
+repo-contract. So this match is a little broader. `cause` holds the original `TypeError`
 verbatim. The message never repeats `result.output.error`'s text, which may contain raw stdout
 content (see SECURITY.md).
+
+#### Remarks
+
+Check `result.output.success` before reading `result.output.value`. A failed parse has `result.output.error` and no `.value`; report it as a failure with that error.
+
+#### Example
+
+```ts
+import { PolicyReadFailedParseValueError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof PolicyReadFailedParseValueError) console.error(error.code, error.docs)
+  else throw error
+}
+```
 
 #### Extends
 
@@ -691,7 +1066,7 @@ new PolicyReadFailedParseValueError(
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -703,7 +1078,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -723,7 +1098,20 @@ Always `"REPO_CONTRACT_POLICY_READ_FAILED_PARSE_VALUE"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -733,7 +1121,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -743,7 +1131,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -753,7 +1141,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -773,7 +1161,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -840,7 +1228,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -865,7 +1253,7 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -881,14 +1269,32 @@ which happens only when its config never requested
 The first condition is read from V8's exact message ("Cannot read
 properties of undefined (reading '...')"). So this error is thrown only for
 a policy that plausibly made this mistake. Any other `TypeError`, or a
-check that did request a format, still becomes a plain `PolicyThrewError`.
+check that did request a format, becomes a plain `PolicyThrewError`.
 This is best-effort inference from message text, not a verified trace back
 to `result.output`. V8's message carries only the property name. So an
 unrelated bug that reads the same property name off some other `undefined`
-value can still be misclassified (see `unrequestedOutputProperty` in
-run-policies.ts). `cause` still holds the original `TypeError` verbatim, as
-`PolicyThrewError` guarantees for every policy failure. The true cause
+value can be misclassified (see `unrequestedOutputProperty` in
+run-policies.ts). `cause` holds the original `TypeError` verbatim, as
+`PolicyThrewError` keeps for every policy failure. The true cause
 stays recoverable.
+
+#### Remarks
+
+Add `output: { format: "json" }` (or `"text"`) to the check's definition, then narrow with `result.output?.success` before reading `.value` or `.error`.
+
+#### Example
+
+```ts
+import { PolicyReadUnrequestedOutputError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof PolicyReadUnrequestedOutputError) console.error(error.code, error.docs)
+  else throw error
+}
+```
 
 #### Extends
 
@@ -920,7 +1326,7 @@ new PolicyReadUnrequestedOutputError(
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -932,7 +1338,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -952,7 +1358,20 @@ Always `"REPO_CONTRACT_POLICY_READ_UNREQUESTED_OUTPUT"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -962,7 +1381,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -972,7 +1391,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -982,7 +1401,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -1002,7 +1421,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -1069,7 +1488,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -1094,7 +1513,7 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -1104,7 +1523,7 @@ A check's `policy` function threw synchronously, or returned a `Promise`
 that later rejected. Both failure modes are wrapped identically. The
 original thrown/rejected value is preserved verbatim via the native
 `Error` `cause` chain (never stringified, summarized, or discarded).
-A consumer catching this can still inspect what their policy code did
+A consumer catching this can inspect what their policy code did
 wrong.
 
 A policy throwing never stops any other check's policy from running.
@@ -1115,6 +1534,24 @@ instead of surfacing only the first. Its `errors` array holds one error per
 failing check. Each is a `PolicyThrewError`, or one of its two narrower
 siblings below when the failure matches their shape
 (`PolicyReadUnrequestedOutputError`, `PolicyReadFailedParseValueError`).
+
+#### Remarks
+
+Fix the check's `policy` so it returns a `PolicyResult` for every input, and handle a failed output parse instead of reading `result.output.value`. The original error is in `error.cause`.
+
+#### Example
+
+```ts
+import { PolicyThrewError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof PolicyThrewError) console.error(error.code, error.docs)
+  else throw error
+}
+```
 
 #### Extends
 
@@ -1141,7 +1578,7 @@ new PolicyThrewError(checkId, cause): PolicyThrewError;
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -1153,7 +1590,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -1173,7 +1610,20 @@ Always `"REPO_CONTRACT_POLICY_THREW"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -1183,7 +1633,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -1193,7 +1643,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -1203,7 +1653,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -1223,7 +1673,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -1290,7 +1740,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -1315,7 +1765,7 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -1336,6 +1786,20 @@ Three failure classes stay separate (see specs/architecture.md):
     `runRepoContract()` promise (`PolicyThrewError`). It never becomes a
     failed verdict entry.
 
+#### Example
+
+```ts
+import { RepoContractError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof RepoContractError) console.error(error.code, error.docs)
+  else throw error
+}
+```
+
 #### Extends
 
 - `Error`
@@ -1343,6 +1807,7 @@ Three failure classes stay separate (see specs/architecture.md):
 #### Extended by
 
 - [`DependencyDeclaredLaterError`](#dependencydeclaredlatererror)
+- [`FileUnreadableError`](#fileunreadableerror)
 - [`InvalidCheckConfigError`](#invalidcheckconfigerror)
 - [`InvalidRepoContractConfigError`](#invalidrepocontractconfigerror)
 - [`PolicyReadFailedParseValueError`](#policyreadfailedparsevalueerror)
@@ -1413,6 +1878,15 @@ abstract readonly code: string;
 ```
 
 Stable, machine-readable identifier for this error's specific failure mode.
+
+##### docs
+
+```ts
+abstract readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
 
 ##### message
 
@@ -1569,6 +2043,24 @@ schema *throwing* means the validator itself is broken, so it propagates as a re
 `runRepoContract()` promise instead. The original thrown/rejected value is preserved verbatim
 via the native `Error` `cause` chain.
 
+#### Remarks
+
+Fix the schema you gave the check's `output.schema`: its `~standard.validate` must return a result, never throw or reject. The original error is in `error.cause`.
+
+#### Example
+
+```ts
+import { StandardSchemaValidateThrewError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof StandardSchemaValidateThrewError) console.error(error.code, error.docs)
+  else throw error
+}
+```
+
 #### Extends
 
 - [`RepoContractError`](#abstract-repocontracterror)
@@ -1594,7 +2086,7 @@ new StandardSchemaValidateThrewError(checkId, cause): StandardSchemaValidateThre
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -1606,7 +2098,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -1626,7 +2118,20 @@ Always `"REPO_CONTRACT_STANDARD_SCHEMA_VALIDATE_THREW"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -1636,7 +2141,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -1646,7 +2151,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -1656,7 +2161,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -1676,7 +2181,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -1743,7 +2248,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -1768,7 +2273,7 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ***
 
@@ -1777,6 +2282,24 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 `RunRepoContractOptions.checks` (a partial-run request) names a check id that doesn't exist in
 the configured `checks`. `validateRepoContractConfig` checks every `dependsOn` id before a run
 starts. `options.checks` has no such earlier pass: `runChecks` checks it when it resolves it.
+
+#### Remarks
+
+Pass only ids that are keys of your `checks` object to `options.checks`. Fix the spelling of the id in the message, or add that check to your config.
+
+#### Example
+
+```ts
+import { UnknownCheckIdError, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+try {
+  await runRepoContract(config)
+} catch (error) {
+  if (error instanceof UnknownCheckIdError) console.error(error.code, error.docs)
+  else throw error
+}
+```
 
 #### Extends
 
@@ -1802,7 +2325,7 @@ new UnknownCheckIdError(checkId): UnknownCheckIdError;
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-6)
+[`RepoContractError`](#abstract-repocontracterror).[`constructor`](#constructor-7)
 
 #### Properties
 
@@ -1814,7 +2337,7 @@ cause?: unknown;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-6)
+[`RepoContractError`](#abstract-repocontracterror).[`cause`](#cause-7)
 
 ##### checkId
 
@@ -1834,7 +2357,20 @@ Always `"REPO_CONTRACT_UNKNOWN_CHECK_ID"`.
 
 ###### Overrides
 
-[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-6)
+[`RepoContractError`](#abstract-repocontracterror).[`code`](#code-7)
+
+##### docs
+
+```ts
+readonly docs: string;
+```
+
+The link to this code's page on the documentation site: what causes it and what to do. An own property, so
+Node prints it beside `code` when the error goes uncaught.
+
+###### Overrides
+
+[`RepoContractError`](#abstract-repocontracterror).[`docs`](#docs-7)
 
 ##### message
 
@@ -1844,7 +2380,7 @@ message: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-6)
+[`RepoContractError`](#abstract-repocontracterror).[`message`](#message-7)
 
 ##### name
 
@@ -1854,7 +2390,7 @@ name: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-6)
+[`RepoContractError`](#abstract-repocontracterror).[`name`](#name-7)
 
 ##### stack?
 
@@ -1864,7 +2400,7 @@ stack?: string;
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stack`](#stack-7)
 
 ##### stackTraceLimit
 
@@ -1884,7 +2420,7 @@ not capture any frames.
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-6)
+[`RepoContractError`](#abstract-repocontracterror).[`stackTraceLimit`](#stacktracelimit-7)
 
 #### Methods
 
@@ -1951,7 +2487,7 @@ a();
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`captureStackTrace`](#capturestacktrace-7)
 
 ##### prepareStackTrace()
 
@@ -1976,9 +2512,54 @@ https://v8.dev/docs/stack-trace-api#customizing-stack-traces
 
 ###### Inherited from
 
-[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-6)
+[`RepoContractError`](#abstract-repocontracterror).[`prepareStackTrace`](#preparestacktrace-7)
 
 ## Interfaces
+
+### AttestationResource
+
+An in-toto ResourceDescriptor: an artifact named by its digests, its URI, or both.
+
+#### Properties
+
+##### digest?
+
+```ts
+readonly digest?: Readonly<Record<string, string>>;
+```
+
+Digests by algorithm, such as `{ gitCommit: "d20a..." }` or `{ sha256: "..." }`, each in lowercase hex. Absent by
+default.
+
+###### Default Value
+
+`undefined`
+
+##### name?
+
+```ts
+readonly name?: string;
+```
+
+The artifact's name, such as a file path. Absent by default.
+
+###### Default Value
+
+`undefined`
+
+##### uri?
+
+```ts
+readonly uri?: string;
+```
+
+Where the artifact can be fetched. Absent by default.
+
+###### Default Value
+
+`undefined`
+
+***
 
 ### CheckDefinition
 
@@ -2028,7 +2609,7 @@ topological order. So every named id must be declared *earlier* than the
 check that depends on it, and a forward reference throws
 `DependencyDeclaredLaterError`. A cycle is impossible, since no
 edge can point forward. See
-specs/decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md.
+specs/execution.md.
 
 ##### env?
 
@@ -2105,7 +2686,7 @@ closure. An explicit `dependsOn` alongside it works as it would on any other che
 
 Defaults to `false`: fully-parallel scheduling in declaration order. Two isolated checks always
 run one after the other: the one declared second waits for the first, as it does for every
-earlier check. See specs/decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md.
+earlier check. See specs/execution.md.
 
 ###### Default Value
 
@@ -2144,7 +2725,7 @@ itself succeeds. repo-contract never imports a schema library itself.
 `StandardSchemaV1` is hand-vendored (see `src/standard-schema/types.ts`) as a
 type-level contract only. So accepting a consumer's schema object adds no runtime or
 dev dependency (see
-specs/decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md).
+specs/execution.md).
 
 A successful `~standard.validate()` result *replaces* the parsed value on
 `CheckEvidence.output.value`, so a schema can transform its input, not only check it.
@@ -2180,6 +2761,37 @@ Decides whether this check's evidence is acceptable, once its process has finish
 ###### Inherited from
 
 [`CheckDefinitionConfig`](#checkdefinitionconfig).[`policy`](#policy-1)
+
+##### prepare?
+
+```ts
+readonly prepare?: (context) => void | Promise<void>;
+```
+
+Runs right before the command starts, such as to create the folder a tool writes its report into
+(`createReportFolderStep` from `repo-contract/helpers`). It is given the check's `cwd`. When it throws or
+rejects, the command does not start and the evidence is a `"spawn_error"` with that message. It does not run for
+a check that is skipped or already aborted. `timeoutMs` counts from when the command starts. A check with a
+`prepare` never shares its run through `dedupe`.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `context` | \{ `cwd`: `string` \| `undefined`; \} |
+| `context.cwd` | `string` \| `undefined` |
+
+###### Returns
+
+`void` \| `Promise`\<`void`\>
+
+###### Default Value
+
+`undefined`
+
+###### Inherited from
+
+[`CheckDefinitionConfig`](#checkdefinitionconfig).[`prepare`](#prepare-1)
 
 ##### run
 
@@ -2328,7 +2940,7 @@ closure. An explicit `dependsOn` alongside it works as it would on any other che
 
 Defaults to `false`: fully-parallel scheduling in declaration order. Two isolated checks always
 run one after the other: the one declared second waits for the first, as it does for every
-earlier check. See specs/decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md.
+earlier check. See specs/execution.md.
 
 ###### Default Value
 
@@ -2363,7 +2975,7 @@ itself succeeds. repo-contract never imports a schema library itself.
 `StandardSchemaV1` is hand-vendored (see `src/standard-schema/types.ts`) as a
 type-level contract only. So accepting a consumer's schema object adds no runtime or
 dev dependency (see
-specs/decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md).
+specs/execution.md).
 
 A successful `~standard.validate()` result *replaces* the parsed value on
 `CheckEvidence.output.value`, so a schema can transform its input, not only check it.
@@ -2391,6 +3003,33 @@ readonly policy: Policy;
 ```
 
 Decides whether this check's evidence is acceptable, once its process has finished running.
+
+##### prepare?
+
+```ts
+readonly prepare?: (context) => void | Promise<void>;
+```
+
+Runs right before the command starts, such as to create the folder a tool writes its report into
+(`createReportFolderStep` from `repo-contract/helpers`). It is given the check's `cwd`. When it throws or
+rejects, the command does not start and the evidence is a `"spawn_error"` with that message. It does not run for
+a check that is skipped or already aborted. `timeoutMs` counts from when the command starts. A check with a
+`prepare` never shares its run through `dedupe`.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `context` | \{ `cwd`: `string` \| `undefined`; \} |
+| `context.cwd` | `string` \| `undefined` |
+
+###### Returns
+
+`void` \| `Promise`\<`void`\>
+
+###### Default Value
+
+`undefined`
 
 ##### run
 
@@ -2522,6 +3161,23 @@ The parsed interpretation of `stdout`, present only if this check's config reque
 transform) a successful parse before it lands here. See this interface's doc comment above
 and `CheckDefinitionConfig.output.schema`.
 
+##### reusedFrom?
+
+```ts
+readonly reusedFrom?: string;
+```
+
+Present only when `dedupe` gave this check another check's result instead of spawning again: the id of the
+check whose spawn it shares.
+
+##### savedMs?
+
+```ts
+readonly savedMs?: number;
+```
+
+Present with `reusedFrom`: the milliseconds the shared spawn took, which this check did not spend again.
+
 ##### signal
 
 ```ts
@@ -2591,6 +3247,44 @@ The process's raw standard output, captured verbatim up to an internal size cap 
 
 ***
 
+### ConcurrencyResources
+
+What the machine offers. The caller reads it (for example from `node:os`) because the library
+never reads the operating system itself.
+
+#### Properties
+
+##### checkMemoryBytes?
+
+```ts
+readonly checkMemoryBytes?: number;
+```
+
+Memory each check is assumed to need, in bytes.
+
+###### Default Value
+
+`DEFAULT_CHECK_MEMORY_BYTES`
+
+##### cores
+
+```ts
+readonly cores: number;
+```
+
+Cores available to this process, such as `os.availableParallelism()`.
+
+##### memoryBytes
+
+```ts
+readonly memoryBytes: number;
+```
+
+Memory the checks share, in bytes, such as `os.totalmem()`. Total rather than free memory: macOS counts its file
+cache as used, so its free figure would hold most runs to one check.
+
+***
+
 ### Evidence
 
 Versioned, immutable record of one complete `runRepoContract` execution:
@@ -2648,6 +3342,76 @@ readonly version: 1;
 ```
 
 Schema version of this shape; see `VERSIONING.md`.
+
+***
+
+### GetPlacesInOptions
+
+Options for [getPlacesIn](#getplacesin).
+
+#### Properties
+
+##### root?
+
+```ts
+readonly root?: string;
+```
+
+The repository's root as an absolute path, so an absolute file path in the rationale, as ESLint prints one,
+is placed relative to it. A path outside it is dropped. Absent by default, and then only relative paths are
+placed.
+
+###### Default Value
+
+`undefined`
+
+***
+
+### OpenVexWaiver
+
+One waived dependency advisory, as a `createSecurityDepsCheck()` exception record holds it, for [renderOpenVex](#renderopenvex).
+
+#### Properties
+
+##### advisory
+
+```ts
+readonly advisory: string;
+```
+
+The advisory's id, such as a GHSA id. An id that starts with `via:` names only packages and is left out.
+
+##### exceptionType
+
+```ts
+readonly exceptionType: string;
+```
+
+The record's `exceptionType`, which decides the statement's status.
+
+##### justification
+
+```ts
+readonly justification: string;
+```
+
+Why the advisory is accepted. A record with an empty justification waives nothing and is left out.
+
+##### package
+
+```ts
+readonly package: string;
+```
+
+The npm package the advisory is against, such as `@scope/name`.
+
+##### remediation
+
+```ts
+readonly remediation: string;
+```
+
+What will fix it, written as the action statement of an `affected` statement.
 
 ***
 
@@ -2719,7 +3483,10 @@ Always `true`.
 readonly value: T;
 ```
 
-The parsed value.
+The parsed value. For `format: "json"` it is plain parsed JSON, ordinary objects with `Object.prototype`, so it
+works with any schema or library. A field the JSON leaves out reads through the prototype, so a policy that
+reads an optional field should test it with `Object.hasOwn(value, "field")` first, or copy the value; the
+bundled presets copy it to own fields before reading it.
 
 ***
 
@@ -2834,8 +3601,9 @@ policy reached its outcome. A consumer should need nothing but this value.
 A rationale like "see output above" or "check the report for details"
 defeats the purpose. It sends the consumer back to raw command output,
 which this type exists to avoid. `runPolicies` rejects such a rationale at
-runtime (`src/policy/run-policies.ts`'s `VAGUE_RATIONALE_PATTERNS`, ADR
-0016), the same as any other malformed `PolicyResult`. So a check that
+runtime (`src/policy/run-policies.ts`'s `VAGUE_RATIONALE_PATTERNS`; see
+specs/execution.md, "The verdict contract"), the same as any other malformed
+`PolicyResult`. So a check that
 regresses to a vague deferral fails loudly instead of shipping silently.
 specs/architecture.md describes the split this type is built around.
 Evidence answers "what happened?". `rationale` answers "what does the
@@ -2843,6 +3611,20 @@ repository's policy conclude about what happened?". A policy's `outcome`
 is not the final word: a human or AI consumer still judges using both.
 
 #### Properties
+
+##### counts?
+
+```ts
+readonly counts?: Readonly<Record<string, number>>;
+```
+
+Named whole numbers behind `outcome`, such as `{ verified: 40, rateLimited: 2 }`, so a tool reads them
+without parsing `rationale`. Each name is lowerCamelCase of at most 64 characters, each value a whole number
+from 0 to 2^53 - 1, and there are at most 32. The JSON verdict carries them verbatim. Absent by default.
+
+###### Default Value
+
+`undefined`
 
 ##### fix?
 
@@ -2874,6 +3656,20 @@ readonly rationale: string;
 
 Why the policy reached `outcome`, in enough detail to act on without rerunning anything.
 
+##### skipped?
+
+```ts
+readonly skipped?: true;
+```
+
+`true` when the check judged nothing, because it is turned off or does not apply here. Reports then show the
+check as skipped instead of passed. It goes with `outcome: "pass"` only, so it never changes `Verdict.passed`,
+and `rationale` says why the check was skipped. Absent by default.
+
+###### Default Value
+
+`undefined`
+
 ***
 
 ### RedactSettings
@@ -2883,25 +3679,38 @@ Which values a run hides from evidence. See `RepoContractConfig.redact`.
 #### Example
 
 ```ts
-import { isSecretEnvName } from "repo-contract"
+import { getIsSecretEnvName } from "repo-contract"
 import type { RedactSettings } from "repo-contract"
 
 const redact: RedactSettings = {
-  names: (name) => isSecretEnvName(name) || name.startsWith("VAULT_"),
+  getIsSecretName: (name) => getIsSecretEnvName(name) || name.startsWith("VAULT_"),
   values: ["a-token-read-from-a-file"],
 }
 ```
 
 #### Properties
 
-##### names?
+##### emails?
 
 ```ts
-readonly names?: (name) => boolean;
+readonly emails?: boolean;
 ```
 
-Tells whether a variable's name marks its value as a secret. Defaults to `isSecretEnvName`. A function given
-here replaces it; call `isSecretEnvName` inside to extend it.
+Also hide email addresses in evidence, such as commit authors a tool prints, as `[redacted-email]`.
+Evidence may otherwise hold personal data a tool prints; the app chooses how long to keep it.
+
+###### Default Value
+
+`false`
+
+##### getIsSecretName?
+
+```ts
+readonly getIsSecretName?: (name) => boolean;
+```
+
+Tells whether a variable's name marks its value as a secret. Defaults to `getIsSecretEnvName`. A function given
+here replaces it; call `getIsSecretEnvName` inside to extend it.
 
 ###### Parameters
 
@@ -2915,7 +3724,19 @@ here replaces it; call `isSecretEnvName` inside to extend it.
 
 ###### Default Value
 
-`isSecretEnvName`
+`getIsSecretEnvName`
+
+##### hex?
+
+```ts
+readonly hex?: boolean;
+```
+
+Also hide the lower and upper case hex form of each secret's bytes, for tools that print a key as hex.
+
+###### Default Value
+
+`false`
 
 ##### values?
 
@@ -2931,11 +3752,102 @@ Further values to hide, such as a token a check reads from a file. None by defau
 
 ***
 
+### RenderAnnotationsOptions
+
+Options for [renderAnnotations](#renderannotations).
+
+#### Properties
+
+##### root?
+
+```ts
+readonly root?: string;
+```
+
+The repository's root as an absolute path, used to turn an absolute file path in a rationale, as ESLint
+prints one, into the repository-relative path GitHub places on the diff. A rationale line naming an absolute
+path outside it gets no inline annotation. Absent by default, and then only relative paths are placed.
+
+###### Default Value
+
+`undefined`
+
+***
+
+### RenderCtrfOptions
+
+Options for [renderCtrf](#renderctrf).
+
+#### Properties
+
+##### toolVersion?
+
+```ts
+readonly toolVersion?: string;
+```
+
+The repo-contract version to record as the tool's version. Absent by default, and then left out of the report.
+
+###### Default Value
+
+`undefined`
+
+***
+
+### RenderJunitOptions
+
+Options for [renderJunit](#renderjunit).
+
+#### Properties
+
+##### suiteName?
+
+```ts
+readonly suiteName?: string;
+```
+
+The suite name, also used as every test case's `classname`. Test tabs group cases by it.
+
+###### Default Value
+
+`"repo-contract"`
+
+***
+
 ### RenderMarkdownSummaryOptions
 
 Options for [renderMarkdownSummary](#rendermarkdownsummary).
 
 #### Properties
+
+##### fullTextAt?
+
+```ts
+readonly fullTextAt?: string;
+```
+
+Where the whole summary is, such as `"reports/contract-summary.md"`, for a summary that is shortened. Each cut
+mark and the closing note then name it, so a reader always knows where the rest is. One line of text. Without
+it the marks point to the run's evidence.
+
+###### Default Value
+
+`undefined`: the marks point to the run's evidence
+
+##### maxBytes?
+
+```ts
+readonly maxBytes?: number;
+```
+
+The most UTF-8 bytes the summary may take. A longer summary is shortened: each check's text is
+cut to an equal share, and if that is not enough the list stops at a whole line. Either way it
+ends with a note saying so, and every code fence it opens is closed. `Infinity` turns the cap
+off. Must be a whole number of at least 1024, or `Infinity`.
+
+###### Default Value
+
+[DEFAULT\_SUMMARY\_MAX\_BYTES](#default_summary_max_bytes)
 
 ##### slowest?
 
@@ -2960,6 +3872,254 @@ Heading text; defaults to `"Contract"`.
 ###### Default Value
 
 `"Contract"`
+
+***
+
+### RenderOpenVexOptions
+
+Options for [renderOpenVex](#renderopenvex).
+
+#### Properties
+
+##### author
+
+```ts
+readonly author: string;
+```
+
+The person or organization the statements come from.
+
+##### id
+
+```ts
+readonly id: string;
+```
+
+The document's IRI, such as `https://example.com/vex/my-package-1.2.3`.
+
+##### product
+
+```ts
+readonly product: string;
+```
+
+The package URL of the product the statements are about, such as `pkg:npm/my-package@1.2.3`.
+
+##### timestamp
+
+```ts
+readonly timestamp: string;
+```
+
+When the document is issued, as an ISO 8601 date and time.
+
+##### version?
+
+```ts
+readonly version?: number;
+```
+
+The document version. Raise it whenever any statement changes.
+
+###### Default Value
+
+`1`
+
+***
+
+### RenderReportOptions
+
+Options for [renderReport](#renderreport).
+
+#### Properties
+
+##### location
+
+```ts
+readonly location: string;
+```
+
+The repository-relative file that SARIF results point at, such as your config file.
+
+##### root?
+
+```ts
+readonly root?: string;
+```
+
+The repository root as an absolute path, so `annotations` and `sarif` can place a rationale's absolute file
+paths. Absent by default; see `RenderAnnotationsOptions.root`.
+
+###### Default Value
+
+`undefined`
+
+##### toolVersion?
+
+```ts
+readonly toolVersion?: string;
+```
+
+The repo-contract version, recorded by SARIF and CTRF. Absent by default, and then left out.
+
+###### Default Value
+
+`undefined`
+
+***
+
+### RenderSarifOptions
+
+Options for [renderSarif](#rendersarif).
+
+#### Properties
+
+##### category?
+
+```ts
+readonly category?: string;
+```
+
+The code scanning category of this log, written as the run's `automationDetails.id`. Give each upload of a
+group from [groupSarifRuns](#groupsarifruns) its group's category, and leave the upload action's own `category` input
+unset, since a run that has an id keeps it. One line of text. Absent by default, and then the run has none.
+
+###### Default Value
+
+`undefined`
+
+##### includePassed?
+
+```ts
+readonly includePassed?: boolean;
+```
+
+Whether passing checks appear too, as results of kind `pass`. Off by default, so the log lists only what needs
+attention.
+
+###### Default Value
+
+`false`
+
+##### location
+
+```ts
+readonly location: string;
+```
+
+The repository-relative file a result points at when its check names no place, written with `/`, such as your
+config file. Code scanning shows the result there.
+
+##### places?
+
+```ts
+readonly places?: false | ((check, result) => readonly SarifPlace[]);
+```
+
+Where each check's result points. By default it is each place the rationale names, as [getPlacesIn](#getplacesin) reads
+them, so code scanning shows a lint error on its line. A function gets each reported check's id and result and
+returns its places. `false` points every result at `location`. Either way a place outside the repository, line
+0 or below, a column below 1 and a repeat are dropped, and a check left with no place points at `location`. A
+check with several places becomes one result per place, because code scanning annotates only a result's first
+location. Each message is the place's own `message`, or the rationale's first line, then `(place 2 of 5)` and
+the fix.
+
+###### Default Value
+
+```ts
+the places the rationale names
+```
+
+##### root?
+
+```ts
+readonly root?: string;
+```
+
+The repository's root as an absolute path, so the default `places` puts an absolute path in a rationale, as
+ESLint prints one, relative to it. Absent by default, and then only relative paths are placed.
+
+###### Default Value
+
+`undefined`
+
+##### toolVersion?
+
+```ts
+readonly toolVersion?: string;
+```
+
+The repo-contract version to record as the tool's version. Absent by default, and then left out of the log.
+
+###### Default Value
+
+`undefined`
+
+##### waived?
+
+```ts
+readonly waived?: readonly SarifWaivedFinding[];
+```
+
+Findings a governed exception waives. Each becomes a `warning` result with an accepted external suppression and
+its justification, as SARIF 2.1.0 defines them, so a SARIF viewer can tell a waived finding from an open one.
+GitHub code scanning does not list `suppressions` among the properties it reads, so it may show these as open
+alerts: leave this out for a code-scanning upload. Map them from your exception registries, which name the
+check each record belongs to. None by default.
+
+###### Default Value
+
+`[]`
+
+##### weaknesses?
+
+```ts
+readonly weaknesses?: Readonly<Record<string, readonly number[]>>;
+```
+
+CWE ids per check id, added to and replacing the defaults: `SecuritySecrets` is CWE-798 (hard-coded
+credentials) and `SecurityDeps` is CWE-1395 (a vulnerable third-party component). Each id becomes a rule
+relationship to the CWE taxonomy.
+
+###### Default Value
+
+`{}`
+
+***
+
+### RenderTestResultAttestationOptions
+
+Options for [renderTestResultAttestation](#rendertestresultattestation).
+
+#### Properties
+
+##### configuration
+
+```ts
+readonly configuration: readonly AttestationResource[];
+```
+
+The configuration the run used, such as the config file and its digest.
+
+##### subject
+
+```ts
+readonly subject: readonly AttestationResource[];
+```
+
+What was checked, such as the commit: in-toto requires a `digest` on each.
+
+##### url?
+
+```ts
+readonly url?: string;
+```
+
+A link to the run, such as the CI job. Absent by default.
+
+###### Default Value
+
+`undefined`
 
 ***
 
@@ -2989,16 +4149,31 @@ Every check to run, keyed by check id.
 readonly concurrency?: number;
 ```
 
-Maximum number of checks to execute concurrently. Defaults to `os.availableParallelism()`. Must be a positive integer.
+Maximum number of checks to execute concurrently. Must be a positive integer. Defaults to one check per available
+core, fewer when total memory would not hold that many at `DEFAULT_CHECK_MEMORY_BYTES` each (`getDefaultConcurrency`).
+Where the runtime refuses to report memory, as Deno does without `--allow-sys=systemMemoryInfo`, one per core.
 
 ###### Default Value
 
-`os.availableParallelism()`
+`getDefaultConcurrency({ cores: os.availableParallelism(), memoryBytes: os.totalmem() })`
+
+##### dedupe?
+
+```ts
+readonly dedupe?: boolean;
+```
+
+Whether two checks with the same command and settings share one spawn and its evidence. Each check still runs
+its own policy, and an isolated check never shares.
+
+###### Default Value
+
+`false`
 
 ##### env
 
 ```ts
-readonly env: ProcessEnv;
+readonly env: Readonly<Record<string, string | undefined>>;
 ```
 
 The ambient environment repo-contract treats as inheritable by each
@@ -3006,8 +4181,9 @@ check whose `inheritEnv` is not `false` (the default). Typically
 `process.env`, passed through by reference, never copied. So a consumer
 that mutates `process.env` mid-run sees the change in later-spawned
 checks, as if repo-contract had read `process.env` itself. Required: repo-contract never reads
-`process.env` internally (see ADR 0011 above `Spawner`). Typed as
-`NodeJS.ProcessEnv` so `env: process.env` needs no casting.
+`process.env` internally (see specs/capabilities.md above `Spawner`). Any read-only
+record of names to values: `process.env` assigns with no cast, as does a plain object
+such as a test's fixed environment.
 
 ##### killProcessTree?
 
@@ -3018,12 +4194,12 @@ readonly killProcessTree?: SyncSpawner;
 The trusted capability repo-contract calls, on Windows only, to forcibly terminate a check's
 entire process tree, not only its immediate process. It runs on a timeout, an aborted run, or
 a host-process SIGINT/SIGTERM. Examples: `child_process.spawnSync` (from
-`"node:child_process"`) or cross-spawn's exported `sync`. It is optional, unlike `spawn`/`env`.
+`"node:child_process"`) or cross-spawn's exported `spawnSync` (`sync` in cross-spawn 7). It is optional, unlike `spawn`/`env`.
 By default there is none, so Windows cleanup terminates only the check's immediate process, not any
 subprocess it spawned. That is correct for the common case. But a check that spawns its
 descendants (e.g. `npm test` spawning the test runner) may leave them running. POSIX cleanup
 never needs this: `process.kill(-pid, signal)` reaches the whole process group with no spawn.
-See specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md.
+See specs/capabilities.md.
 
 ###### Default Value
 
@@ -3041,7 +4217,7 @@ is kept, each secret becomes `[redacted]` in its command, arguments, stdout, std
 Each policy's rationale and fix, and an error or string a policy throws, are hidden the same way. Policies, the `onEvidence` and `onVerdict`
 hooks, logs and `serializeRun` see only the hidden form. A value shorter than eight characters is left
 as is, and a report file a check writes to disk is not read. Defaults to `{}`: secret-named variables are hidden, as
-`isSecretEnvName` picks them. `false` keeps output exactly as printed.
+`getIsSecretEnvName` picks them. `false` keeps output exactly as printed.
 
 ###### Default Value
 
@@ -3071,7 +4247,7 @@ readonly spawn: Spawner;
 The trusted capability repo-contract calls to spawn every check's
 process: e.g. `child_process.spawn` (from `"node:child_process"`) or
 cross-spawn's exported `spawn`. Required: repo-contract never imports a
-process-spawning implementation itself (see ADR 0011 above `Spawner`).
+process-spawning implementation itself (see specs/capabilities.md above `Spawner`).
 `child_process.spawn` alone does not resolve Windows `.cmd`/`.bat`
 shims (most npm-installed CLI tools on Windows) without `shell: true`.
 Pass cross-spawn instead to resolve them without enabling shell
@@ -3187,10 +4363,136 @@ None by default, so nothing outside the run can abort it.
 
 ***
 
+### SarifPlace
+
+One place in the repository, for [getPlacesIn](#getplacesin) and `RenderSarifOptions.places`.
+
+#### Properties
+
+##### column?
+
+```ts
+readonly column?: number;
+```
+
+The column, counted from 1. Absent by default, and then the whole line is meant.
+
+###### Default Value
+
+`undefined`
+
+##### line
+
+```ts
+readonly line: number;
+```
+
+The line, counted from 1.
+
+##### message?
+
+```ts
+readonly message?: string;
+```
+
+What is wrong there, such as the rest of the rationale line after `file:line`. When a check names several
+places, each becomes its own SARIF result with this as its message. Absent by default, and then the
+rationale's first line is used.
+
+###### Default Value
+
+`undefined`
+
+##### uri
+
+```ts
+readonly uri: string;
+```
+
+The repository-relative file, written with `/`, such as `src/index.ts`.
+
+***
+
+### SarifRunGroup
+
+One group from [groupSarifRuns](#groupsarifruns): the part of a verdict to render as one SARIF log, and its category.
+
+#### Properties
+
+##### category
+
+```ts
+readonly category: string;
+```
+
+The group's code scanning category, `repo-contract/<check id>`. Pass it as `RenderSarifOptions.category`.
+
+##### verdict
+
+```ts
+readonly verdict: Verdict;
+```
+
+The verdict holding only this group's check, to pass to [renderSarif](#rendersarif).
+
+##### waived
+
+```ts
+readonly waived: readonly SarifWaivedFinding[];
+```
+
+The waived findings of this group's check, to pass as `RenderSarifOptions.waived`.
+
+***
+
+### SarifWaivedFinding
+
+One finding a governed exception waives, for [RenderSarifOptions.waived](#waived).
+
+#### Properties
+
+##### check
+
+```ts
+readonly check: string;
+```
+
+The check whose finding is waived, such as `SecurityDeps`.
+
+##### expires?
+
+```ts
+readonly expires?: string;
+```
+
+The record's expiry, `YYYY-MM-DD`, kept in the result's properties. Absent by default.
+
+###### Default Value
+
+`undefined`
+
+##### id
+
+```ts
+readonly id: string;
+```
+
+The exception record's id, such as an advisory id.
+
+##### justification
+
+```ts
+readonly justification: string;
+```
+
+Why the finding is accepted: the record's justification.
+
+***
+
 ### StandardSchemaV1
 
 Hand-vendored from `@standard-schema/spec@1.1.0` (standardschema.dev), pinned
-2026-09-04. See specs/decisions/0012-hand-vendored-standard-schema-support-for-optional-output-validation.md
+2026-09-04. See specs/execution.md
 for why this is vendored rather than installed, and for the version-pin/re-diff process. Pure
 type declarations, zero runtime code: assigning a Zod/Valibot/ArkType (etc.) schema to this
 type costs nothing at runtime. Only `StandardSchemaV1` (validation) is vendored here. The
@@ -3228,6 +4530,184 @@ The Standard Schema properties.
 
 ***
 
+### TraceRunOptions
+
+Options for [recordRunTrace](#recordruntrace).
+
+#### Properties
+
+##### getSpanContext?
+
+```ts
+readonly getSpanContext?: (parent) => unknown;
+```
+
+Makes the context that sets a span as the parent, so each check's span sits under the run's span. With
+`@opentelemetry/api`: `(span) => trace.setSpan(context.active(), span)`. Without it, the check spans have no
+parent.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `parent` | [`TraceSpan`](#tracespan) |
+
+###### Returns
+
+`unknown`
+
+###### Default Value
+
+`undefined`
+
+##### pipelineName?
+
+```ts
+readonly pipelineName?: string;
+```
+
+`cicd.pipeline.name`, also the second word of the run span's name. Keep it low-cardinality.
+
+###### Default Value
+
+`"repo-contract"`
+
+##### runId?
+
+```ts
+readonly runId?: string;
+```
+
+`cicd.pipeline.run.id`, such as the CI provider's run id. Absent by default.
+
+###### Default Value
+
+`undefined`
+
+##### tracer
+
+```ts
+readonly tracer: TraceTracer;
+```
+
+The tracer that records the spans.
+
+##### url?
+
+```ts
+readonly url?: string;
+```
+
+`cicd.pipeline.task.run.url.full` for every check span, such as the CI job's URL. The convention requires it,
+and repo-contract has no URL of its own to give. Absent by default.
+
+###### Default Value
+
+`undefined`
+
+***
+
+### TraceSpan
+
+The part of an OpenTelemetry `Span` that [recordRunTrace](#recordruntrace) calls. A span from `@opentelemetry/api` fits it.
+
+#### Methods
+
+##### end()
+
+```ts
+end(endTime?): void;
+```
+
+Ends the span at the given time.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `endTime?` | `Date` |
+
+###### Returns
+
+`void`
+
+##### setAttribute()
+
+```ts
+setAttribute(key, value): unknown;
+```
+
+Sets one attribute.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `key` | `string` |
+| `value` | `string` \| `number` \| `boolean` |
+
+###### Returns
+
+`unknown`
+
+##### setStatus()
+
+```ts
+setStatus(status): unknown;
+```
+
+Sets the status: `2` is `SpanStatusCode.ERROR`.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `status` | \{ `code`: `number`; `message?`: `string`; \} |
+| `status.code` | `number` |
+| `status.message?` | `string` |
+
+###### Returns
+
+`unknown`
+
+***
+
+### TraceTracer
+
+The part of an OpenTelemetry `Tracer` that [recordRunTrace](#recordruntrace) calls. `trace.getTracer("repo-contract")` from
+`@opentelemetry/api` fits it. repo-contract does not depend on OpenTelemetry: you pass the tracer in.
+
+#### Methods
+
+##### startSpan()
+
+```ts
+startSpan(
+   name, 
+   options?, 
+   context?
+): TraceSpan;
+```
+
+Starts a span: the OpenTelemetry `Tracer.startSpan(name, options, context)` signature.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `name` | `string` |
+| `options?` | \{ `attributes?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `kind?`: `number`; `startTime?`: `Date`; \} |
+| `options.attributes?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> |
+| `options.kind?` | `number` |
+| `options.startTime?` | `Date` |
+| `context?` | `unknown` |
+
+###### Returns
+
+[`TraceSpan`](#tracespan)
+
+***
+
 ### Verdict
 
 Versioned, immutable aggregate result of evaluating every configured
@@ -3239,7 +4719,7 @@ message; every check remains individually inspectable under `checks`.
 Versioned independently of `Evidence` (see `VERSIONING.md`'s
 schema-versioning policy). `version: 2` reflects `checks[id]` changing
 shape from `{ passed, reason? }` to a full `PolicyResult`
-(`{ outcome, rationale }`); see ADR 0001.
+(`{ outcome, rationale }`); see specs/execution.md.
 
 #### Type Parameters
 
@@ -3272,6 +4752,32 @@ readonly version: 2;
 ```
 
 Schema version of this shape; see `VERSIONING.md`.
+
+***
+
+### WithholdStepFilesOptions
+
+Options for [withholdStepFiles](#withholdstepfiles).
+
+#### Properties
+
+##### stepFiles?
+
+```ts
+readonly stepFiles?: readonly (
+  | "GITHUB_ENV"
+  | "GITHUB_OUTPUT"
+  | "GITHUB_PATH"
+  | "GITHUB_STATE"
+  | "GITHUB_STEP_SUMMARY")[];
+```
+
+Step files to pass through, for a check that really writes one. Each must be one of
+[STEP\_FILE\_NAMES](#step_file_names).
+
+###### Default Value
+
+`[]`
 
 ## Type Aliases
 
@@ -3396,6 +4902,46 @@ fails `Verdict.passed` (see `runPolicies` in `src/policy/run-policies.ts`).
 
 ***
 
+### ReportFormat
+
+```ts
+type ReportFormat = typeof REPORT_FORMATS[number];
+```
+
+One of the [REPORT\_FORMATS](#report_formats).
+
+***
+
+### RunVerdict
+
+```ts
+type RunVerdict<TChecks> = Verdict<TChecks> & {
+  unfinished?: readonly string[];
+};
+```
+
+A verdict, plus the checks that did not finish when the run was interrupted. `unfinished` is
+present, and `passed` is `false`, only when an abort signal or a host SIGINT or SIGTERM stopped
+at least one check.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-5"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Type Declaration
+
+##### unfinished?
+
+```ts
+readonly unfinished?: readonly string[];
+```
+
+The ids of the checks the interruption stopped, in declaration order.
+
+***
+
 ### Spawner
 
 ```ts
@@ -3406,7 +4952,7 @@ Spawns a child process, given a resolved command, argv, and options. It is
 modeled on `node:child_process`'s `spawn(command, args, options)`
 signature. So both `node:child_process.spawn` and cross-spawn's exported
 `spawn` are drop-in values with no adapter code (see
-specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+specs/capabilities.md).
 repo-contract treats the supplied function as a trusted capability. It
 calls it with a resolved command/argv/options and does not inspect, wrap,
 or sanitize it. The spawned process's security properties are those of
@@ -3426,10 +4972,20 @@ the supplied function.
 
 ***
 
+### StepFileName
+
+```ts
+type StepFileName = typeof STEP_FILE_NAMES[number];
+```
+
+One of [STEP\_FILE\_NAMES](#step_file_names).
+
+***
+
 ### SyncSpawner
 
 ```ts
-type SyncSpawner = (command, args, options) => SpawnSyncReturns<Buffer | string>;
+type SyncSpawner = (command, args, options) => SpawnSyncReturns<Uint8Array | string>;
 ```
 
 Synchronously spawns a child process and waits for it to exit. It is modeled on
@@ -3437,8 +4993,8 @@ Synchronously spawns a child process and waits for it to exit. It is modeled on
 drop-in-compatibility approach as `Spawner`. Only `RepoContractConfig.killProcessTree` uses it,
 for Windows process-tree cleanup via `taskkill`. That cleanup runs from a signal-handling
 context that cannot `await`, so it must be synchronous (see
-specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
-`node:child_process.spawnSync` and cross-spawn's exported `sync` are both valid, drop-in values.
+specs/capabilities.md).
+`node:child_process.spawnSync` and cross-spawn's exported `spawnSync` (`sync` in cross-spawn 7) are both valid, drop-in values.
 
 #### Parameters
 
@@ -3450,7 +5006,7 @@ specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consume
 
 #### Returns
 
-`SpawnSyncReturns`\<`Buffer` \| `string`\>
+`SpawnSyncReturns`\<`Uint8Array` \| `string`\>
 
 ***
 
@@ -3478,6 +5034,89 @@ not by this type. Every other setting keeps its `CheckDefinition` type.
 | Type Parameter |
 | ------ |
 | <a id="type-parameter-t-2"></a> `T` |
+
+## Variables
+
+### DEFAULT\_CHECK\_MEMORY\_BYTES
+
+```ts
+const DEFAULT_CHECK_MEMORY_BYTES: number;
+```
+
+Memory one check is assumed to need when the caller gives no figure: 512 MiB. A typecheck or a
+test run is the usual heavy one; this keeps a laptop with little memory from swapping.
+
+#### Example
+
+```ts
+import { DEFAULT_CHECK_MEMORY_BYTES, getDefaultConcurrency } from "repo-contract"
+import { availableParallelism, totalmem } from "node:os"
+
+const concurrency = getDefaultConcurrency({
+  cores: availableParallelism(),
+  memoryBytes: totalmem(),
+  checkMemoryBytes: DEFAULT_CHECK_MEMORY_BYTES,
+})
+```
+
+***
+
+### DEFAULT\_SUMMARY\_MAX\_BYTES
+
+```ts
+const DEFAULT_SUMMARY_MAX_BYTES: 1000000 = 1_000_000;
+```
+
+The default [RenderMarkdownSummaryOptions.maxBytes](#maxbytes): 1,000,000 bytes. GitHub's runner
+refuses a step summary larger than 1,048,576 bytes (`AttachmentSizeLimit = 1024 * 1024` in
+actions/runner, src/Runner.Worker/FileCommandManager.cs) and then shows none of it. The default
+stays 48,576 bytes under that, so the same step can still add a few lines of its own.
+
+***
+
+### REPORT\_FORMATS
+
+```ts
+const REPORT_FORMATS: readonly ["json", "markdown", "sarif", "junit", "ctrf", "annotations", "badge"];
+```
+
+The formats [renderReport](#renderreport) writes, in the order its error message lists them. `badge` stays last.
+
+#### Example
+
+```ts
+import { REPORT_FORMATS, type ReportFormat } from "repo-contract"
+
+const isFormat = (value: string): value is ReportFormat =>
+  (REPORT_FORMATS as readonly string[]).includes(value)
+```
+
+***
+
+### SARIF\_RESULTS\_PER\_RUN
+
+```ts
+const SARIF_RESULTS_PER_RUN: 25000 = 25_000;
+```
+
+The most results one SARIF run may hold: GitHub code scanning accepts at most 25,000 results in a run ("SARIF
+support for code scanning", GitHub Docs). A file may not hold a second run of the same tool and category: code
+scanning has refused such uploads since 2025-07-22 (GitHub Changelog, 2025-07-21). So a log that would hold more
+is refused, never cut.
+
+***
+
+### STEP\_FILE\_NAMES
+
+```ts
+const STEP_FILE_NAMES: readonly ["GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STATE", "GITHUB_STEP_SUMMARY"];
+```
+
+The files a GitHub Actions step writes to change the workflow. Each variable names a file:
+`GITHUB_ENV` sets environment variables for later steps, `GITHUB_PATH` adds to their `PATH`,
+`GITHUB_OUTPUT` sets step outputs, `GITHUB_STATE` passes state to an action's post step, and
+`GITHUB_STEP_SUMMARY` is the step's summary page. A check that can write one can change what
+later steps run, or fill the summary past GitHub's 1,048,576-byte limit.
 
 ## Functions
 
@@ -3510,7 +5149,7 @@ infers the checks from that constraint, and every `policy` keeps its contextual 
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-tchecks-5"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+| <a id="type-parameter-tchecks-6"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
 
 #### Parameters
 
@@ -3529,14 +5168,14 @@ the same `config` object, untouched and uncloned.
 ```ts
 import { spawn } from "node:child_process"
 import { defineRepoContract } from "repo-contract"
-import { lint, typecheck } from "repo-contract/presets"
+import { createLintCheck, createTypecheckCheck } from "repo-contract/presets"
 
 export default defineRepoContract({
   spawn,
   env: process.env,
   checks: {
-    typecheck,
-    lint: lint(),
+    typecheck: createTypecheckCheck(),
+    lint: createLintCheck(),
     tests: {
       run: ["npm", "test"],
       dependsOn: ["typecheck"],
@@ -3551,15 +5190,55 @@ export default defineRepoContract({
 
 ***
 
-### isSecretEnvName()
+### getDefaultConcurrency()
 
 ```ts
-function isSecretEnvName(name): boolean;
+function getDefaultConcurrency(resources): number;
+```
+
+Picks how many checks to run at once: one per core, fewer when memory cannot hold that many.
+It is the default `concurrency` for a consumer that sets none. `isolated` checks still run alone
+whatever this returns, because the scheduler treats them as barriers.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `resources` | [`ConcurrencyResources`](#concurrencyresources) | The cores and memory the caller measured. |
+
+#### Returns
+
+`number`
+
+A whole number of at least 1.
+
+#### Throws
+
+If a figure is not a number, is negative, or `checkMemoryBytes` is not above 0.
+
+#### Example
+
+```ts
+import os from "node:os"
+import { getDefaultConcurrency } from "repo-contract"
+
+const concurrency = getDefaultConcurrency({
+  cores: os.availableParallelism(),
+  memoryBytes: os.totalmem(),
+})
+```
+
+***
+
+### getIsSecretEnvName()
+
+```ts
+function getIsSecretEnvName(name): boolean;
 ```
 
 Tells whether an environment variable's name marks its value as a secret. It matches a name that contains
 `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `PRIVATE`, `CREDENTIAL`, `API_KEY`, `APIKEY`, `ACCESS_KEY`,
-`AUTHORIZATION`, `BEARER` or `COOKIE`, in any case. It is the default for `RedactSettings.names`.
+`AUTHORIZATION`, `BEARER` or `COOKIE`, in any case. It is the default for `RedactSettings.getIsSecretName`.
 
 #### Parameters
 
@@ -3576,11 +5255,394 @@ Tells whether an environment variable's name marks its value as a secret. It mat
 #### Example
 
 ```ts
-import { isSecretEnvName } from "repo-contract"
+import { getIsSecretEnvName } from "repo-contract"
 
-isSecretEnvName("GITHUB_TOKEN") // true
-isSecretEnvName("SSH_AUTH_SOCK") // false
+getIsSecretEnvName("GITHUB_TOKEN") // true
+getIsSecretEnvName("SSH_AUTH_SOCK") // false
 ```
+
+***
+
+### getIsUsernameEnvName()
+
+```ts
+function getIsUsernameEnvName(name): boolean;
+```
+
+Tells whether an environment variable's name marks its value as a username: `USER`, `USERNAME`, `LOGIN`, or any
+of them after an underscore, such as `NPM_USER`. A secret's Basic-auth form is `user:secret` in base64, so a run
+hides that form for each username it finds.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | an environment variable's name. |
+
+#### Returns
+
+`boolean`
+
+`true` when the value is a username. Never throws; returns `false` for any other name.
+
+#### Example
+
+```ts
+import { getIsUsernameEnvName } from "repo-contract"
+
+getIsUsernameEnvName("NPM_USERNAME") // true
+getIsUsernameEnvName("USER_AGENT") // false
+```
+
+***
+
+### getPlacesIn()
+
+```ts
+function getPlacesIn(rationale, options?): SarifPlace[];
+```
+
+Reads the places a check's rationale names: each line that starts with `file:line` or `file:line:column`, after
+an optional `- ` or `* ` list marker, as the lint, secrets, GitHub Actions and network presets write them. A path
+outside the repository, line 0 and column 0 are dropped. Each place carries the rest of its line as `message`, and
+a place with the same message is kept once, where it first appears.
+`renderSarif` uses it by default to place each result.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `rationale` | `string` | A check's rationale. |
+| `options?` | [`GetPlacesInOptions`](#getplacesinoptions) | The repository root, for absolute paths. |
+
+#### Returns
+
+[`SarifPlace`](#sarifplace)[]
+
+The places, in the order the rationale names them.
+
+#### Example
+
+```ts
+import { getPlacesIn } from "repo-contract"
+
+getPlacesIn("2 problems\nsrc/a.ts:3:5 error\nsrc/b.ts:7 warning")
+// [{ uri: "src/a.ts", line: 3, column: 5, message: "error" }, { uri: "src/b.ts", line: 7, message: "warning" }]
+```
+
+***
+
+### groupSarifRuns()
+
+```ts
+function groupSarifRuns<TChecks>(verdict, options): SarifRunGroup[];
+```
+
+Splits a verdict into one SARIF log per check, for a run whose whole log would be over
+[SARIF\_RESULTS\_PER\_RUN](#sarif_results_per_run). Each group's category is `repo-contract/<check id>`, so it never depends on how many
+results any check has: when one check's results grow, every other group keeps its category and its alerts. Upload
+each group's log with its own category. Groups come in check id order, and only checks `renderSarif` would report
+or that have a waived finding get one.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-7"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+| `options` | `Omit`\<[`RenderSarifOptions`](#rendersarifoptions), `"category"`\> | The options each group will be rendered with, without `category`. |
+
+#### Returns
+
+[`SarifRunGroup`](#sarifrungroup)[]
+
+The groups.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { groupSarifRuns, renderSarif, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+const options = { location: "repo-contract.config.mts" }
+for (const group of groupSarifRuns(run.verdict, options)) {
+  const log = renderSarif(group.verdict, { ...options, category: group.category, waived: group.waived })
+  writeFileSync(`reports/${group.category.replaceAll("/", "-")}.sarif`, log)
+}
+```
+
+#### Throws
+
+When one check alone holds more results than a run.
+
+#### Throws
+
+When a `places` function returns something other than a list.
+
+***
+
+### recordRunTrace()
+
+```ts
+function recordRunTrace<TChecks>(run, options): void;
+```
+
+Records a finished run as OpenTelemetry spans, following the semantic conventions for CI/CD: one span for the
+run (`RUN <pipelineName>`, kind `SERVER`) and, under it, one span per check (its id, kind `INTERNAL`), each at
+the times the evidence recorded. A `warn` counts as `success`, and a check that judged nothing as `skip`. A failed check's span gets an `ERROR` status and
+an `error.type`: `fail` for a failing policy, otherwise the check's `status`. No rationale, output or command
+line goes into a span, so telemetry holds check ids, results and times only.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-8"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `run` | \{ `evidence`: [`Evidence`](#evidence)\<`TChecks`\>; `verdict`: [`RunVerdict`](#runverdict)\<`TChecks`\>; \} | What `runRepoContract` returned. |
+| `run.evidence` | [`Evidence`](#evidence)\<`TChecks`\> | The run's evidence: each check's status, start and end times. |
+| `run.verdict` | [`RunVerdict`](#runverdict)\<`TChecks`\> | The run's verdict: each check's outcome, and which checks did not finish. |
+| `options` | [`TraceRunOptions`](#tracerunoptions) | The tracer and the attributes only the caller knows. |
+
+#### Returns
+
+`void`
+
+#### Remarks
+
+repo-contract has no dependency on OpenTelemetry. Pass `trace.getTracer("repo-contract")` from
+`@opentelemetry/api` as `tracer`, and `(span) => trace.setSpan(context.active(), span)` as `getSpanContext` so each
+check's span is a child of the run's. Call it after the run, once: spans carry the times the evidence recorded,
+not the time of the call. An unfinished run records `cancellation` as its result.
+
+#### Throws
+
+When `options.tracer` has no `startSpan` function.
+
+#### Example
+
+```ts
+import { runRepoContract, recordRunTrace } from "repo-contract"
+import type { TraceTracer } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+// With @opentelemetry/api: const tracer = trace.getTracer("repo-contract"). This one prints each span.
+const tracer: TraceTracer = {
+  startSpan: (name) => ({
+    setAttribute: () => undefined,
+    setStatus: () => undefined,
+    end: () => console.log(`span ${name} ended`),
+  }),
+}
+recordRunTrace(await runRepoContract(config), { tracer, runId: "local-1" })
+```
+
+#### See
+
+[OpenTelemetry CI/CD spans](https://opentelemetry.io/docs/specs/semconv/cicd/cicd-spans/)
+
+***
+
+### renderAnnotations()
+
+```ts
+function renderAnnotations<TChecks>(verdict, options?): string;
+```
+
+Turns a run's verdict into GitHub Actions workflow commands. Each `fail` becomes an `::error` and each `warn`
+a `::warning`, titled with the check id, sorted by id. Passing checks write nothing. The text is escaped as the
+workflow command documentation requires, so a rationale cannot start a command of its own. After each check's
+own command, every rationale line that starts with `file:line` or `file:line:column`, as the lint, secrets,
+GitHub Actions and network presets write them, gets a command of its own with `file`, `line` and `col`, so it
+lands on that line of the diff. The function prints nothing itself.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-9"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+| `options?` | [`RenderAnnotationsOptions`](#renderannotationsoptions) | The repository root, for absolute paths in rationales. |
+
+#### Returns
+
+`string`
+
+One command per line, each ending in a newline, or an empty string when nothing needs attention.
+
+#### Example
+
+```ts
+import { renderAnnotations, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+process.stdout.write(renderAnnotations(run.verdict))
+```
+
+***
+
+### renderBadge()
+
+```ts
+function renderBadge<TChecks>(verdict): string;
+```
+
+Turns a run's verdict into a shields.io endpoint JSON document, so a README badge can read "contract: passing".
+The message is `failing` (red) when any check fails, else `N warnings` (yellow) when any warn, else `passing`
+(green). Publish the file and point a `https://img.shields.io/endpoint?url=` badge at it. The function writes
+no file.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-10"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+
+#### Returns
+
+`string`
+
+The endpoint document as JSON text.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { renderBadge, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+writeFileSync("contract-badge.json", renderBadge(run.verdict))
+```
+
+***
+
+### renderCtrf()
+
+```ts
+function renderCtrf<TChecks>(
+   verdict, 
+   evidence?, 
+   options?
+): string;
+```
+
+Turns a run's verdict into a CTRF (Common Test Report Format, ctrf.io) JSON report, which CTRF reporters and
+dashboards read. The field names follow CTRF specification 0.4.0. Each check is one test, sorted by id: `pass`
+is `passed`, `fail` is `failed` and `warn` is `other`, because CTRF has no warning; a skipped check is `skipped`. The message is the
+rationale plus the fix command and docs link. Durations and the run's start and stop come from the evidence,
+as epoch milliseconds, and are `0` without it. The function writes no file.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-11"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+| `evidence?` | [`Evidence`](#evidence)\<`TChecks`\> | The run's evidence. Absent by default, and then every time is zero. |
+| `options?` | [`RenderCtrfOptions`](#renderctrfoptions) | The tool version to record. |
+
+#### Returns
+
+`string`
+
+The report as JSON text.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { renderCtrf, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+writeFileSync("ctrf/ctrf-report.json", renderCtrf(run.verdict, run.evidence))
+```
+
+#### Throws
+
+When `toolVersion` is empty.
+
+***
+
+### renderJunit()
+
+```ts
+function renderJunit<TChecks>(
+   verdict, 
+   evidence?, 
+   options?
+): string;
+```
+
+Turns a run's verdict into JUnit XML, the de-facto test report schema that CI systems show in their test
+tabs. There is one `testcase` per check, sorted by id. A `fail` carries a `failure`
+whose message is the first line of the rationale and whose body is the rationale plus the fix command and
+docs link. JUnit has no warning, so a `warn` passes and keeps its rationale in `system-out`. A skipped check carries a `skipped` with its rationale. Times come from
+the evidence and are `0.000` without it. The function writes no file.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-12"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+| `evidence?` | [`Evidence`](#evidence)\<`TChecks`\> | The run's evidence. Absent by default, and then every time is zero. |
+| `options?` | [`RenderJunitOptions`](#renderjunitoptions) | The suite name. |
+
+#### Returns
+
+`string`
+
+The XML document as text.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { renderJunit, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+writeFileSync("reports/contract.junit.xml", renderJunit(run.verdict, run.evidence))
+```
+
+#### Throws
+
+When `suiteName` is empty.
 
 ***
 
@@ -3597,7 +5659,7 @@ function renderMarkdownSummary<TChecks>(
 Renders a run's verdict (and, if given, its evidence) as GitHub-flavored Markdown suitable for
 `$GITHUB_STEP_SUMMARY`, a pull-request comment or a README badge page. Totals come first. Then
 every failing check with its complete rationale in a code fence, so nothing needs re-running to
-see why. Then every warning and passing check with the first line of its rationale as a code
+see why. Then every warning, passing and skipped check with the first line of its rationale as a code
 span. Text a check printed therefore shows as written: its HTML, links and mentions are not
 rendered. When the evidence is supplied, the slowest checks follow: the contract's cost. Pure: it
 reads nothing and writes nothing.
@@ -3606,21 +5668,26 @@ reads nothing and writes nothing.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-tchecks-6"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+| <a id="type-parameter-tchecks-13"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `verdict` | [`Verdict`](#verdict)\<`TChecks`\> | The aggregated verdict of the run. |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The aggregated verdict of the run. |
 | `evidence?` | [`Evidence`](#evidence)\<`TChecks`\> | The run's evidence; optional, adds per-check timing. |
-| `options?` | [`RenderMarkdownSummaryOptions`](#rendermarkdownsummaryoptions) | Heading and list-length options. |
+| `options?` | [`RenderMarkdownSummaryOptions`](#rendermarkdownsummaryoptions) | Heading, list-length and size options. |
 
 #### Returns
 
 `string`
 
-The Markdown document, ending in a newline.
+The Markdown document, ending in a newline, at most `options.maxBytes` UTF-8 bytes.
+
+#### Throws
+
+When `options.maxBytes` is not a whole number of at least 1024, or
+  `Infinity`, or when `options.fullTextAt` is not one line of text.
 
 #### Example
 
@@ -3628,13 +5695,226 @@ The Markdown document, ending in a newline.
 import { appendFileSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { defineRepoContract, renderMarkdownSummary, runRepoContract } from "repo-contract"
-import { typecheck } from "repo-contract/presets"
+import { createTypecheckCheck } from "repo-contract/presets"
 
-const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck: createTypecheckCheck() } })
 const { evidence, verdict } = await runRepoContract(config)
 const summary = process.env.GITHUB_STEP_SUMMARY
 if (summary) appendFileSync(summary, renderMarkdownSummary(verdict, evidence))
 ```
+
+#### Remarks
+
+Apart from refusing a bad `maxBytes`, it throws nothing of its own: it only formats the verdict
+and evidence it is given.
+
+***
+
+### renderOpenVex()
+
+```ts
+function renderOpenVex(waivers, options): string;
+```
+
+Turns waived dependency advisories into an OpenVEX 0.2.0 document, so scanners that read VEX stop reporting an
+advisory you have assessed. A `dev-only-not-shipped` waiver is `not_affected` with `component_not_present`; a
+`validated-false-positive` is `not_affected` with its justification as the impact statement; every other type is
+`affected`, with the remediation (or else the justification) as the action statement. Each statement names the
+product and the dependency as its subcomponent. Statements are sorted by advisory, then package. The status mapping
+is this package's judgement of what each exception type means; see specs/evidence/report-formats.md. The function writes no file.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `waivers` | readonly [`OpenVexWaiver`](#openvexwaiver)[] | The waived advisories, such as the records of `.repo-contract/exceptions/security-deps.json`. |
+| `options` | [`RenderOpenVexOptions`](#renderopenvexoptions) | The document's id, author, time, product and version. |
+
+#### Returns
+
+`string`
+
+The OpenVEX document as JSON text.
+
+#### Example
+
+```ts
+import { readFileSync, writeFileSync } from "node:fs"
+import { renderOpenVex } from "repo-contract"
+
+const { exceptions } = JSON.parse(readFileSync(".repo-contract/exceptions/security-deps.json", "utf8"))
+writeFileSync(
+  "vex.openvex.json",
+  renderOpenVex(exceptions, {
+    id: "https://example.com/vex/my-package-1.2.3",
+    author: "Example Maintainers",
+    timestamp: new Date().toISOString(),
+    product: "pkg:npm/my-package@1.2.3",
+  }),
+)
+```
+
+#### Throws
+
+When `id` or `author` is empty, `product` is not a package URL, `timestamp` is not a date and
+time, or `version` is not a whole number of at least 1.
+
+***
+
+### renderReport()
+
+```ts
+function renderReport<TChecks>(
+   run, 
+   format, 
+   options
+): string;
+```
+
+Writes a run in one of the [REPORT\_FORMATS](#report_formats), by name, so a runner can take the format from its command line.
+`json` is the evidence and verdict documents together, as the generated runner's `--json` prints them; each other
+format is what its own writer returns. The function writes no file.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-14"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `run` | \{ `evidence`: [`Evidence`](#evidence)\<`TChecks`\>; `verdict`: [`Verdict`](#verdict-1)\<`TChecks`\>; \} | The run, as `runRepoContract` returns it. |
+| `run.evidence` | [`Evidence`](#evidence)\<`TChecks`\> | The run's evidence, which `json`, `markdown`, `junit` and `ctrf` read. |
+| `run.verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict, which every format reads. |
+| `format` | `string` | The format's name, such as `"sarif"`. |
+| `options` | [`RenderReportOptions`](#renderreportoptions) | Where results point, and the tool version. |
+
+#### Returns
+
+`string`
+
+The report as text.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { renderReport, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+writeFileSync("contract.sarif", renderReport(run, "sarif", { location: "repo-contract.config.mts" }))
+```
+
+#### Throws
+
+When `format` is not one of the [REPORT\_FORMATS](#report_formats), or the chosen writer refuses an option.
+
+***
+
+### renderSarif()
+
+```ts
+function renderSarif<TChecks>(verdict, options): string;
+```
+
+Turns a run's verdict into a SARIF 2.1.0 log (OASIS Static Analysis Results Interchange Format), the format
+GitHub code scanning and other tools import. Each `fail` becomes an `error` result and each `warn` a `warning`,
+one per check, sorted by check id. Each result points at the places its rationale names, such as a lint error's
+file and line, or at `location` when it names none. The rationale is the message, followed by the fix command and docs link. A
+docs link that starts with `https://` also becomes the rule's help link. The function writes no file.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-15"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+| `options` | [`RenderSarifOptions`](#rendersarifoptions) | Where results point, and what else to include. |
+
+#### Returns
+
+`string`
+
+The SARIF log as JSON text.
+
+#### Example
+
+```ts
+import { writeFileSync } from "node:fs"
+import { renderSarif, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+writeFileSync("reports/contract.sarif", renderSarif(run.verdict, { location: "repo-contract.config.mts" }))
+```
+
+#### Throws
+
+When `location` is not a relative path inside the repository, a waived finding has an empty
+check, id or justification, a CWE id is not a positive whole number, or a `places` function returns something
+other than a list.
+
+***
+
+### renderTestResultAttestation()
+
+```ts
+function renderTestResultAttestation<TChecks>(verdict, options): string;
+```
+
+Turns a run's verdict into an in-toto Statement (v1) with the test-result predicate (v0.1), so a release can prove
+which checks passed for which commit. Each check id is listed under `passedTests`, `warnedTests` or `failedTests`,
+sorted. A skipped check judged nothing, so it is listed under none. The result is `FAILED` when any check fails, else `WARNED` when any warns, else `PASSED`. Sign the
+statement in CI, for example with GitHub's `actions/attest`, which uses Sigstore. The function writes no file.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-tchecks-16"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
+| `options` | [`RenderTestResultAttestationOptions`](#rendertestresultattestationoptions) | The subject, the configuration and the run's URL. |
+
+#### Returns
+
+`string`
+
+The statement as JSON text.
+
+#### Example
+
+```ts
+import { createHash } from "node:crypto"
+import { readFileSync, writeFileSync } from "node:fs"
+import { renderTestResultAttestation, runRepoContract } from "repo-contract"
+import config from "./repo-contract.config.mjs"
+
+const run = await runRepoContract(config)
+const sha256 = createHash("sha256").update(readFileSync("repo-contract.config.mjs")).digest("hex")
+const statement = renderTestResultAttestation(run.verdict, {
+  subject: [{ name: "_", digest: { gitCommit: "d20ace7968ba43c0219f62d71334c1095bab1602" } }],
+  configuration: [{ name: "repo-contract.config.mjs", digest: { sha256 } }],
+})
+writeFileSync("contract.intoto.json", statement)
+```
+
+#### Throws
+
+When `subject` is empty or one lacks a lowercase hex digest, `configuration` is empty or one has
+neither `uri` nor a digest, or `url` is not an `https:` URL.
 
 ***
 
@@ -3643,7 +5923,7 @@ if (summary) appendFileSync(summary, renderMarkdownSummary(verdict, evidence))
 ```ts
 function runRepoContract<TChecks>(config, options?): Promise<{
   evidence: Evidence<TChecks>;
-  verdict: Verdict<TChecks>;
+  verdict: RunVerdict<TChecks>;
 }>;
 ```
 
@@ -3678,7 +5958,7 @@ guarantee true.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-tchecks-7"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+| <a id="type-parameter-tchecks-17"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
 
 #### Parameters
 
@@ -3691,19 +5971,19 @@ guarantee true.
 
 `Promise`\<\{
   `evidence`: [`Evidence`](#evidence)\<`TChecks`\>;
-  `verdict`: [`Verdict`](#verdict)\<`TChecks`\>;
+  `verdict`: [`RunVerdict`](#runverdict)\<`TChecks`\>;
 \}\>
 
-the assembled `evidence` for every check together with the aggregated `verdict`
+the assembled `evidence` for every check together with the aggregated `verdict`. An interrupted run's verdict has `passed: false` and `unfinished`, the ids of the checks that did not finish.
 
 #### Example
 
 ```ts
 import { spawn } from "node:child_process"
 import { defineRepoContract, runRepoContract } from "repo-contract"
-import { typecheck } from "repo-contract/presets"
+import { createTypecheckCheck } from "repo-contract/presets"
 
-const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck: createTypecheckCheck() } })
 const { verdict } = await runRepoContract(config, { failFast: true })
 console.log(verdict.checks.typecheck.outcome, verdict.checks.typecheck.rationale)
 process.exitCode = verdict.passed ? 0 : 1
@@ -3730,15 +6010,15 @@ output) is written as its decimal string, so serialization never throws.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-tchecks-8"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
+| <a id="type-parameter-tchecks-18"></a> `TChecks` *extends* [`CheckSchema`](#checkschema) |
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `run` | \{ `evidence`: [`Evidence`](#evidence)\<`TChecks`\>; `verdict`: [`Verdict`](#verdict)\<`TChecks`\>; \} | The result of `runRepoContract`. |
+| `run` | \{ `evidence`: [`Evidence`](#evidence)\<`TChecks`\>; `verdict`: [`Verdict`](#verdict-1)\<`TChecks`\>; \} | The result of `runRepoContract`. |
 | `run.evidence` | [`Evidence`](#evidence)\<`TChecks`\> | The run's evidence. |
-| `run.verdict` | [`Verdict`](#verdict)\<`TChecks`\> | The run's verdict. |
+| `run.verdict` | [`Verdict`](#verdict-1)\<`TChecks`\> | The run's verdict. |
 
 #### Returns
 
@@ -3769,10 +6049,60 @@ readonly verdict: string;
 import { writeFileSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { defineRepoContract, runRepoContract, serializeRun } from "repo-contract"
-import { typecheck } from "repo-contract/presets"
+import { createTypecheckCheck } from "repo-contract/presets"
 
-const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck } })
+const config = defineRepoContract({ spawn, env: process.env, checks: { typecheck: createTypecheckCheck() } })
 const files = serializeRun(await runRepoContract(config))
 writeFileSync("reports/evidence.json", files.evidence)
 writeFileSync("reports/verdict.json", files.verdict)
+```
+
+***
+
+### withholdStepFiles()
+
+```ts
+function withholdStepFiles(env, options?): Record<string, string | undefined>;
+```
+
+A copy of an environment without GitHub Actions' step files, for a config's `env`. Checks then
+cannot set variables, `PATH`, outputs or state for later workflow steps, or write the step
+summary. Everything else, `GITHUB_ACTIONS` included, is kept. Name a step file in `stepFiles` to
+pass it to a check that needs it. Outside GitHub Actions none of these variables is set, so the
+copy equals the environment.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `env` | `Readonly`\<`Record`\<`string`, `string` \| `undefined`\>\> | The environment, normally `process.env`, which only the consumer's config reads. |
+| `options?` | [`WithholdStepFilesOptions`](#withholdstepfilesoptions) | The step files to pass through. |
+
+#### Returns
+
+`Record`\<`string`, `string` \| `undefined`\>
+
+A new object; `env` is not changed.
+
+#### Throws
+
+When `options` has a key other than `stepFiles`.
+
+#### Throws
+
+When `stepFiles` names something that is not a step file.
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract, withholdStepFiles } from "repo-contract"
+import { createTypecheckCheck } from "repo-contract/presets"
+
+export default defineRepoContract({
+  spawn,
+  // A check here writes a step output, so GITHUB_OUTPUT is passed; the other step files are not.
+  env: withholdStepFiles(process.env, { stepFiles: ["GITHUB_OUTPUT"] }),
+  checks: { typecheck: createTypecheckCheck() },
+})
 ```

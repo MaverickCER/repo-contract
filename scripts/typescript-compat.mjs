@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { nodeTypesFor, TYPESCRIPT_COMPAT_VERSIONS } from "./typescript-compat-versions.mjs"
+import { resolveNodeTypes, TYPESCRIPT_COMPAT_VERSIONS } from "./typescript-compat-versions.mjs"
 
 const artifactsDir = process.argv[2]
 if (!artifactsDir) {
@@ -75,9 +75,9 @@ function checkIn(dir, version) {
       "--no-fund",
       tarballPath,
       `typescript@${version}`,
-      `@types/node@${nodeTypesFor(version, enginesNode)}`,
-      "cross-spawn",
-      "@types/cross-spawn",
+      `@types/node@${resolveNodeTypes(version, enginesNode)}`,
+      // An exact pin: cross-spawn 8 is ESM-only with named exports and its own types, so no @types package.
+      "cross-spawn@8.0.0",
     ],
     dir,
   )
@@ -97,9 +97,9 @@ import type { ScopeDecision } from "repo-contract/affected"
 const scope: ScopeDecision = resolveScope({ requested: parsed.ok ? parsed.scope : undefined, env: {} })`
   writeFileSync(
     path.join(dir, "consumer.ts"),
-    `import crossSpawn from "cross-spawn"
+    `import { spawn as crossSpawn } from "cross-spawn"
 import { defineRepoContract } from "repo-contract"
-import { lint } from "repo-contract/presets"
+import { createLintCheck } from "repo-contract/presets"
 import { hashRequirementFields } from "repo-contract/helpers"
 ${affectedImports}import { createRunRecord, serializeRunRecord } from "repo-contract/metrics"
 import type { RunRecord } from "repo-contract/metrics"
@@ -125,7 +125,7 @@ export default defineRepoContract({
   spawn: crossSpawn,
   env: process.env,
   checks: {
-    Lint: lint(),
+    Lint: createLintCheck(),
   },
 })
 `,

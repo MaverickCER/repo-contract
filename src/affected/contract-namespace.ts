@@ -6,18 +6,19 @@ export type ContractConfigSource = "contract" | "repo-contract" | "none"
 
 /** The settings repo-contract reads from package.json. Other keys under `"contract"` belong to other tools. */
 export interface ContractConfig {
+  /** The `affected` settings read from package.json, as `parseAffectedConfig` parsed them. */
   readonly affected: AffectedOptions
   /** `"repo-contract"` means the legacy `"repo-contract".affected` key was read; `doctor` reports it. */
   readonly source: ContractConfigSource
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const getIsRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 // Own properties only: a manifest is parsed JSON, so an inherited key can only come from a caller's
 // hand-built object, and must not pass for a declared setting.
 const own = (value: unknown, key: string): unknown =>
-  isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined
+  getIsRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined
 
 const contractBlock = (manifest: unknown): unknown => own(own(manifest, "contract"), "affected")
 const legacyBlock = (manifest: unknown): unknown => own(own(manifest, "repo-contract"), "affected")
@@ -47,7 +48,7 @@ export function declaredAffectedKeys(manifest: unknown): {
  */
 export function foreignContractKey(manifest: unknown): boolean {
   const contract = own(manifest, "contract")
-  return contract !== undefined && !isRecord(contract)
+  return contract !== undefined && !getIsRecord(contract)
 }
 
 const invalid = (path: string, detail: string): { readonly error: string } => ({
@@ -87,7 +88,7 @@ export function readContractConfig(
   manifest: unknown,
 ): { readonly config: ContractConfig } | { readonly error: string } {
   if (manifest === undefined) return { config: { affected: {}, source: "none" } }
-  if (!isRecord(manifest)) {
+  if (!getIsRecord(manifest)) {
     return { error: "invalid configuration in package.json: the file must hold a JSON object" }
   }
   const contract = contractBlock(manifest)

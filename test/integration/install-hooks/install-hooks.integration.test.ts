@@ -4,7 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { isolatedGitEnv } from "../../helpers/isolated-git-env.js"
+import { createIsolatedGitEnv } from "../../helpers/isolated-git-env.js"
+import { assertScratchDir } from "../../helpers/scratch-dir.js"
 
 /**
  * Real-path coverage for scripts/install-hooks.mjs: it runs from `npm run setup`
@@ -21,7 +22,7 @@ const SCRIPT = path.join(
 let dir: string
 
 function gitEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
-  return { ...isolatedGitEnv(dir), ...extra }
+  return { ...createIsolatedGitEnv(dir), ...extra }
 }
 
 function runScript(env: NodeJS.ProcessEnv = {}) {
@@ -54,6 +55,7 @@ beforeEach(() => {
   // realpathSync: on macOS os.tmpdir() is a symlink, and the spawned script
   // reports its cwd as the resolved path; so compare against that.
   dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "repo-contract-install-hooks-")))
+  assertScratchDir(dir)
 })
 
 afterEach(() => {

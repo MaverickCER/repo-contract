@@ -76,7 +76,7 @@ describe("writeExceptionRegistry: real filesystem", () => {
     expect(await readFile(target, "utf8")).toBe("before")
   })
 
-  it("refuses a symlinked target and does not follow it (default isSymlink)", async () => {
+  it("refuses a symlinked target and does not follow it (default getIsSymlink)", async () => {
     const real = path.join(dir, "outside.json")
     await writeFile(real, "untouched", "utf8")
     const link = path.join(dir, "reg.json")
@@ -102,7 +102,7 @@ describe("writeExceptionRegistry: real filesystem", () => {
       const result = await writeExceptionRegistry({
         path: target,
         records,
-        isSymlink: async (probed) => {
+        getIsSymlink: async (probed) => {
           const linked = (await lstat(probed)).isSymbolicLink()
           await rm(probed)
           await symlink(outside, probed)
@@ -121,7 +121,7 @@ describe("writeExceptionRegistry: real filesystem", () => {
   // `defaultIsSymlink` must rethrow rather than swallow. Windows `lstat` reports ENOENT for the
   // same path, so the "not a symlink" branch legitimately applies there: skip.
   it.skipIf(process.platform === "win32")(
-    "rethrows a non-ENOENT default-isSymlink failure instead of treating the path as a safe non-symlink",
+    "rethrows a non-ENOENT default-getIsSymlink failure instead of treating the path as a safe non-symlink",
     async () => {
       const file = path.join(dir, "afile")
       await writeFile(file, "x", "utf8")
@@ -136,7 +136,7 @@ describe("writeExceptionRegistry: capability failures (injected)", () => {
   const base = {
     path: "/virtual/reg.json",
     records,
-    isSymlink: async (): Promise<boolean> => false,
+    getIsSymlink: async (): Promise<boolean> => false,
   }
 
   it("a non-ENOENT read failure is reported, not clobbered", async () => {
@@ -169,7 +169,7 @@ describe("writeExceptionRegistry: capability failures (injected)", () => {
     expect(written[0]?.[0]).toMatch(/^\/virtual\/reg\.json\.[0-9a-f-]+\.tmp$/)
   })
 
-  // Rejects with a value that is deliberately NOT an Error/object: exercises isEnoent's `null`
+  // Rejects with a value that is deliberately NOT an Error/object: exercises getIsEnoent's `null`
   // and `typeof` guards and the `String(error)` fallback, none of which may throw on it.
   const rejectWith = (reason: unknown): Promise<never> =>
     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- see comment above
@@ -188,15 +188,18 @@ describe("writeExceptionRegistry: capability failures (injected)", () => {
   it.each([
     [null, "null"],
     [undefined, "undefined"],
-  ])("a %s read rejection does not throw a TypeError out of isEnoent", async (reason, fragment) => {
-    const result = await writeExceptionRegistry({
-      ...base,
-      readFile: () => rejectWith(reason),
-      writeFile: () => rejectWith(new Error("should not be reached")),
-    })
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain(fragment)
-  })
+  ])(
+    "a %s read rejection does not throw a TypeError out of getIsEnoent",
+    async (reason, fragment) => {
+      const result = await writeExceptionRegistry({
+        ...base,
+        readFile: () => rejectWith(reason),
+        writeFile: () => rejectWith(new Error("should not be reached")),
+      })
+      expect(result.ok).toBe(false)
+      if (!result.ok) expect(result.error).toContain(fragment)
+    },
+  )
 
   it("a write failure is reported and rename is never attempted", async () => {
     let renamed = false
@@ -230,12 +233,12 @@ describe("writeExceptionRegistry: capability failures (injected)", () => {
     }
   })
 
-  it("a symlinked target reported by the injected isSymlink short-circuits before any read/write", async () => {
+  it("a symlinked target reported by the injected getIsSymlink short-circuits before any read/write", async () => {
     let touched = false
     const result = await writeExceptionRegistry({
       path: "/virtual/reg.json",
       records,
-      isSymlink: async () => true,
+      getIsSymlink: async () => true,
       readFile: () => {
         touched = true
         return Promise.resolve("")
@@ -247,5 +250,18 @@ describe("writeExceptionRegistry: capability failures (injected)", () => {
     })
     expect(result.ok).toBe(false)
     expect(touched).toBe(false)
+  })
+})
+
+describe("writeExceptionRegistry: options", () => {
+  it("refuses the 0.16 isSymlink option, names getIsSymlink, and writes nothing", async () => {
+    const target = path.join(dir, "waivers.json")
+    const legacy: object = { isSymlink: () => Promise.resolve(false) }
+    const result = await writeExceptionRegistry({ path: target, records, ...legacy })
+    expect(result).toEqual({
+      ok: false,
+      error: `${target}: writeExceptionRegistry takes no "isSymlink" option; pass the link check as "getIsSymlink", so nothing was written.`,
+    })
+    await expect(lstat(target)).rejects.toThrow()
   })
 })

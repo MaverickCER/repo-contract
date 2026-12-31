@@ -13,16 +13,16 @@
  */
 import { spawn } from "node:child_process"
 import { defineRepoContract } from "repo-contract"
-import { format, lint, typecheck } from "repo-contract/presets"
+import { createFormatCheck, createLintCheck, createTypecheckCheck } from "repo-contract/presets"
 
 export default defineRepoContract({
   spawn,
   env: process.env,
   checks: {
-    typecheck,
+    typecheck: createTypecheckCheck(),
     // The preset runs `prettier --write`, which rewrites the file. `--check`
     // reports it instead, so the demo shows a repeatable failure.
-    format: { ...format, run: ["prettier", "--check", "."] },
-    lint: lint(),
+    format: { ...createFormatCheck(), run: ["prettier", "--check", "."] },
+    lint: createLintCheck(),
   },
 })

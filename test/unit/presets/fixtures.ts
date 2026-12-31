@@ -17,7 +17,7 @@ export function fakeCheckEvidence(overrides: Partial<CheckEvidence> = {}): Check
   }
 }
 
-/** Wraps `result` into a minimal `PolicyContext`: no preset in this package reads `evidence`/`dependencies`, only `result` (and, for `deadCode`, `result.args`). */
+/** Wraps `result` into a minimal `PolicyContext`: no preset in this package reads `evidence`/`dependencies`, only `result` (and, for `createDeadCodeCheck()`, `result.args`). */
 export function fakeContext(result: CheckEvidence): PolicyContext {
   const evidence: Evidence = {
     version: 1,

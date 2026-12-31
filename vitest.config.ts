@@ -1,10 +1,10 @@
 import { defineConfig, mergeConfig } from "vitest/config"
-import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.js"
+import baseConfig, { COVERAGE_INCLUDE } from "./vitest.base.config.ts"
 
 /**
  * Dev-convenience aggregate, NOT a verification category of its own:
- * powers `npm run test:watch` (and is Stryker's default test target, since
- * stryker.config.mjs names no vitest config explicitly) by watching
+ * powers `npm run test:watch` (and, less the suites vitest.mutation.config.ts names, Stryker's
+ * test target) by watching
  * unit+integration+property together. e2e is intentionally excluded (slow:
  * real `npm pack`/`npm install`, painful to rerun on every save) and
  * architecture is excluded entirely (not a Vitest category at all; see

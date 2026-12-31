@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
 const presetsDir = path.join(root, "src/presets")
 
-/** @returns The export name of each preset module that reads a file in its policy. */
+/** @returns The factory each preset module that reads a file in its policy exports, such as `createCrapCheck`. */
 function presetsReadingFiles(): string[] {
   return readdirSync(presetsDir)
     .filter((file) => file.endsWith(".ts") && file !== "index.ts")
@@ -25,17 +25,16 @@ function presetsReadingFiles(): string[] {
         )
       )
     })
-    .map((file) =>
-      file
-        .slice(0, -".ts".length)
-        .replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()),
-    )
+    .map((file) => {
+      const words = file.slice(0, -".ts".length).split("-")
+      return `create${words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join("")}Check`
+    })
     .sort()
 }
 
-/** @returns Every backticked identifier in `text`, sorted. */
+/** @returns Every backticked call, such as `createCrapCheck()`, in `text`: the function names, sorted. */
 function namesIn(text: string): string[] {
-  return [...text.matchAll(/`([A-Za-z]+)`/g)].map((match) => match[1] ?? "").sort()
+  return [...text.matchAll(/`([A-Za-z]+)\(\)`/g)].map((match) => match[1] ?? "").sort()
 }
 
 describe("presets that read their own report file", () => {
@@ -43,13 +42,13 @@ describe("presets that read their own report file", () => {
 
   it("finds the presets that read a file in their policy", () => {
     expect(expected).toEqual([
-      "brokenLinks",
-      "crap",
-      "duplication",
-      "markdownlint",
-      "mutation",
-      "securitySecrets",
-      "test",
+      "createBrokenLinksCheck",
+      "createCrapCheck",
+      "createDuplicationCheck",
+      "createMarkdownlintCheck",
+      "createMutationCheck",
+      "createSecuritySecretsCheck",
+      "createTestCheck",
     ])
   })
 
@@ -57,7 +56,8 @@ describe("presets that read their own report file", () => {
     const guide = readFileSync(path.join(root, "GUIDE.md"), "utf8")
     const paragraph = guide.split("\n").find((line) => line.includes("published presets ("))
     expect(paragraph).toBeDefined()
-    const list = /published presets \(([^)]*)\)/.exec(paragraph ?? "")?.[1] ?? ""
+    // The list ends at the ")" before " also": each name in it is a call, so its own parentheses are inside.
+    const list = /published presets \((.*?)\) also /.exec(paragraph ?? "")?.[1] ?? ""
     expect(namesIn(list)).toEqual(expected)
   })
 

@@ -12,38 +12,34 @@ import type {
 } from "../../../scripts/preset-commands/evidence-types.js"
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url))
-const runningInsideMutationSandbox = REPO_ROOT.split(path.sep).includes(".stryker-tmp")
 
 describe("preset-commands scan: full real path", () => {
-  it.runIf(!runningInsideMutationSandbox)(
-    "discovers this repository's own preset commands and its registry reconciles clean (read-only)",
-    async () => {
-      const { findings, nonLiteral } = await scanPresetCommands(REPO_ROOT)
-      expect(nonLiteral).toEqual([])
-      expect(findings.length).toBeGreaterThanOrEqual(10)
-      expect(findings.map((f) => f.command)).toContain("eslint")
+  it("discovers this repository's own preset commands and its registry reconciles clean (read-only)", async () => {
+    const { findings, nonLiteral } = await scanPresetCommands(REPO_ROOT)
+    expect(nonLiteral).toEqual([])
+    expect(findings.length).toBeGreaterThanOrEqual(10)
+    expect(findings.map((f) => f.command)).toContain("eslint")
 
-      const { readFileSync } = await import("node:fs")
-      const parsed = JSON.parse(
-        readFileSync(
-          new URL("../../../.repo-contract/exceptions/preset-commands.json", import.meta.url),
-          "utf8",
-        ),
-      ) as { exceptions: PresetCommandExceptionRecord[] }
+    const { readFileSync } = await import("node:fs")
+    const parsed = JSON.parse(
+      readFileSync(
+        new URL("../../../.repo-contract/exceptions/preset-commands.json", import.meta.url),
+        "utf8",
+      ),
+    ) as { exceptions: PresetCommandExceptionRecord[] }
 
-      const reconciled = reconcileExceptions<PresetCommandFinding, PresetCommandExceptionRecord>({
-        existing: parsed.exceptions,
-        findings: [...findings],
-        deriveId: (finding) => finding.id,
-        createStub: createPresetCommandStub,
-      })
-      expect(reconciled.ok).toBe(true)
-      if (reconciled.ok) {
-        expect(reconciled.reconciliation.staleRecords).toEqual([])
-        expect(reconciled.reconciliation.newStubIds).toEqual([])
-      }
-    },
-  )
+    const reconciled = reconcileExceptions<PresetCommandFinding, PresetCommandExceptionRecord>({
+      existing: parsed.exceptions,
+      findings: [...findings],
+      deriveId: (finding) => finding.id,
+      createStub: createPresetCommandStub,
+    })
+    expect(reconciled.ok).toBe(true)
+    if (reconciled.ok) {
+      expect(reconciled.reconciliation.staleRecords).toEqual([])
+      expect(reconciled.reconciliation.newStubIds).toEqual([])
+    }
+  })
 
   let scratch: string
   beforeEach(async () => {

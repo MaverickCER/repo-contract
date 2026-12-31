@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import {
   existsSync,
   linkSync,
@@ -18,7 +18,7 @@ import { Ajv } from "ajv"
 import addFormats from "ajv-formats"
 import addDraft2019Formats from "ajv-formats-draft2019"
 import { afterAll, describe, expect, it } from "vitest"
-import { sbom } from "../../../src/presets/sbom.js"
+import { createSbomCheck } from "../../../src/presets/sbom.js"
 import type { SbomOptions } from "../../../src/presets/sbom.js"
 import type { CheckEvidence } from "../../../src/types.js"
 import { enoentEvidence, fakeCheckEvidence, fakeContext } from "./fixtures.js"
@@ -31,7 +31,7 @@ const doc = (file: string, status: string, components: number) => ({ file, statu
 
 describe("sbom preset: run", () => {
   it("runs the generator with node over the default lockfile and outputs, in check mode", () => {
-    const [command, flag, source, ...args] = sbom().run as readonly string[]
+    const [command, flag, source, ...args] = createSbomCheck().run as readonly string[]
     expect([command, flag, typeof source]).toEqual(["node", "-e", "string"])
     expect(args).toEqual([
       "package-lock.json",
@@ -39,18 +39,20 @@ describe("sbom preset: run", () => {
       "docs/sbom.production.cdx.json",
       "check",
     ])
-    expect(sbom().output).toEqual({ format: "json" })
+    expect(createSbomCheck().output).toEqual({ format: "json" })
   })
 
   it("passes custom paths, an empty production path for null, and write mode", () => {
-    const run = sbom({
+    const run = createSbomCheck({
       lockfile: "lock.json",
       output: "out/full.json",
       productionOutput: null,
       write: true,
     }).run as readonly string[]
     expect(run.slice(3)).toEqual(["lock.json", "out/full.json", "", "write"])
-    expect((sbom({ productionOutput: "p.json" }).run as readonly string[])[5]).toBe("p.json")
+    expect((createSbomCheck({ productionOutput: "p.json" }).run as readonly string[])[5]).toBe(
+      "p.json",
+    )
   })
 
   it.each([
@@ -61,8 +63,8 @@ describe("sbom preset: run", () => {
     ["productionOutput", "", '""'],
     ["productionOutput", 7, "7"],
   ])("throws RangeError when the config loads, on a %s of %j", (option, value, shown) => {
-    expect(() => sbom({ [option]: value })).toThrow(
-      new RangeError(`sbom: ${option} must be a non-empty path, got ${shown}.`),
+    expect(() => createSbomCheck({ [option]: value })).toThrow(
+      new RangeError(`createSbomCheck: ${option} must be a non-empty path, got ${shown}.`),
     )
   })
 
@@ -71,8 +73,8 @@ describe("sbom preset: run", () => {
     ["a number", 1, "1"],
     ["null", null, "null"],
   ])("throws RangeError when the config loads, on a write that is %s", (_label, write, shown) => {
-    expect(() => sbom({ write } as unknown as SbomOptions)).toThrow(
-      new RangeError(`sbom: write must be true or false, got ${shown}.`),
+    expect(() => createSbomCheck({ write } as unknown as SbomOptions)).toThrow(
+      new RangeError(`createSbomCheck: write must be true or false, got ${shown}.`),
     )
   })
 
@@ -81,8 +83,8 @@ describe("sbom preset: run", () => {
     ["a string", "docs", '"docs"'],
     ["a list", [], "a list"],
   ])("throws TypeError when the config loads, on options that are %s", (_label, options, shown) => {
-    expect(() => sbom(options as unknown as SbomOptions)).toThrow(
-      new TypeError(`sbom: options must be an object, got ${shown}.`),
+    expect(() => createSbomCheck(options as unknown as SbomOptions)).toThrow(
+      new TypeError(`createSbomCheck: options must be an object, got ${shown}.`),
     )
   })
 
@@ -98,28 +100,28 @@ describe("sbom preset: run", () => {
   ])(
     "throws RangeError when the config loads, on a %s that is the lockfile: %j",
     (option, options, shown) => {
-      expect(() => sbom(options)).toThrow(
+      expect(() => createSbomCheck(options)).toThrow(
         new RangeError(
-          `sbom: ${option} must name a file other than the lockfile, got ${JSON.stringify(shown)}.`,
+          `createSbomCheck: ${option} must name a file other than the lockfile, got ${JSON.stringify(shown)}.`,
         ),
       )
     },
   )
 
   it("accepts an output beside the lockfile with a similar name", () => {
-    expect(() => sbom({ output: "package-lock.json.cdx.json" })).not.toThrow()
+    expect(() => createSbomCheck({ output: "package-lock.json.cdx.json" })).not.toThrow()
   })
 })
 
 describe("sbom preset: policy", () => {
   it("fails when node cannot be spawned", async () => {
-    const result = await sbom().policy(fakeContext(enoentEvidence("node")))
+    const result = await createSbomCheck().policy(fakeContext(enoentEvidence("node")))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("The SBOM generator")
   })
 
   it("fails when the output is not JSON", async () => {
-    const result = await sbom().policy(
+    const result = await createSbomCheck().policy(
       fakeContext(
         fakeCheckEvidence({
           output: { format: "json", success: false, error: "Unexpected token" },
@@ -128,12 +130,13 @@ describe("sbom preset: policy", () => {
     )
     expect(result).toStrictEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "The SBOM generator output could not be parsed as JSON.",
     })
   })
 
   it("fails when there is no parsed output at all", async () => {
-    const result = await sbom().policy(fakeContext(fakeCheckEvidence()))
+    const result = await createSbomCheck().policy(fakeContext(fakeCheckEvidence()))
     expect(result.rationale).toBe("The SBOM generator output could not be parsed as JSON.")
   })
 
@@ -162,22 +165,27 @@ describe("sbom preset: policy", () => {
       { ok: true, documents: [{ file: "f", status: "current", components: "1" }] },
     ],
   ])("fails on malformed report data: %s", async (_label, report) => {
-    const result = await sbom().policy(fakeContext(reportEvidence(report)))
+    const result = await createSbomCheck().policy(fakeContext(reportEvidence(report)))
     expect(result).toStrictEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "The SBOM generator produced invalid JSON report data.",
     })
   })
 
   it("fails with the generator's own error", async () => {
-    const result = await sbom().policy(
+    const result = await createSbomCheck().policy(
       fakeContext(reportEvidence({ ok: false, error: "Cannot read the lockfile." })),
     )
-    expect(result).toStrictEqual({ outcome: "fail", rationale: "Cannot read the lockfile." })
+    expect(result).toStrictEqual({
+      outcome: "fail",
+      rationale: "Cannot read the lockfile.",
+      fix: expect.anything() as unknown,
+    })
   })
 
   it("passes when every document is current", async () => {
-    const result = await sbom().policy(
+    const result = await createSbomCheck().policy(
       fakeContext(
         reportEvidence({
           ok: true,
@@ -195,7 +203,7 @@ describe("sbom preset: policy", () => {
   it.each(["stale", "missing", "invalid"])(
     "fails when a document is %s, naming the default fix",
     async (status) => {
-      const result = await sbom({ lockfile: "l.json" }).policy(
+      const result = await createSbomCheck({ lockfile: "l.json" }).policy(
         fakeContext(
           reportEvidence({
             ok: true,
@@ -205,13 +213,16 @@ describe("sbom preset: policy", () => {
       )
       expect(result).toStrictEqual({
         outcome: "fail",
-        rationale: `SBOM(s) out of date with l.json:\n- a.json: current (2 components)\n- b.json: ${status} (1 components)\nRegenerate them with this preset in write mode (sbom({ write: true })).`,
+        fix: {
+          docs: "https://github.com/MaverickCER/repo-contract/blob/main/GUIDE.md#keep-an-sbom-current",
+        },
+        rationale: `SBOM(s) out of date with l.json:\n- a.json: current (2 components)\n- b.json: ${status} (1 components)\nRegenerate them with this preset in write mode (createSbomCheck({ write: true })).`,
       })
     },
   )
 
   it("names the configured fix command on failure", async () => {
-    const result = await sbom({ fix: "npm run sbom" }).policy(
+    const result = await createSbomCheck({ fix: "npm run sbom" }).policy(
       fakeContext(reportEvidence({ ok: true, documents: [doc("a.json", "stale", 2)] })),
     )
     expect(result.rationale).toBe(
@@ -221,23 +232,25 @@ describe("sbom preset: policy", () => {
   })
 
   it("gives no fix on failure when none is configured", async () => {
-    const result = await sbom().policy(
+    const result = await createSbomCheck().policy(
       fakeContext(reportEvidence({ ok: true, documents: [doc("a.json", "stale", 2)] })),
     )
-    expect(result.fix).toBeUndefined()
+    expect(result.fix?.command).toBeUndefined()
   })
 
   it.each([[""], ["  "], ["npm ci\nnpm run sbom"], ["npm run sbom\r"]])(
     "refuses a fix command %j that is blank or longer than one line",
     (fix) => {
-      expect(() => sbom({ fix })).toThrow(
-        new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".'),
+      expect(() => createSbomCheck({ fix })).toThrow(
+        new TypeError(
+          'createSbomCheck: fix must be one line of shell command, such as "npm run sbom".',
+        ),
       )
     },
   )
 
   it("passes in write mode, listing what it wrote", async () => {
-    const result = await sbom({ write: true }).policy(
+    const result = await createSbomCheck({ write: true }).policy(
       fakeContext(reportEvidence({ ok: true, documents: [doc("a.json", "written", 4)] })),
     )
     expect(result).toStrictEqual({
@@ -558,7 +571,7 @@ function workspace(lock: unknown = LOCK): string {
 
 /** Runs the generator the preset configures, in `cwd`, and returns its parsed report. */
 function generate(cwd: string, options: SbomOptions = {}): unknown {
-  const [command, ...args] = sbom(options).run as readonly string[]
+  const [command, ...args] = createSbomCheck(options).run as readonly string[]
   const child = spawnSync(command ?? "node", args, { cwd, encoding: "utf8" })
   expect(child.status, child.stderr).toBe(0)
   expect(child.stderr).toBe("")
@@ -724,7 +737,7 @@ describe("sbom preset: generator (write mode stays inside the project)", () => {
 
   /** Runs the generator and returns its exit status and parsed report. */
   function attempt(cwd: string, options: SbomOptions): { status: number | null; report: unknown } {
-    const [command, ...args] = sbom({ write: true, ...options }).run as readonly string[]
+    const [command, ...args] = createSbomCheck({ write: true, ...options }).run as readonly string[]
     const child = spawnSync(command ?? "node", args, { cwd, encoding: "utf8" })
     expect(child.stderr).toBe("")
     return { status: child.status, report: JSON.parse(child.stdout) as unknown }
@@ -832,7 +845,8 @@ describe("sbom preset: generator (write mode stays inside the project)", () => {
   })
 
   // Whether names differing only in case reach one file here. The default macOS and Windows file
-  // systems are case-insensitive. Most Linux ones are not, and the case-variant test skips there.
+  // systems are case-insensitive; most Linux ones are not. The file system decides which outcome is
+  // right, so the test asserts the outcome for the one it runs on.
   const caseInsensitive = ((): boolean => {
     const dir = mkdtempSync(path.join(tmpdir(), "rc-sbom-case-"))
     dirs.push(dir)
@@ -840,18 +854,19 @@ describe("sbom preset: generator (write mode stays inside the project)", () => {
     return existsSync(path.join(dir, "PROBE"))
   })()
 
-  it.runIf(caseInsensitive)(
-    "refuses a case-variant spelling of the lockfile on a case-insensitive file system",
-    () => {
-      const dir = workspace()
-      const before = read(dir, "package-lock.json")
-      expect(attempt(dir, { output: "Package-Lock.json", productionOutput: null })).toStrictEqual(
-        refused('Refused to write output "Package-Lock.json": it is the lockfile.'),
-      )
-      expect(read(dir, "package-lock.json")).toBe(before)
-      expect(readdirSync(dir)).toEqual(["package-lock.json"])
-    },
-  )
+  it("refuses a case-variant spelling of the lockfile where it is the lockfile, and writes it beside the lockfile where it is not", () => {
+    const dir = workspace()
+    const before = read(dir, "package-lock.json")
+    const result = attempt(dir, { output: "Package-Lock.json", productionOutput: null })
+    const expected = caseInsensitive
+      ? refused('Refused to write output "Package-Lock.json": it is the lockfile.')
+      : { status: 0, report: { ok: true, documents: [doc("Package-Lock.json", "written", 10)] } }
+    expect(result).toStrictEqual(expected)
+    expect(read(dir, "package-lock.json")).toBe(before)
+    expect(readdirSync(dir).sort()).toEqual(
+      caseInsensitive ? ["package-lock.json"] : ["Package-Lock.json", "package-lock.json"],
+    )
+  })
 
   it("refuses an output that is a directory", () => {
     const dir = workspace()
@@ -882,6 +897,25 @@ describe("sbom preset: generator (write mode stays inside the project)", () => {
     expect(readJson(dir, "docs/sbom.cdx.json").bomFormat).toBe("CycloneDX")
     expect(readdirSync(path.join(dir, "docs")).sort()).toEqual([
       "keep.txt",
+      "sbom.cdx.json",
+      "sbom.production.cdx.json",
+    ])
+  })
+
+  it("lets four writers run at once: each exits 0, both documents parse, and no temporary file is left", async () => {
+    const dir = workspace()
+    mkdirSync(path.join(dir, "docs"))
+    const [command, ...args] = createSbomCheck({ write: true }).run as readonly string[]
+    const writer = () =>
+      new Promise<number | null>((resolve, reject) => {
+        const child = spawn(command ?? "node", args, { cwd: dir, stdio: "ignore" })
+        child.once("error", reject)
+        child.once("close", resolve)
+      })
+    expect(await Promise.all([writer(), writer(), writer(), writer()])).toEqual([0, 0, 0, 0])
+    expect(readJson(dir, "docs/sbom.cdx.json").bomFormat).toBe("CycloneDX")
+    expect(readJson(dir, "docs/sbom.production.cdx.json").bomFormat).toBe("CycloneDX")
+    expect(readdirSync(path.join(dir, "docs")).sort()).toEqual([
       "sbom.cdx.json",
       "sbom.production.cdx.json",
     ])
@@ -1134,7 +1168,7 @@ describe("sbom preset: documents validate against the official CycloneDX 1.6 sch
 
 describe("sbom preset exit code and fix validation", () => {
   it("names the generator when it exits non-zero though its report reads clean", async () => {
-    const result = await sbom().policy(
+    const result = await createSbomCheck().policy(
       fakeContext({
         ...reportEvidence({ ok: true, documents: [doc("a.json", "current", 4)] }),
         exitCode: 5,
@@ -1142,14 +1176,17 @@ describe("sbom preset exit code and fix validation", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale:
         "The SBOM generator exited 5 though its report reads clean, so the report is not trusted (exit code 5).",
     })
   })
 
   it("refuses a fix command that is not a string", () => {
-    expect(() => sbom({ fix: 42 as unknown as string })).toThrow(
-      new TypeError('sbom: fix must be one line of shell command, such as "npm run sbom".'),
+    expect(() => createSbomCheck({ fix: 42 as unknown as string })).toThrow(
+      new TypeError(
+        'createSbomCheck: fix must be one line of shell command, such as "npm run sbom".',
+      ),
     )
   })
 })

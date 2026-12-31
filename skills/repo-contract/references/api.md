@@ -2,7 +2,7 @@
 
 Every export a consumer can import, by entry point, for version 0.16.0. Generated from the package's committed API baselines; the type declarations in the installed package are the authority.
 
-## `repo-contract`
+## repo-contract
 
 - `CheckDefinition` (interface): `interface CheckDefinition extends CheckDefinitionConfig`
 - `CheckDefinitionConfig` (interface): `interface CheckDefinitionConfig`
@@ -41,13 +41,13 @@ Every export a consumer can import, by entry point, for version 0.16.0. Generate
 - `ValidatedCheckSchema` (typealias): `type ValidatedCheckSchema<T> = { readonly [K in keyof T]: T[K] extends CheckDefinitionConfig ? Omit<T[K], "dependsOn"> & { readonly dependsOn?: readonly (Exclude<keyof T, K> & string)[]; } : never; }`
 - `Verdict` (interface): `interface Verdict<TChecks extends CheckSchema = CheckSchema>`
 
-## `repo-contract/affected`
+## repo-contract/affected
 
 - `AffectedOptions` (interface): `interface AffectedOptions`
 - `AffectedResult` (interface): `interface AffectedResult`
 - `AffectedScope` (typealias): `type AffectedScope = "affected" | "full"`
 - `ArtifactInput` (interface): `interface ArtifactInput`
-- `Cache_2` (interface): `interface Cache`
+- `Cache` (interface): `interface Cache`
 - `CACHE_FORMAT` (variable): `CACHE_FORMAT = 1`
 - `CacheEntry` (interface): `interface CacheEntry<TValue = unknown>`
 - `cacheKey` (function): `function cacheKey(input: { readonly check: string; readonly inputs: Readonly<Record<string, string>>; readonly tools: Readonly<Record<string, string>>; }): string`
@@ -131,7 +131,7 @@ Every export a consumer can import, by entry point, for version 0.16.0. Generate
 - `Widening` (interface): `interface Widening`
 - `WideningReason` (typealias): `type WideningReason = "global-trigger" | "unplaced-file" | "parse-error" | "dynamic-import" | "module-side-effect" | "git-failed" | "tsconfig"`
 
-## `repo-contract/config`
+## repo-contract/config
 
 - `DEFAULT_EXCLUDE` (variable): `DEFAULT_EXCLUDE: readonly string[]`
 - `entries` (function): `function entries(manifest: PackageManifest, options?: EntriesOptions): readonly EntryPoint[]`
@@ -142,37 +142,37 @@ Every export a consumer can import, by entry point, for version 0.16.0. Generate
 - `PackageManifest` (interface): `interface PackageManifest`
 - `ToolConfigOptions` (interface): `interface ToolConfigOptions`
 
-## `repo-contract/config/knip`
+## repo-contract/config/knip
 
 - `knipConfig` (function, beta): `function knipConfig(options: KnipConfigOptions): KnipConfigFragment`
 - `KnipConfigFragment` (interface): `interface KnipConfigFragment`
 - `KnipConfigOptions` (interface): `interface KnipConfigOptions extends ToolConfigOptions`
 
-## `repo-contract/config/stryker`
+## repo-contract/config/stryker
 
 - `strykerConfig` (function, beta): `function strykerConfig(options?: StrykerConfigOptions): StrykerConfigFragment`
 - `StrykerConfigFragment` (interface): `interface StrykerConfigFragment`
 - `StrykerConfigOptions` (interface): `interface StrykerConfigOptions extends Pick<ToolConfigOptions, "srcDir" | "exclude">`
 
-## `repo-contract/config/tsup`
+## repo-contract/config/tsup
 
 - `tsupConfig` (function, beta): `function tsupConfig(options: TsupConfigOptions): TsupConfigFragment`
 - `TsupConfigFragment` (interface): `interface TsupConfigFragment`
 - `TsupConfigOptions` (interface): `interface TsupConfigOptions extends ToolConfigOptions`
 
-## `repo-contract/config/typedoc`
+## repo-contract/config/typedoc
 
 - `typedocConfig` (function, beta): `function typedocConfig(options: ToolConfigOptions): TypedocConfigFragment`
 - `TypedocConfigFragment` (interface): `interface TypedocConfigFragment`
 
-## `repo-contract/config/vitest`
+## repo-contract/config/vitest
 
 - `CoverageReporterName` (typealias): `type CoverageReporterName = "text" | "html" | "lcov" | "json" | "json-summary"`
 - `vitestConfig` (function, beta): `function vitestConfig(options?: VitestConfigOptions): VitestConfigFragment`
 - `VitestConfigFragment` (interface): `interface VitestConfigFragment`
 - `VitestConfigOptions` (interface): `interface VitestConfigOptions extends Pick<ToolConfigOptions, "srcDir" | "exclude">`
 
-## `repo-contract/helpers`
+## repo-contract/helpers
 
 - `asFlatExceptionRecords` (function): `function asFlatExceptionRecords(records: readonly { readonly id: string; }[]): readonly (Record<string, unknown> & { readonly id: string; })[]`
 - `createFileCacheStore` (function): `function createFileCacheStore(directory: string): FileCacheStore`
@@ -239,7 +239,7 @@ Every export a consumer can import, by entry point, for version 0.16.0. Generate
 - `VersionedExceptionRecord` (interface): `interface VersionedExceptionRecord`
 - `writeExceptionRegistry` (function): `function writeExceptionRegistry(input: { readonly path: string; readonly records: readonly (Record<string, unknown> & { readonly id: string; })[]; readonly readFile?: (path: string) => Promise<string>; readonly writeFile?: (path: string, data: string) => Promise<void>; readonly rename?: (from: string, to: string) => Promise<void>; readonly isSymlink?: (path: string) => Promise<boolean>; }): Promise<{ readonly ok: true; readonly written: boolean; } | { readonly ok: false; readonly error: string; }>`
 
-## `repo-contract/metrics`
+## repo-contract/metrics
 
 - `buildEvidenceManifest` (function): `function buildEvidenceManifest(input: ManifestInput): EvidenceManifest`
 - `CacheOutcome` (typealias): `type CacheOutcome = "hit" | "miss" | "off"`
@@ -266,7 +266,7 @@ Every export a consumer can import, by entry point, for version 0.16.0. Generate
 - `Verdict` (typealias): `type Verdict = "pass" | "warn" | "fail"`
 - `verifyEvidenceManifest` (function): `function verifyEvidenceManifest(value: unknown, evidence?: Readonly<Record<string, unknown>>): ManifestVerification`
 
-## `repo-contract/presets`
+## repo-contract/presets
 
 - `aiReview` (function, beta): `function aiReview(options: AiReviewOptions): CheckDefinitionConfig`
 - `AiReviewFinding` (interface, beta): `interface AiReviewFinding`
@@ -313,7 +313,7 @@ Every export a consumer can import, by entry point, for version 0.16.0. Generate
 - `test` (variable, beta): `test: CheckDefinitionConfig`
 - `typecheck` (variable, beta): `typecheck: CheckDefinitionConfig`
 
-## `repo-contract/tiers`
+## repo-contract/tiers
 
 - `app` (function, beta): `function app(overrides?: TierOverrides<AppCheckId>): TierConfig<AppCheckId>`
 - `AppCheckId` (typealias): `type AppCheckId = BasicCheckId | "Build" | "DeadCode" | "Duplication" | "Licenses" | "DocsLinks" | "Coverage"`

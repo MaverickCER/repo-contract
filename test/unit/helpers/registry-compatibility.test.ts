@@ -1,13 +1,16 @@
 /**
  * Every exception record in use must still load under the published v2 record. This reads
- * repo-contract's own registries, and env-cap's and data-cap's when their checkouts sit beside
- * this one (or `CONSUMER_EXCEPTION_DIRS` lists them, separated like `PATH`). It only reads.
+ * repo-contract's own registries, and dated snapshots of env-cap's and data-cap's in
+ * test/fixtures/consumer-registries/. Each snapshot's <package>.SOURCE.json names the commit it was
+ * copied from and every file's sha256; a job outside this suite compares the snapshots with the live
+ * checkouts. It only reads.
  *
  * The consumer registries belong to internal-package-contract's checks, so their shapes are
  * restated here from those checks' schemas: namespace, own keys, and whether a record carries the
  * security fields. A registry file with no known shape fails, so a new registry is never skipped.
  */
-import { existsSync, readdirSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
@@ -20,7 +23,7 @@ import { SOCKET_EXCEPTION_SCHEMA } from "../../../scripts/security-socket/regist
 import { SUPPRESSION_EXCEPTION_SCHEMA } from "../../../scripts/suppression-governance/evidence-types.js"
 import {
   EXCEPTION_TYPES,
-  exceptionRegistryStandardSchema,
+  createExceptionRegistryStandardSchema,
   loadExceptionRegistry,
   validateSecurityExceptionFields,
 } from "../../../src/helpers/index.js"
@@ -43,8 +46,16 @@ function consumerShape(namespace: string, ownKeys: readonly string[], security =
   return {
     namespace,
     metadataKeys: [...securityKeys, ...ownKeys],
-    validateRecord: (core, raw, index, errors) => {
-      if (security && !validateSecurityExceptionFields(raw, index, EXCEPTION_TYPES, errors)) {
+    validateRecord: ({ core, raw, index, errors }) => {
+      if (
+        security &&
+        !validateSecurityExceptionFields({
+          raw,
+          index,
+          allowedExceptionTypes: EXCEPTION_TYPES,
+          errors,
+        })
+      ) {
         return undefined
       }
       return { ...raw, id: core.id }
@@ -63,6 +74,8 @@ const RC_SCHEMAS: Readonly<Record<string, AnySchema>> = {
   socket: SOCKET_EXCEPTION_SCHEMA,
   // repo-contract keeps the file for internal-package-contract's CodeScanning check.
   "code-scanning": consumerShape("code-scanning:", ["rule", "path"], true),
+  // And this one for its ManagedFiles check.
+  "managed-files": consumerShape("managed-file:", ["path"]),
 }
 
 const CONSUMER_SCHEMAS: Readonly<Record<string, AnySchema>> = {
@@ -79,20 +92,14 @@ const CONSUMER_SCHEMAS: Readonly<Record<string, AnySchema>> = {
   suppressions: consumerShape("suppression:", ["domain", "rule", "file", "anchor"]),
 }
 
-const consumerDirectories = (
-  process.env.CONSUMER_EXCEPTION_DIRS?.split(path.delimiter) ?? [
-    path.join(repoRoot, "..", "env-cap", REGISTRY_DIRECTORY),
-    path.join(repoRoot, "..", "data-cap", REGISTRY_DIRECTORY),
-  ]
-).filter((directory) => directory !== "")
+const SNAPSHOTS = path.join(repoRoot, "test", "fixtures", "consumer-registries")
+const CONSUMERS = ["data-cap", "env-cap"]
 
 /**
  * @param directory - a registry directory.
  * @returns its registry names.
  */
 function registryNames(directory: string): string[] {
-  // `describe.runIf(false)` still runs its body to collect tests, so a missing checkout reaches here.
-  if (!existsSync(directory)) return []
   return readdirSync(directory)
     .filter((file) => file.endsWith(".json"))
     .map((file) => file.slice(0, -".json".length))
@@ -117,7 +124,7 @@ function expectEveryRegistryLoads(
     const schema = schemas[name]!
     const loaded = await loadExceptionRegistry({
       path: path.join(directory, `${name}.json`),
-      schema: exceptionRegistryStandardSchema(schema),
+      schema: createExceptionRegistryStandardSchema(schema),
     })
     expect(loaded.ok ? [] : loaded.errors).toEqual([])
   })
@@ -132,7 +139,7 @@ describe("repo-contract's own registries", () => {
     for (const name of registryNames(directory)) {
       const loaded = await loadExceptionRegistry({
         path: path.join(directory, `${name}.json`),
-        schema: exceptionRegistryStandardSchema(RC_SCHEMAS[name]!),
+        schema: createExceptionRegistryStandardSchema(RC_SCHEMAS[name]!),
       })
       total += loaded.ok ? loaded.records.length : 0
     }
@@ -140,8 +147,62 @@ describe("repo-contract's own registries", () => {
   })
 })
 
-for (const directory of consumerDirectories) {
-  describe.runIf(existsSync(directory))(`the registries in ${directory}`, () => {
-    expectEveryRegistryLoads(directory, CONSUMER_SCHEMAS)
+/**
+ * @param consumer - a package with a snapshot.
+ * @returns what its SOURCE.json says each file's sha256 is.
+ */
+function recordedHashes(consumer: string): Record<string, unknown> {
+  const source: unknown = JSON.parse(
+    readFileSync(path.join(SNAPSHOTS, `${consumer}.SOURCE.json`), "utf8"),
+  )
+  const files: unknown =
+    typeof source === "object" && source !== null ? Reflect.get(source, "files") : undefined
+  return typeof files === "object" && files !== null
+    ? Object.fromEntries(Object.entries(files))
+    : {}
+}
+
+describe("the consumer registry snapshots", () => {
+  it("are the two consumers, each with its SOURCE.json", () => {
+    expect(readdirSync(SNAPSHOTS).sort()).toEqual(
+      CONSUMERS.flatMap((consumer) => [consumer, `${consumer}.SOURCE.json`]),
+    )
+  })
+
+  it.each(CONSUMERS)(
+    "hold exactly the files %s's SOURCE.json records, byte for byte",
+    (consumer) => {
+      const directory = path.join(SNAPSHOTS, consumer)
+      const actual = Object.fromEntries(
+        readdirSync(directory)
+          .sort()
+          .map((file) => [
+            file,
+            createHash("sha256")
+              .update(readFileSync(path.join(directory, file)))
+              .digest("hex"),
+          ]),
+      )
+      const recorded = recordedHashes(consumer)
+      const names = [...new Set([...Object.keys(actual), ...Object.keys(recorded)])].sort()
+      const differing = names.flatMap((file) => {
+        const got = actual[file]
+        const want = recorded[file]
+        if (got === want) return []
+        if (got === undefined) return [`${file}: recorded in SOURCE.json but missing`]
+        if (want === undefined) return [`${file}: present but not recorded in SOURCE.json`]
+        return [`${file}: sha256 ${got}, SOURCE.json records ${JSON.stringify(want)}`]
+      })
+      expect(
+        differing,
+        `${consumer}'s snapshot differs from its SOURCE.json:\n${differing.join("\n")}`,
+      ).toEqual([])
+    },
+  )
+})
+
+for (const consumer of CONSUMERS) {
+  describe(`the registries ${consumer} uses (snapshot)`, () => {
+    expectEveryRegistryLoads(path.join(SNAPSHOTS, consumer), CONSUMER_SCHEMAS)
   })
 }

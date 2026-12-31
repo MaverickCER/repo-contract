@@ -5469,7 +5469,7 @@
       {
         "id": "reconcile-exceptions",
         "group": "fn:reconcile-exceptions",
-        "description": "Called once per run, between reading and writing the registry, but not attributed: the end-to-end run reconciles a registry in which every finding matches, while this benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.",
+        "description": "Called once per run, between reading and writing the registry, but not attributed. The end-to-end run reconciles a registry in which every finding matches. This benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.",
         "rows": [
           {
             "n": 20,
@@ -6075,7 +6075,7 @@
               "input.readFile": "fixed: an in-memory stand-in that returns the old text, so every run rewrites",
               "input.writeFile": "fixed: an in-memory stand-in, as the standard asks (no real I/O)",
               "input.rename": "fixed: an in-memory stand-in, as the standard asks (no real I/O)",
-              "input.isSymlink": "fixed: an in-memory stand-in that says the path is a regular file"
+              "input.getIsSymlink": "fixed: an in-memory stand-in that says the path is a regular file"
             }
           }
         },
@@ -6097,7 +6097,7 @@
             "evaluateExceptionRecord": {
               "input.classifications": "swept",
               "input.config": "sweep:rules",
-              "input.fieldValue": "fixed: reads one field of the record",
+              "input.getFieldValue": "fixed: reads one field of the record",
               "input.globalDefault": "fixed: `forbidden`, which only applies to a group the config does not name, and the benchmark's group is named",
               "input.record": "fixed: one record with every field filled, so every requirement is checked"
             }
@@ -6118,7 +6118,7 @@
             "hashRequirementFields": {
               "record": "fixed: one record with every field filled",
               "fields": "swept",
-              "fieldValue": "fixed: reads one field of the record"
+              "getFieldValue": "fixed: reads one field of the record"
             }
           }
         }

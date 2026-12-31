@@ -1,4 +1,5 @@
-// securityDeps points a failing run at `repo-contract except <id>` for the first record a person can fill in.
+// createSecurityDepsCheck() points a failing run at `repo-contract except <id>` for the first record a
+// person can fill in.
 import { describe, expect, it } from "vitest"
 import type { PersistedExceptionRegistry } from "../../../../src/helpers/index.js"
 import {
@@ -25,7 +26,7 @@ function registryOf(
   return { activeRecords: records, staleRecords: [], newStubIds: records.map((r) => r.id) }
 }
 
-describe("securityDeps fix", () => {
+describe("createSecurityDepsCheck fix", () => {
   it("names the first blank stub to fill in", () => {
     const high = finding("high")
     const result = judgeAuditFindings(

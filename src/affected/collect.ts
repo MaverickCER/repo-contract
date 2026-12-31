@@ -1,4 +1,5 @@
 import { computeAffected, isModulePath } from "./compute-affected.js"
+import { readFailure } from "./read-failure.js"
 import { loadCompilerOptions } from "./tsconfig.js"
 import type {
   AffectedOptions,
@@ -8,12 +9,17 @@ import type {
   Widening,
 } from "./types.js"
 import type * as TypeScript from "typescript"
+import { ownEntry } from "../parsing/own-fields.js"
 
 /** The two things the collector needs from the machine, supplied by the caller. */
 export interface GitCapabilities {
   /** Runs `git <args>` in the repository; resolves to stdout, or `undefined` if git exits non-zero. */
-  git(args: readonly string[]): Promise<string | undefined>
-  /** Reads a repo-relative file from the working tree; resolves to `undefined` if it cannot be read. */
+  runGit(args: readonly string[]): Promise<string | undefined>
+  /**
+   * Reads a repo-relative file from the working tree. Resolves to `undefined` only when the file does not exist;
+   * rejects when it exists but cannot be read, which widens the result to `"full"` (`read-failed`).
+   * `readTextIfPresent` from `repo-contract/helpers` has this contract.
+   */
   readFile(path: string): Promise<string | undefined>
 }
 
@@ -21,14 +27,29 @@ export interface GitCapabilities {
  * What {@link computeAffectedFromGit} needs: the TypeScript API, git and file access, and optionally the base ref, compiler options and affected settings.
  */
 export interface ComputeAffectedFromGitInput {
+  /** The TypeScript compiler API, passed in by the caller. */
   readonly ts: TypeScriptApi
+  /** The git and file-read functions the caller supplies. */
   readonly capabilities: GitCapabilities
-  /** The ref to compare against. Defaults to the upstream branch, then `origin/main`, then `origin/master`. */
+  /**
+   * The ref to compare against. Defaults to the upstream branch, then `origin/main`, then `origin/master`.
+   * @defaultValue `undefined`: compares against the merge-base with the upstream branch, then `origin/main`, then `origin/master`.
+   */
   readonly base?: string
-  /** Compiler options for module resolution. When absent they are read from the tsconfig. */
+  /**
+   * Compiler options for module resolution. When absent they are read from the tsconfig.
+   * @defaultValue `undefined`: read from the tsconfig named by `tsconfig`.
+   */
   readonly compilerOptions?: TypeScript.CompilerOptions
-  /** The tsconfig to read the options from (default `tsconfig.json`, which may be absent). */
+  /**
+   * The tsconfig to read the options from (default `tsconfig.json`, which may be absent).
+   * @defaultValue `"tsconfig.json"`
+   */
   readonly tsconfig?: string
+  /**
+   * Tuning for the analysis; see `AffectedOptions`.
+   * @defaultValue `undefined`: every `AffectedOptions` default applies.
+   */
   readonly options?: AffectedOptions
 }
 
@@ -52,6 +73,8 @@ const STATUS_KINDS: Readonly<Record<string, ChangedFile["kind"]>> = {
  * // The output of `git diff --name-status -z <base>`.
  * const changed = parseNameStatus("M\0src/a.ts\0R100\0src/old.ts\0src/new.ts\0")
  * ```
+ * @remarks
+ * Never throws. Output it does not understand gives `undefined`, not a partial list.
  */
 export function parseNameStatus(output: string): ChangedFile[] | undefined {
   const tokens = output.split("\0")
@@ -83,7 +106,7 @@ export function parseNameStatus(output: string): ChangedFile[] | undefined {
       reached = index + 3
       continue
     }
-    const kind = STATUS_KINDS[status]
+    const kind = ownEntry(STATUS_KINDS, status)
     if (kind === undefined) {
       return undefined
     }
@@ -110,31 +133,39 @@ const names = (output: string): string[] => output.split("\0").filter((name) => 
  * @example
  * ```ts
  * import { execFile } from "node:child_process"
- * import { readFile } from "node:fs/promises"
  * import { promisify } from "node:util"
  * import ts from "typescript"
  * import { computeAffectedFromGit, explainAffected } from "repo-contract/affected"
+ * import { readTextIfPresent } from "repo-contract/helpers"
  *
  * const run = promisify(execFile)
  * const capabilities = {
- *   git: (args: readonly string[]) =>
+ *   runGit: (args: readonly string[]) =>
  *     run("git", [...args], { maxBuffer: 64 * 1024 * 1024 }).then(({ stdout }) => stdout, () => undefined),
- *   readFile: (path: string) => readFile(path, "utf8").catch(() => undefined),
+ *   readFile: readTextIfPresent,
  * }
  * const result = await computeAffectedFromGit({ ts, capabilities, base: "origin/main" })
  * for (const line of explainAffected(result)) console.log(line)
  * ```
+ * @throws {TypeError} (as a rejection) when `capabilities` has a `git` key; the git runner is `runGit`.
  */
 export async function computeAffectedFromGit(
   input: ComputeAffectedFromGitInput,
 ): Promise<AffectedResult> {
-  const git = (args: readonly string[]): Promise<string | undefined> => input.capabilities.git(args)
+  if (Object.hasOwn(input.capabilities, "git")) {
+    throw new TypeError(
+      'computeAffectedFromGit takes no "git" capability; pass the git runner as "runGit"',
+    )
+  }
+  const runGit = (args: readonly string[]): Promise<string | undefined> =>
+    input.capabilities.runGit(args)
   const readFile = (path: string): Promise<string | undefined> => input.capabilities.readFile(path)
-  const base = await resolveBase(git, input.base)
+  const base = await resolveBase(runGit, input.base)
 
-  const listing = await git(["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
-  const files =
+  const listing = await runGit(["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
+  const modules =
     listing === undefined ? new Map<string, string>() : await readModules(listing, readFile)
+  const files = modules instanceof Map ? modules : new Map<string, string>()
   const loaded =
     input.compilerOptions === undefined
       ? await loadCompilerOptions({ ts: input.ts, readFile, file: input.tsconfig })
@@ -159,10 +190,13 @@ export async function computeAffectedFromGit(
   if (listing === undefined) {
     return full(failure("ls-files", "could not list the repository's files"))
   }
+  if (!(modules instanceof Map)) {
+    return full(modules.because)
+  }
   if ("because" in loaded) {
     return full(loaded.because)
   }
-  const diff = await git(["diff", "--name-status", "-M", "-z", "--no-ext-diff", base])
+  const diff = await runGit(["diff", "--name-status", "-M", "-z", "--no-ext-diff", base])
   if (diff === undefined) {
     return full(failure("diff", "could not diff against the base"))
   }
@@ -170,7 +204,7 @@ export async function computeAffectedFromGit(
   if (tracked === undefined) {
     return full(failure("diff", "unrecognised name-status output"))
   }
-  const untracked = await git(["ls-files", "--others", "--exclude-standard", "-z"])
+  const untracked = await runGit(["ls-files", "--others", "--exclude-standard", "-z"])
   if (untracked === undefined) {
     return full(failure("ls-files", "could not list untracked files"))
   }
@@ -179,7 +213,7 @@ export async function computeAffectedFromGit(
     ...names(untracked).map((path): ChangedFile => ({ path, kind: "added" })),
   ]
 
-  const baseFiles = await readBases(git, base, changed)
+  const baseFiles = await readBases(runGit, base, changed)
   return computeAffected({ ...common, baseFiles, changed })
 }
 
@@ -190,7 +224,7 @@ export async function computeAffectedFromGit(
  * @returns The merge-base commit, or `undefined` if none could be found.
  */
 async function resolveBase(
-  git: GitCapabilities["git"],
+  git: GitCapabilities["runGit"],
   given: string | undefined,
 ): Promise<string | undefined> {
   for (const ref of given === undefined ? DEFAULT_BASES : [given]) {
@@ -206,15 +240,21 @@ async function resolveBase(
  * Reads every JS/TS module in a file listing.
  * @param listing - NUL-separated paths from `git ls-files -z`.
  * @param readFile - The file capability.
- * @returns The modules that could be read, by path.
+ * @returns The modules by path, leaving out those that do not exist; or, when a module exists but cannot be read, why
+ * the result widens. A module left out silently would drop its edges and narrow the selection.
  */
 async function readModules(
   listing: string,
   readFile: (path: string) => Promise<string | undefined>,
-): Promise<Map<string, string>> {
+): Promise<Map<string, string> | { readonly because: Widening }> {
   const files = new Map<string, string>()
   for (const path of names(listing).filter(isModulePath)) {
-    const content = await readFile(path)
+    let content: string | undefined
+    try {
+      content = await readFile(path)
+    } catch (error) {
+      return { because: readFailure(path, error) }
+    }
     if (content !== undefined) {
       files.set(path, content)
     }
@@ -230,7 +270,7 @@ async function readModules(
  * @returns The base contents by path (a module whose base cannot be read is absent).
  */
 async function readBases(
-  git: GitCapabilities["git"],
+  git: GitCapabilities["runGit"],
   base: string,
   changed: readonly ChangedFile[],
 ): Promise<Map<string, string>> {

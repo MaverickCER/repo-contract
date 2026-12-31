@@ -8,7 +8,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 
 /**
  * OWASP ASVS 5.0 15.1.1: SECURITY.md states remediation time frames by severity for a third-party component with a
- * vulnerability, and for updating libraries in general. They are the frames the `securityDeps` preset enforces by
+ * vulnerability, and for updating libraries in general. They are the frames the `createSecurityDepsCheck()` preset enforces by
  * default (ASVS 15.2.1): a critical advisory is never waived, and any other is accepted only until its frame ends.
  */
 const text = readFileSync(path.join(ROOT, "SECURITY.md"), "utf8")
@@ -37,7 +37,7 @@ describe("ASVS 15.1.1: SECURITY.md documents remediation time frames", () => {
     })
   })
 
-  it("states the frames the securityDeps preset enforces by default", () => {
+  it("states the frames the createSecurityDepsCheck() preset enforces by default", () => {
     const table = frames()
     for (const severity of ["high", "moderate", "low"] as const) {
       expect(table.get(severity)).toBe(`${String(REMEDIATION_DAYS[severity])} days`)

@@ -4,7 +4,7 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **393 µs** per operation compared with a bare-minimum baseline (**131% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 0.84). At list prices that is on the order of **~$0.001 – $0.01 per million operations** of compute.
+For a typical workload of **80 checks** per operation, routing the work through `repo-contract` adds **393 µs** per operation. Against a bare-minimum baseline, that is **131% of the baseline**. Overall, it grows O(n) with workload size (measured exponent 0.84). At list prices that is on the order of **~$0.001 – $0.01 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
@@ -19,7 +19,7 @@ For a typical workload of **80 checks** per operation, routing the work through 
 
 ## 1. End-to-end: the package's total impact
 
-Shows what a contract run pays, after the checks have finished, for turning their raw results into structured evidence and a verdict, compared with the bare minimum of parsing each check's output and counting its findings. Neither side runs a process; this is pure CPU on data already in memory, paid once per contract run.
+Shows what a contract run pays, after the checks have finished, for turning their raw results into structured evidence and a verdict. It is compared with the bare minimum of parsing each check's output and counting its findings. Neither side runs a process; this is pure CPU on data already in memory, paid once per contract run.
 
 - **Baseline (no package):** Parse each check's JSON output and count its findings by hand -- the least anyone would do to know what the checks said.
 - **With the package:** `buildEvidence` assembles the run's evidence record and `runPolicies` evaluates every check's policy against it, with dependency lookups.
@@ -69,18 +69,18 @@ Every function the package exposes is measured on its own across the full size l
 | `renderMarkdownSummary` | slowest | O(1) | O(1) | ✅ matches | 909 µs | 1.12 ms |
 | `serializeRun` (quiet-output) | check | O(n) | O(n) | ✅ matches | 756 µs | 95.7 ms |
 | `serializeRun` (chatty-output) | check | O(n) | O(n log n) | 🟡 close (neighbouring class) | 7.61 ms | 1.51 s |
-| `repoContractLogs saveEvidence` (quiet-output) | check | O(n) | O(n) | ✅ matches | 269 µs | 25.8 ms |
-| `repoContractLogs saveEvidence` (chatty-output) | check | O(n) | O(n log n) | 🟡 close (neighbouring class) | 305 µs | 56.2 ms |
-| `repoContractLogs prependVerdict` (quiet-output) | check | O(n) | O(n) | ✅ matches | 351 µs | 25.7 ms |
-| `repoContractLogs prependVerdict` (chatty-output) | check | O(n) | O(n) | ✅ matches | 346 µs | 27.5 ms |
+| `createRepoContractLogs saveEvidence` (quiet-output) | check | O(n) | O(n) | ✅ matches | 269 µs | 25.8 ms |
+| `createRepoContractLogs saveEvidence` (chatty-output) | check | O(n) | O(n log n) | 🟡 close (neighbouring class) | 305 µs | 56.2 ms |
+| `createRepoContractLogs insertVerdict` (quiet-output) | check | O(n) | O(n) | ✅ matches | 351 µs | 25.7 ms |
+| `createRepoContractLogs insertVerdict` (chatty-output) | check | O(n) | O(n) | ✅ matches | 346 µs | 27.5 ms |
 
 ### `buildEvidence`
 
 **Why we benchmark it.** Every contract run assembles one evidence record from all its checks' results; it is the structured, shareable artifact the run produces.
 
-**What poor performance would mean.** Slower contract runs after the tools have already finished, growing with the number of checks and with how much each prints; a super-linear regression would show first in repositories with chatty linters.
+**What poor performance would mean.** Slower contract runs after the tools have already finished, growing with the number of checks and with how much each prints. A super-linear regression would show first in repositories with chatty linters.
 
-**Expected growth: O(n).** It processes each check's result once -- parsing its configured output format and recording one evidence entry -- so cost is proportional to the number of checks and the bytes of output they carry.
+**Expected growth: O(n).** It processes each check's result once, parsing its configured output format and recording one evidence entry. So cost is proportional to the number of checks and the bytes of output they carry.
 
 **Variables that could change its cost**
 
@@ -133,11 +133,11 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 ### `runPolicies`
 
-**Why we benchmark it.** It turns evidence into the verdict a contract run reports and exits with; it evaluates every check's policy, which is where a repository's own rules run.
+**Why we benchmark it.** It turns evidence into the verdict a contract run reports and exits with. It evaluates every check's policy, which is where a repository's own rules run.
 
 **What poor performance would mean.** Slower verdicts in proportion to the number of checks, and a super-linear dependency lookup would make the largest contracts the slowest to judge.
 
-**Expected growth: O(n).** Each check's policy runs once with a context built from its own result and its dependencies' evidence (looked up in a map), so cost is proportional to the number of checks.
+**Expected growth: O(n).** Each check's policy runs once with a context built from its own result and its dependencies' evidence (looked up in a map). So cost is proportional to the number of checks.
 
 **Variables that could change its cost**
 
@@ -191,7 +191,7 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 ### `runPolicies with an onVerdict hook`
 
-**Why we benchmark it.** Every contract run that reports verdicts as they arrive (the CLI and any editor integration) passes this hook; its cost must stay negligible next to the policies themselves.
+**Why we benchmark it.** Every contract run that reports verdicts as they arrive (the CLI and any editor integration) passes this hook. Its cost must stay negligible next to the policies themselves.
 
 **What poor performance would mean.** Progress reporting would slow the verdict it reports on, and a hook that costs more than the policy would make reporting something people switch off.
 
@@ -253,7 +253,7 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 
 **What poor performance would mean.** A slower report at the end of every run, growing with the number of checks and with the length of each failure's rationale.
 
-**Expected growth: O(n log n).** Each check is counted and listed once, and the checks are sorted by duration to find the slowest, so cost grows a little faster than the number of checks.
+**Expected growth: O(n log n).** Each check is counted and listed once, and the checks are sorted by duration to find the slowest. So cost grows a little faster than the number of checks.
 
 **Variables that could change its cost**
 
@@ -281,11 +281,11 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 | 5120 | 8.18 ms | 8.36 ms | 12.0 ms | 8.2 MiB | 122 |
 | 10240 | 17.4 ms | 17.6 ms | 23.9 ms | 16.0 MiB | 58 |
 
-##### Varying `slowest`
+#### Varying `slowest`
 
 How many of the slowest checks the summary lists.
 
-**Expected: O(1).** Each listed check adds one table row, so cost rises with this value until it reaches the 640 checks held during the sweep, then stops: the list never outgrows the checks it ranks. Sorting all 640 costs the same throughout, which keeps the rise to about half.
+**Expected: O(1).** Each listed check adds one table row, so cost rises with this value until it reaches the 640 checks held during the sweep, then stops. The list never outgrows the checks it ranks. Sorting all 640 costs the same throughout, which keeps the rise to about half.
 
 **Measured: O(1)** (exponent 0.05, 10 sizes): ✅ matches.
 
@@ -358,13 +358,13 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 | 5120 | 735 ms | 771 ms | 754 ms | 147.7 MiB | 1 |
 | 10240 | 1.51 s | 1.51 s | 1.54 s | 295.3 MiB | 1 |
 
-### `repoContractLogs saveEvidence`
+### `createRepoContractLogs saveEvidence`
 
 **Why we benchmark it.** Runs once per check in every contract run that keeps logs (the default), so its cost is paid by every developer and every CI job.
 
-**What poor performance would mean.** Keeping logs would slow every run in proportion to how much the tools print, and a pre-push hook that feels slower is a hook people skip.
+**What poor performance would mean.** Keeping logs would slow every run in proportion to how much the tools print. A pre-push hook that feels slower is a hook people skip.
 
-**Expected growth: O(n).** Each check's evidence is rendered once and handed to one write, in order, so the cost is proportional to the number of checks and the text they printed.
+**Expected growth: O(n).** Each check's evidence is rendered once and handed to one write, in order. So the cost is proportional to the number of checks and the text they printed.
 
 **Variables that could change its cost**
 
@@ -415,13 +415,13 @@ Each check printed about 10 KB of JSON (a linter with many findings).
 | 5120 | 24.0 ms | 24.6 ms | 27.2 ms | 52.0 MiB | 42 |
 | 10240 | 56.2 ms | 57.5 ms | 65.1 ms | 103.7 MiB | 18 |
 
-### `repoContractLogs prependVerdict`
+### `createRepoContractLogs insertVerdict`
 
 **Why we benchmark it.** Runs once per check at the end of every contract run that keeps logs, rewriting the file each one already has.
 
 **What poor performance would mean.** The end of every run would wait on rewriting every log, in proportion to how much each tool printed.
 
-**Expected growth: O(n).** Each log is read once and written once with the verdict on top, so the cost is proportional to the number of checks and the text each holds.
+**Expected growth: O(n).** Each log is read once and written once with the verdict on top. So the cost is proportional to the number of checks and the text each holds.
 
 **Variables that could change its cost**
 
@@ -504,7 +504,7 @@ Each function's measured cost is multiplied by how many times one end-to-end ope
 
 ## Cost model
 
-Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040 per vCPU-hour, billed on CPU time). **High** is duration-and-memory-priced functions ($0.000017 per GB-second, billed on wall time, at least 128 MB reserved). Both are rounded list prices and change over time; override them in `benchmark.config.json` → `costRates` to match your platform and negotiated pricing.
+Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040 per vCPU-hour, billed on CPU time). **High** is duration-and-memory-priced functions ($0.000017 per GB-second, billed on wall time, at least 128 MB reserved). Both are rounded list prices and change over time. Override them in `benchmark.config.json` → `costRates` to match your platform and negotiated pricing.
 
 ## Environment and method
 
@@ -513,5 +513,5 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 - Git: `bc46f7ff5ebe1f1e72b82f63ad7cd8cf3a2abf75` on `feat/mutation-queue-lease`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10240 checks: One check result entering evidence assembly and policy evaluation. 80 is a large real repository's contract; the ladder shows how both stages scale well beyond it.
 
-**Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware, and how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
+**Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware. They also show how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
 

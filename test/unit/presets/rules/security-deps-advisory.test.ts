@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { emptyV2Fields, validateExceptionRegistry } from "../../../../src/helpers/index.js"
+import { createEmptyV2Fields, validateExceptionRegistry } from "../../../../src/helpers/index.js"
 import {
   createSecurityDepsStub,
   judgeAuditFindings,
@@ -22,7 +22,7 @@ const report = (...ids: readonly string[]) => ({
 const accepted = (ids: readonly string[], expires = ""): SecurityDepsExceptionRecord[] =>
   normalizeAuditFindings(report(...ids)).map((finding) => ({
     ...createSecurityDepsStub(finding, finding.id),
-    ...emptyV2Fields(),
+    ...createEmptyV2Fields(),
     justification: "j",
     alternatives: "a",
     remediation: "r",
@@ -45,7 +45,7 @@ const judge = (ids: readonly string[], records: SecurityDepsExceptionRecord[]) =
     newStubIds: [],
   })
 
-describe("securityDeps records name one advisory", () => {
+describe("createSecurityDepsCheck records name one advisory", () => {
   it("gives two advisories on one range two ids", () => {
     expect(normalizeAuditFindings(report("GHSA-a", "GHSA-b")).map((f) => f.id)).toEqual([
       "security-deps:tar@<6.2.1#GHSA-a",

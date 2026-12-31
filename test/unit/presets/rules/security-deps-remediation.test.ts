@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { validateExceptionRegistry } from "../../../../src/helpers/index.js"
 import type { PersistedExceptionRegistry } from "../../../../src/helpers/index.js"
-import { securityDeps } from "../../../../src/presets/security-deps.js"
+import { createSecurityDepsCheck } from "../../../../src/presets/security-deps.js"
 import {
   createSecurityDepsStub,
   judgeAuditFindings,
@@ -174,18 +174,18 @@ describe("judgeAuditFindings() and the remediation time frames", () => {
   })
 })
 
-describe("securityDeps({ remediationDays })", () => {
+describe("createSecurityDepsCheck({ remediationDays })", () => {
   it.each([-1, 1.5, 366, Number.NaN, Number.POSITIVE_INFINITY, "14", null])(
     "throws a TypeError for a frame that is not a whole number of days from 0 to 365: %j",
     (days) => {
       expect(() =>
-        securityDeps({
+        createSecurityDepsCheck({
           registry: "r.json",
           remediationDays: { high: days as number },
         }),
       ).toThrow(
         new TypeError(
-          `securityDeps: remediationDays.high must be a whole number of days from 0 to 365, got ${JSON.stringify(days)}.`,
+          `createSecurityDepsCheck: remediationDays.high must be a whole number of days from 0 to 365, got ${JSON.stringify(days)}.`,
         ),
       )
     },
@@ -193,28 +193,33 @@ describe("securityDeps({ remediationDays })", () => {
 
   it("throws a TypeError for a severity that has no frame", () => {
     expect(() =>
-      securityDeps({
+      createSecurityDepsCheck({
         registry: "r.json",
         remediationDays: { critical: 1 } as unknown as { high: number },
       }),
     ).toThrow(
       new TypeError(
-        'securityDeps: remediationDays has no frame for "critical"; give high, moderate, low or unknown. A critical advisory is never accepted.',
+        'createSecurityDepsCheck: remediationDays has no frame for "critical"; give high, moderate, low or unknown. A critical advisory is never accepted.',
       ),
     )
   })
 
+  it("accepts a frame for each severity a record can cover", () => {
+    const remediationDays = { high: 7, moderate: 8, low: 9, unknown: 10 }
+    expect(() => createSecurityDepsCheck({ registry: "r.json", remediationDays })).not.toThrow()
+  })
+
   it("throws a TypeError when remediationDays is given without a registry", () => {
-    expect(() => securityDeps({ remediationDays: { high: 7 } })).toThrow(
+    expect(() => createSecurityDepsCheck({ remediationDays: { high: 7 } })).toThrow(
       new TypeError(
-        "securityDeps: remediationDays needs a registry; without one every low, moderate, high or critical advisory fails at once.",
+        "createSecurityDepsCheck: remediationDays needs a registry; without one every low, moderate, high or critical advisory fails at once.",
       ),
     )
   })
 
   it("accepts whole days at both ends of the range", () => {
     expect(() =>
-      securityDeps({ registry: "r.json", remediationDays: { high: 0, low: 365 } }),
+      createSecurityDepsCheck({ registry: "r.json", remediationDays: { high: 0, low: 365 } }),
     ).not.toThrow()
   })
 })

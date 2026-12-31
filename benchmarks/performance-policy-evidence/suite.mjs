@@ -3,10 +3,10 @@
 // from the spawn noise of suite 1. How to read and write one: ../READING-BENCHMARKS.md and
 // ../WRITING-BENCHMARKS.md. Benchmarks the package's own source (`src/`) through tsx.
 
-import { defineSuite } from "internal-package-contract/benchmark"
+import { defineSuite } from "@maverickcer/internal-package-contract/benchmark"
 import { buildEvidence } from "../../src/evidence/build-evidence.ts"
 import { runPolicies } from "../../src/policy/run-policies.ts"
-import { repoContractLogs } from "../../src/helpers/contract-logs.ts"
+import { createRepoContractLogs } from "../../src/helpers/contract-logs.ts"
 import { renderMarkdownSummary, serializeRun } from "../../src/report/render-summary.ts"
 import { generateEvidenceFixture } from "./fixtures.mjs"
 
@@ -45,11 +45,11 @@ const RUNTIME = {
 }
 
 /** Files kept in a map, so the benchmark measures the package's own work and not the disk. */
-const memoryFileSystem = (files) => ({
-  mkdir: () => Promise.resolve(),
-  readdir: () => Promise.resolve([...files.keys()].map((file) => file.split("/").pop())),
+const createMemoryFileSystem = (files) => ({
+  makeDirectory: () => Promise.resolve(),
+  listEntries: () => Promise.resolve([...files.keys()].map((file) => file.split("/").pop())),
   readFile: (file) => Promise.resolve(files.get(file) ?? ""),
-  rm: (file) => {
+  removeFile: (file) => {
     files.delete(file)
     return Promise.resolve()
   },
@@ -59,7 +59,7 @@ const memoryFileSystem = (files) => ({
   },
 })
 
-const fixture = (n, bytes) => generateEvidenceFixture(n, bytes).entries
+const createFixture = (n, bytes) => generateEvidenceFixture(n, bytes).entries
 const variants = [
   {
     name: "quiet-output",
@@ -85,11 +85,11 @@ export default defineSuite({
 
   endToEnd: {
     purpose:
-      "Shows what a contract run pays, after the checks have finished, for turning their raw results into structured evidence and a verdict, compared with the bare minimum of parsing each check's output and counting its findings. Neither side runs a process; this is pure CPU on data already in memory, paid once per contract run.",
+      "Shows what a contract run pays, after the checks have finished, for turning their raw results into structured evidence and a verdict. It is compared with the bare minimum of parsing each check's output and counting its findings. Neither side runs a process; this is pure CPU on data already in memory, paid once per contract run.",
     baseline: {
       description:
         "Parse each check's JSON output and count its findings by hand -- the least anyone would do to know what the checks said.",
-      setup: (n) => fixture(n, SMALL),
+      setup: (n) => createFixture(n, SMALL),
       run: (entries) => {
         let findings = 0
         for (const [, , evidence] of entries) findings += JSON.parse(evidence.stdout).findingCount
@@ -99,7 +99,7 @@ export default defineSuite({
     withPackage: {
       description:
         "`buildEvidence` assembles the run's evidence record and `runPolicies` evaluates every check's policy against it, with dependency lookups.",
-      setup: (n) => fixture(n, SMALL),
+      setup: (n) => createFixture(n, SMALL),
       run: async (entries) => {
         const { evidence, entries: built } = await buildEvidence(entries, new Date(0), new Date(1))
         return runPolicies(built, evidence)
@@ -125,10 +125,10 @@ export default defineSuite({
       name: "buildEvidence",
       why: "Every contract run assembles one evidence record from all its checks' results; it is the structured, shareable artifact the run produces.",
       poorPerformanceMeans:
-        "Slower contract runs after the tools have already finished, growing with the number of checks and with how much each prints; a super-linear regression would show first in repositories with chatty linters.",
+        "Slower contract runs after the tools have already finished, growing with the number of checks and with how much each prints. A super-linear regression would show first in repositories with chatty linters.",
       expectedComplexity: "linear",
       complexityReason:
-        "It processes each check's result once -- parsing its configured output format and recording one evidence entry -- so cost is proportional to the number of checks and the bytes of output they carry.",
+        "It processes each check's result once, parsing its configured output format and recording one evidence entry. So cost is proportional to the number of checks and the bytes of output they carry.",
       variables: [
         CHECKS,
         PAYLOAD,
@@ -146,18 +146,18 @@ export default defineSuite({
         variant: "quiet-output",
         description: "Once per contract run, before policies are evaluated.",
       },
-      setup: (n, options) => fixture(n, options?.bytes ?? SMALL),
+      setup: (n, options) => createFixture(n, options?.bytes ?? SMALL),
       run: (entries) => buildEvidence(entries, new Date(0), new Date(1)),
     },
     {
       id: "run-policies",
       name: "runPolicies",
-      why: "It turns evidence into the verdict a contract run reports and exits with; it evaluates every check's policy, which is where a repository's own rules run.",
+      why: "It turns evidence into the verdict a contract run reports and exits with. It evaluates every check's policy, which is where a repository's own rules run.",
       poorPerformanceMeans:
         "Slower verdicts in proportion to the number of checks, and a super-linear dependency lookup would make the largest contracts the slowest to judge.",
       expectedComplexity: "linear",
       complexityReason:
-        "Each check's policy runs once with a context built from its own result and its dependencies' evidence (looked up in a map), so cost is proportional to the number of checks.",
+        "Each check's policy runs once with a context built from its own result and its dependencies' evidence (looked up in a map). So cost is proportional to the number of checks.",
       variables: [CHECKS, PAYLOAD, POLICY, DEPENDENCIES, RUNTIME],
       variants,
       inEndToEnd: {
@@ -166,7 +166,7 @@ export default defineSuite({
         description: "Once per contract run, after evidence is built.",
       },
       setup: async (n, options) => {
-        const entries = fixture(n, options?.bytes ?? SMALL)
+        const entries = createFixture(n, options?.bytes ?? SMALL)
         const built = await buildEvidence(entries, new Date(0), new Date(1))
         return built
       },
@@ -175,7 +175,7 @@ export default defineSuite({
     {
       id: "run-policies-with-verdict-hook",
       name: "runPolicies with an onVerdict hook",
-      why: "Every contract run that reports verdicts as they arrive (the CLI and any editor integration) passes this hook; its cost must stay negligible next to the policies themselves.",
+      why: "Every contract run that reports verdicts as they arrive (the CLI and any editor integration) passes this hook. Its cost must stay negligible next to the policies themselves.",
       poorPerformanceMeans:
         "Progress reporting would slow the verdict it reports on, and a hook that costs more than the policy would make reporting something people switch off.",
       expectedComplexity: "linear",
@@ -189,7 +189,7 @@ export default defineSuite({
           "Not part of the end-to-end operation, which passes no hook; measured to show what the hook adds.",
       },
       setup: async (n, options) => {
-        const entries = fixture(n, options?.bytes ?? SMALL)
+        const entries = createFixture(n, options?.bytes ?? SMALL)
         return buildEvidence(entries, new Date(0), new Date(1))
       },
       run: ({ evidence, entries }) =>
@@ -203,7 +203,7 @@ export default defineSuite({
         "A slower report at the end of every run, growing with the number of checks and with the length of each failure's rationale.",
       expectedComplexity: "linearithmic",
       complexityReason:
-        "Each check is counted and listed once, and the checks are sorted by duration to find the slowest, so cost grows a little faster than the number of checks.",
+        "Each check is counted and listed once, and the checks are sorted by duration to find the slowest. So cost grows a little faster than the number of checks.",
       variables: [
         CHECKS,
         {
@@ -228,7 +228,7 @@ export default defineSuite({
           primaryValue: 640,
           expectedComplexity: "constant",
           complexityReason:
-            "Each listed check adds one table row, so cost rises with this value until it reaches the 640 checks held during the sweep, then stops: the list never outgrows the checks it ranks. Sorting all 640 costs the same throughout, which keeps the rise to about half.",
+            "Each listed check adds one table row, so cost rises with this value until it reaches the 640 checks held during the sweep, then stops. The list never outgrows the checks it ranks. Sorting all 640 costs the same throughout, which keeps the rise to about half.",
         },
       ],
       covers: {
@@ -250,7 +250,7 @@ export default defineSuite({
         description: "Not part of the end-to-end operation, which ends at the verdict.",
       },
       setup: async (_n, _options, context) => {
-        const entries = fixture(context.values.check, SMALL)
+        const entries = createFixture(context.values.check, SMALL)
         const built = await buildEvidence(entries, new Date(0), new Date(1))
         return {
           ...built,
@@ -283,7 +283,7 @@ export default defineSuite({
         description: "Not part of the end-to-end operation, which ends at the verdict.",
       },
       setup: async (n, options) => {
-        const entries = fixture(n, options?.bytes ?? SMALL)
+        const entries = createFixture(n, options?.bytes ?? SMALL)
         const built = await buildEvidence(entries, new Date(0), new Date(1))
         return {
           evidence: built.evidence,
@@ -294,13 +294,13 @@ export default defineSuite({
     },
     {
       id: "save-evidence-to-logs",
-      name: "repoContractLogs saveEvidence",
+      name: "createRepoContractLogs saveEvidence",
       why: "Runs once per check in every contract run that keeps logs (the default), so its cost is paid by every developer and every CI job.",
       poorPerformanceMeans:
-        "Keeping logs would slow every run in proportion to how much the tools print, and a pre-push hook that feels slower is a hook people skip.",
+        "Keeping logs would slow every run in proportion to how much the tools print. A pre-push hook that feels slower is a hook people skip.",
       expectedComplexity: "linear",
       complexityReason:
-        "Each check's evidence is rendered once and handed to one write, in order, so the cost is proportional to the number of checks and the text they printed.",
+        "Each check's evidence is rendered once and handed to one write, in order. So the cost is proportional to the number of checks and the text they printed.",
       variables: [
         CHECKS,
         PAYLOAD,
@@ -315,7 +315,7 @@ export default defineSuite({
       ],
       variants,
       covers: {
-        repoContractLogs: {
+        createRepoContractLogs: {
           "options.cwd": "fixed: the root of the in-memory filesystem",
           "options.directory": "fixed: the default log folder",
           "options.fs": "fixed: an in-memory stand-in, as the standard asks (no real I/O)",
@@ -329,11 +329,11 @@ export default defineSuite({
         description: "Not part of the end-to-end operation; logs are an opt-in hook.",
       },
       setup: (n, options) => ({
-        entries: fixture(n, options?.bytes ?? SMALL),
+        entries: createFixture(n, options?.bytes ?? SMALL),
         files: new Map(),
       }),
       run: async ({ entries, files }) => {
-        const logs = repoContractLogs({ cwd: "/", fs: memoryFileSystem(files) })
+        const logs = createRepoContractLogs({ cwd: "/", fs: createMemoryFileSystem(files) })
         for (const [id, , evidence] of entries) logs.saveEvidence(id, evidence)
         await logs.flush()
         return files.size
@@ -341,13 +341,13 @@ export default defineSuite({
     },
     {
       id: "prepend-verdict-to-logs",
-      name: "repoContractLogs prependVerdict",
+      name: "createRepoContractLogs insertVerdict",
       why: "Runs once per check at the end of every contract run that keeps logs, rewriting the file each one already has.",
       poorPerformanceMeans:
         "The end of every run would wait on rewriting every log, in proportion to how much each tool printed.",
       expectedComplexity: "linear",
       complexityReason:
-        "Each log is read once and written once with the verdict on top, so the cost is proportional to the number of checks and the text each holds.",
+        "Each log is read once and written once with the verdict on top. So the cost is proportional to the number of checks and the text each holds.",
       variables: [
         CHECKS,
         PAYLOAD,
@@ -361,7 +361,7 @@ export default defineSuite({
       ],
       variants,
       covers: {
-        repoContractLogs: {
+        createRepoContractLogs: {
           "options.cwd": "fixed: the root of the in-memory filesystem",
           "options.directory": "fixed: the default log folder",
           "options.fs": "fixed: an in-memory stand-in, as the standard asks (no real I/O)",
@@ -376,15 +376,20 @@ export default defineSuite({
       },
       fresh: true,
       setup: async (n, options) => {
-        const entries = fixture(n, options?.bytes ?? SMALL)
+        const entries = createFixture(n, options?.bytes ?? SMALL)
         const files = new Map()
-        const logs = repoContractLogs({ cwd: "/", mode: "all", fs: memoryFileSystem(files) })
+        const logs = createRepoContractLogs({
+          cwd: "/",
+          mode: "all",
+          fs: createMemoryFileSystem(files),
+        })
         for (const [id, , evidence] of entries) logs.saveEvidence(id, evidence)
         await logs.flush()
         return { logs, ids: entries.map(([id]) => id) }
       },
       run: async ({ logs, ids }) => {
-        for (const id of ids) logs.prependVerdict(id, "FAIL", "the reason", false)
+        for (const id of ids)
+          logs.insertVerdict({ checkId: id, label: "FAIL", rationale: "the reason", passed: false })
         await logs.flush()
         return logs.count()
       },

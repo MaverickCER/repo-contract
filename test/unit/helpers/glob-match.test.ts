@@ -217,6 +217,26 @@ describe("globMatch", () => {
     expect(globMatch("\\", "\\")).toBe(true)
   })
 
+  it("reads whitespace as a literal, and as either end of a class range", () => {
+    expect(globMatch("a b", "a b")).toBe(true)
+    expect(globMatch("a\tb", "a b")).toBe(false)
+    // [ -~] runs from the space to the tilde; [\t- ] from the tab to the space, which holds the newline.
+    expect(globMatch("q", "[ -~]")).toBe(true)
+    expect(globMatch("\u007F", "[ -~]")).toBe(false)
+    expect(globMatch("\n", "[\t- ]")).toBe(true)
+    expect(globMatch("a", "[\t- ]")).toBe(false)
+  })
+
+  it("reads a class of several members as one token", () => {
+    expect(globMatch("c", "[abc]")).toBe(true)
+    expect(globMatch("[abc]", "[abc]")).toBe(false)
+  })
+
+  it("keeps a closing brace that no opening brace precedes literal, even when a later one follows", () => {
+    expect(globMatch("a,b}{", "a,b}{")).toBe(true)
+    expect(globMatch("a", "a,b}{")).toBe(false)
+  })
+
   it("matches the whole value, not a substring", () => {
     expect(globMatch("xa", "a")).toBe(false)
     expect(globMatch("ax", "a")).toBe(false)

@@ -86,6 +86,45 @@ describe("NETWORK_EXCEPTION_SCHEMA", () => {
     expect(validate([validRecord(override)]).ok).toBe(false)
   })
 
+  it("names only the bad field of a record that also reuses an id", () => {
+    const result = validate([validRecord(), validRecord({ method: "vibes" })])
+    const errors = result.ok ? [] : result.errors
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("exceptions[1].method")
+  })
+
+  // The second record carries the fault, so each error must name exceptions[1] and nothing else.
+  const second = (override: Record<string, unknown>) => {
+    const record = validRecord(override)
+    return {
+      ...record,
+      id: deriveNetworkExceptionId({
+        capability: record.capability as "restricted-module-import",
+        file: record.file as string,
+        line: record.line as number,
+        column: record.column as number,
+      }),
+    }
+  }
+
+  it.each([
+    ["capability", { capability: "wat" }],
+    ["file", { file: "/abs.ts" }],
+    ["line", { line: 0 }],
+    ["column", { column: 1.5 }],
+  ])("names exceptions[1].%s alone when only that field is wrong", (field, override) => {
+    const record = { ...second({}), ...override }
+    const result = validate([validRecord(), record])
+    expect(result.ok).toBe(false)
+    const errors = result.ok ? [] : result.errors
+    expect(errors.length).toBeGreaterThan(0)
+    expect(errors.every((message) => message.startsWith(`exceptions[1].${field}`))).toBe(true)
+  })
+
+  it("accepts the second record when every field is right", () => {
+    expect(validate([validRecord(), second({ line: 4 })]).ok).toBe(true)
+  })
+
   it("rejects a record whose id disagrees with its own capability/file/line/column", () => {
     const result = validate([
       validRecord({ id: "security-network:restricted-module-import:src/presets/evil.ts:99:1" }),

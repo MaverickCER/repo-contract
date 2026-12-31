@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { deadCode } from "../../../src/presets/dead-code.js"
+import { createDeadCodeCheck } from "../../../src/presets/dead-code.js"
 import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
 import type { CheckDefinitionConfig } from "../../../src/types.js"
 
@@ -16,9 +16,9 @@ function argsFor(check: CheckDefinitionConfig): readonly string[] {
   return run.slice(1)
 }
 
-describe("deadCode preset", () => {
+describe("createDeadCodeCheck preset", () => {
   it("defaults to an empty exempt list, round-tripped through --reporter-options", () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     expect(check.run).toEqual([
       "knip",
       "--reporter",
@@ -29,32 +29,36 @@ describe("deadCode preset", () => {
   })
 
   it("threads a custom exemptUnusedDevDependencies option into the run command", () => {
-    const check = deadCode({ exemptUnusedDevDependencies: ["oxlint", "publint"] })
+    const check = createDeadCodeCheck({ exemptUnusedDevDependencies: ["oxlint", "publint"] })
     expect(check.run).toContain(
       JSON.stringify({ exemptUnusedDevDependencies: ["oxlint", "publint"] }),
     )
   })
 
   it("fails with an actionable message when knip is not installed", async () => {
-    const result = await deadCode().policy(fakeContext(enoentEvidence("knip")))
+    const result = await createDeadCodeCheck().policy(fakeContext(enoentEvidence("knip")))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("`knip`")
   })
 
   it("fails when output could not be parsed as JSON", async () => {
-    const result = await deadCode().policy(
+    const result = await createDeadCodeCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "bad" } })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Knip output could not be parsed as JSON.",
     })
   })
 
   it("fails when output is entirely absent (not just success: false)", async () => {
-    const result = await deadCode().policy(fakeContext(fakeCheckEvidence({ output: undefined })))
+    const result = await createDeadCodeCheck().policy(
+      fakeContext(fakeCheckEvidence({ output: undefined })),
+    )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Knip output could not be parsed as JSON.",
     })
   })
@@ -63,8 +67,20 @@ describe("deadCode preset", () => {
     ["issues is not an array", { issues: "not-an-array" }],
     ["value is null", null],
     ["value is a primitive", 42],
+    // Each issue, category and entry is checked against knip's JSON reporter, so none can throw.
+    ["an issue is null", { issues: [null] }],
+    ["an issue has no file", { issues: [{ exports: [] }] }],
+    ["a category is not a list", { issues: [{ file: "a.ts", exports: { name: "x" } }] }],
+    ["a category is text", { issues: [{ file: "a.ts", exports: "x" }] }],
+    ["an entry is null", { issues: [{ file: "a.ts", exports: [null] }] }],
+    ["an entry has no name", { issues: [{ file: "a.ts", exports: [{ line: 1 }] }] }],
+    [
+      "an entry's line is text",
+      { issues: [{ file: "a.ts", exports: [{ name: "x", line: "1" }] }] },
+    ],
+    ["a group holds a null", { issues: [{ file: "a.ts", duplicates: [[null]] }] }],
   ])("fails cleanly (does not throw) when %s", async (_label, value) => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const result = await check.policy(
       fakeContext(
         fakeCheckEvidence({
@@ -75,12 +91,13 @@ describe("deadCode preset", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Knip produced invalid JSON report data.",
     })
   })
 
   it("passes when there are 0 issues", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const result = await check.policy(
       fakeContext(
         fakeCheckEvidence({
@@ -93,7 +110,7 @@ describe("deadCode preset", () => {
   })
 
   it("passes when an issue entry exists for a file but every category is empty", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const result = await check.policy(
       fakeContext(
         fakeCheckEvidence({
@@ -110,7 +127,7 @@ describe("deadCode preset", () => {
   })
 
   it("fails and lists every issue category (with location), joined by newline", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const report = {
       issues: [
         {
@@ -166,7 +183,7 @@ describe("deadCode preset", () => {
   })
 
   it("defaults an entry's column to 1 when a line is present but no column is given", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const report = {
       issues: [{ file: "src/a.ts", dependencies: [{ name: "left-pad", line: 7 }] }],
     }
@@ -182,7 +199,7 @@ describe("deadCode preset", () => {
   })
 
   it("ships with no built-in exemptions by default: a devDependency issue is reported unless the caller explicitly exempts it", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const report = {
       issues: [{ file: "package.json", devDependencies: [{ name: "oxlint" }] }],
     }
@@ -200,7 +217,7 @@ describe("deadCode preset", () => {
   })
 
   it("honors exemptUnusedDevDependencies read back from the actual command's args, not a closure", async () => {
-    const check = deadCode({ exemptUnusedDevDependencies: ["oxlint"] })
+    const check = createDeadCodeCheck({ exemptUnusedDevDependencies: ["oxlint"] })
     const report = {
       issues: [{ file: "package.json", devDependencies: [{ name: "oxlint" }] }],
     }
@@ -217,7 +234,7 @@ describe("deadCode preset", () => {
   })
 
   it("ignores the exempt list when --reporter-options is absent from args (falls back to no exemptions)", async () => {
-    const check = deadCode({ exemptUnusedDevDependencies: ["oxlint"] })
+    const check = createDeadCodeCheck({ exemptUnusedDevDependencies: ["oxlint"] })
     const report = {
       issues: [{ file: "package.json", devDependencies: [{ name: "oxlint" }] }],
     }
@@ -236,7 +253,7 @@ describe("deadCode preset", () => {
     // exemption. If the flag-index check were broken (e.g. always "not
     // found" treated as "found at -1, so read args[0]"), this would
     // incorrectly exempt "sneaky".
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const report = {
       issues: [{ file: "package.json", devDependencies: [{ name: "sneaky" }] }],
     }
@@ -254,7 +271,7 @@ describe("deadCode preset", () => {
   })
 
   it("finds --reporter-options at any index, not only where the preset's own run array happens to place it", async () => {
-    const check = deadCode({ exemptUnusedDevDependencies: ["oxlint"] })
+    const check = createDeadCodeCheck({ exemptUnusedDevDependencies: ["oxlint"] })
     const report = {
       issues: [{ file: "package.json", devDependencies: [{ name: "oxlint" }] }],
     }
@@ -275,7 +292,7 @@ describe("deadCode preset", () => {
   })
 
   it("falls back to no exemptions when --reporter-options parses but carries no exemptUnusedDevDependencies field", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const report = {
       // Deliberately named after the mutant's own placeholder value: if the
       // `?? []` fallback for a present-but-fieldless options object were
@@ -297,7 +314,7 @@ describe("deadCode preset", () => {
   })
 
   it("falls back to no exemptions when --reporter-options's value is present but not valid JSON", async () => {
-    const check = deadCode()
+    const check = createDeadCodeCheck()
     const report = {
       issues: [{ file: "package.json", devDependencies: [{ name: "oxlint" }] }],
     }

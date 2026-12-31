@@ -147,7 +147,7 @@ export function buildAdvisoryPolicy(): Policy {
         classifications: classificationFor(finding),
         config: advisoryPolicyConfig,
         globalDefault: GLOBAL_DEFAULT,
-        fieldValue: advisoryFieldValue,
+        getFieldValue: advisoryFieldValue,
       })
 
       if (determinant.verdict === "permitted") {

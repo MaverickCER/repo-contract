@@ -9,7 +9,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { defineSuite } from "internal-package-contract/benchmark"
+import { defineSuite } from "@maverickcer/internal-package-contract/benchmark"
 import { generateApiContractFixture } from "./fixtures.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -19,6 +19,7 @@ const fixturesRoot = path.join(here, "fixtures", "generated")
 const engineBase = path.join(
   repoRoot,
   "node_modules",
+  "@maverickcer",
   "internal-package-contract",
   "scripts",
   "api-contract",
@@ -41,14 +42,14 @@ const [
 
 /** Compiling and extracting a synthetic package is expensive, so each size is built once and shared. */
 const fixtureCache = new Map()
-function fixture(n) {
+function createFixture(n) {
   if (!fixtureCache.has(n))
     fixtureCache.set(n, generateApiContractFixture(n, fixturesRoot, repoRoot))
   return fixtureCache.get(n)
 }
 
 /** Mirrors internal-package-contract's own check.ts `getExcerptForPosition` (not exported there). */
-function excerptFor(item, position, parameterIndex) {
+function createExcerpt(item, position, parameterIndex) {
   const { ApiParameterListMixin, ApiReturnTypeMixin, ApiPropertyItem, ApiVariable, ApiTypeAlias } =
     apiExtractorModel
   switch (position) {
@@ -70,7 +71,7 @@ function excerptFor(item, position, parameterIndex) {
 }
 
 async function loadPair(n) {
-  const { baseline, current } = await fixture(n)
+  const { baseline, current } = await createFixture(n)
   const baselineDts = fs.readFileSync(baseline.dtsRollupFilePath, "utf8")
   const currentDts = fs.readFileSync(current.dtsRollupFilePath, "utf8")
   return { baseline, current, baselineDts, currentDts }
@@ -105,8 +106,8 @@ function classify(prepared) {
     const oldItem = baselineItemIndex.get(query.oldCanonicalReference)
     const newItem = currentItemIndex.get(query.newCanonicalReference)
     if (!oldItem || !newItem) return "unknown"
-    const oldExcerpt = excerptFor(oldItem, query.position, query.parameterIndex)
-    const newExcerpt = excerptFor(newItem, query.position, query.parameterIndex)
+    const oldExcerpt = createExcerpt(oldItem, query.position, query.parameterIndex)
+    const newExcerpt = createExcerpt(newItem, query.position, query.parameterIndex)
     if (!oldExcerpt || !newExcerpt) return "unknown"
     const freeTypeParameterNames = new Set([
       ...typeAssignability.freeTypeParameterNamesFor(oldItem),
@@ -171,13 +172,13 @@ export default defineSuite({
   workload: {
     unit: "export",
     description:
-      "One exported function in the package's public API. 160 is a mid-sized library's surface; the ladder reaches 1,280. It stops there, not at 10,240, because every size compiles a real synthetic TypeScript package and runs API Extractor over it, which takes minutes at the largest sizes.",
+      "One exported function in the package's public API. 160 is a mid-sized library's surface; the ladder reaches 1,280. It stops there, not at 10,240, because every size compiles a real synthetic TypeScript package and runs API Extractor over it. This takes minutes at the largest sizes.",
     typicalN: 160,
   },
 
   endToEnd: {
     purpose:
-      "Shows what a pull request pays, on every API-contract check, to find out whether the public API changed compatibly, compared with the bare minimum of reading the two API descriptions. Both sides start from the same extracted `.api.json` files; the difference is the engine's model loading, normalization and compatibility classification (including its type-assignability probing). This runs on every pull request and every pre-push.",
+      "Shows what a pull request pays, on every API-contract check, to find out whether the public API changed compatibly. It is compared with the bare minimum of reading the two API descriptions. Both sides start from the same extracted `.api.json` files; the difference is the engine's model loading, normalization and compatibility classification (including its type-assignability probing). This runs on every pull request and every pre-push.",
     baseline: {
       description:
         "Read and JSON-parse the baseline and current API descriptions -- the least anyone would do to look at them.",
@@ -240,7 +241,7 @@ export default defineSuite({
         "API checks slow down with the size of the surface, and normalization runs twice per check (baseline and current).",
       expectedComplexity: "linearithmic",
       complexityReason:
-        "It walks every declaration once and sorts members into a canonical order so the two versions line up, so the sort adds a log factor to the linear walk.",
+        "It walks every declaration once and sorts members into a canonical order so the two versions line up. So the sort adds a log factor to the linear walk.",
       variables: [SYMBOLS, SURFACE, RUNTIME],
       inEndToEnd: {
         callsPerOperation: 1,
@@ -265,10 +266,10 @@ export default defineSuite({
       name: "classifyContractChanges (with type-assignability probing)",
       why: "Decides, change by change, whether a pull request breaks consumers -- the verdict that gates a release. It also drives the most expensive step, asking the TypeScript compiler whether one type still accepts another.",
       poorPerformanceMeans:
-        "Slower API checks on every pull request, and the cost lands on exactly the large packages that most need the protection; a super-linear classifier would make the check impractical for them.",
+        "Slower API checks on every pull request, and the cost lands on exactly the large packages that most need the protection. A super-linear classifier would make the check impractical for them.",
       expectedComplexity: "linear",
       complexityReason:
-        "It matches symbols by name through maps and classifies each difference once; type-assignability probes happen only for the changed symbols, whose number is a fixed proportion of the surface, so cost is proportional to the size of the surface.",
+        "It matches symbols by name through maps and classifies each difference once. Type-assignability probes happen only for the changed symbols, whose number is a fixed proportion of the surface. So cost is proportional to the size of the surface.",
       variables: [SYMBOLS, SURFACE, CHANGE_MIX, RUNTIME],
       notCovered: [
         {

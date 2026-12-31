@@ -17,7 +17,7 @@ export const TYPESCRIPT_COMPAT_VERSIONS = [TYPESCRIPT_FLOOR, "5", "6", "7"]
  * @param {string} range - a package.json range, such as `peerDependencies.typescript`.
  * @returns {string} the floor as `<major>.<minor>`.
  */
-export function rangeFloor(range) {
+export function readRangeFloor(range) {
   const match = /^>=(\d+)\.(\d+)\.\d+$/.exec(range)
   if (match === null) {
     throw new Error(`Expected a ">=<major>.<minor>.<patch>" range; got ${JSON.stringify(range)}.`)
@@ -33,6 +33,6 @@ export function rangeFloor(range) {
  * @param {string} enginesNode - package.json's `engines.node`.
  * @returns {string} the version or dist-tag to install.
  */
-export function nodeTypesFor(version, enginesNode) {
-  return version.includes(".") ? rangeFloor(enginesNode).split(".")[0] : "latest"
+export function resolveNodeTypes(version, enginesNode) {
+  return version.includes(".") ? readRangeFloor(enginesNode).split(".")[0] : "latest"
 }

@@ -2,6 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    // tsconfig.json allows .ts import names because it emits nothing; an emitting build may not (TS5096).
+    "allowImportingTsExtensions": false,
     "declaration": true,
     "declarationMap": true,
     "emitDeclarationOnly": true,

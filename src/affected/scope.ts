@@ -1,3 +1,5 @@
+import { getIsTruthy } from "./get-is-truthy.js"
+
 /** How much of the repository a run validates. */
 export type RunScope = "affected" | "full"
 
@@ -9,8 +11,11 @@ export type ScopeSource = "flag" | "env" | "ci-full" | "release" | "ci-event" | 
 
 /** The scope a run uses and the reason, for the run's output. */
 export interface ScopeDecision {
+  /** The scope the run uses. */
   readonly scope: RunScope
+  /** Which input decided the scope. */
   readonly source: ScopeSource
+  /** A short sentence saying why, for the run's output. */
   readonly reason: string
 }
 
@@ -27,9 +32,8 @@ export type ParsedScopeArgs =
 const SCOPES: readonly string[] = ["auto", "affected", "full"]
 const CHOICES = "auto, affected, full"
 const PULL_REQUEST_EVENTS = ["pull_request", "pull_request_target", "merge_group"]
-const TRUTHY = ["1", "true", "yes"]
 
-const isScope = (value: string): value is RequestedScope => SCOPES.includes(value)
+const getIsScope = (value: string): value is RequestedScope => SCOPES.includes(value)
 
 /**
  * Reads `--scope` and `--base` out of a command line, in both `--flag value` and `--flag=value` forms.
@@ -42,6 +46,8 @@ const isScope = (value: string): value is RequestedScope => SCOPES.includes(valu
  * const args = parseScopeArgs(["--scope", "affected", "--base=origin/main"])
  * if (!args.ok) throw new Error(args.error)
  * ```
+ * @remarks
+ * Never throws. A missing value, a repeated flag or an unknown scope comes back as `{ ok: false, error }`.
  */
 export function parseScopeArgs(argv: readonly string[]): ParsedScopeArgs {
   const rest: string[] = []
@@ -74,7 +80,7 @@ export function parseScopeArgs(argv: readonly string[]): ParsedScopeArgs {
     }
     if (name === "base") {
       base = value
-    } else if (isScope(value)) {
+    } else if (getIsScope(value)) {
       scope = value
     } else {
       return { ok: false, error: `The scope must be one of ${CHOICES}, not "${value}".` }
@@ -99,7 +105,10 @@ function flagName(arg: string, name: string): string | undefined {
 
 /** What `resolveScope` decides from. */
 export interface ResolveScopeInput {
-  /** What the caller asked for; `"auto"` or absent leaves it to the environment. */
+  /**
+   * What the caller asked for; `"auto"` or absent leaves it to the environment.
+   * @defaultValue `undefined`: the environment decides, as for `"auto"`
+   */
   readonly requested?: RequestedScope
   /** The environment, passed in rather than read (`process.env` works as is). */
   readonly env: Readonly<Record<string, string | undefined>>
@@ -125,7 +134,7 @@ export interface ResolveScopeInput {
 export function resolveScope(input: ResolveScopeInput): ScopeDecision {
   const { env } = input
   const forced = env.CI_FULL
-  if (forced !== undefined && TRUTHY.includes(forced.toLowerCase())) {
+  if (getIsTruthy(forced)) {
     return { scope: "full", source: "ci-full", reason: `CI_FULL=${forced}` }
   }
   if (env.GITHUB_EVENT_NAME === "release" || env.GITHUB_REF?.startsWith("refs/tags/")) {
@@ -135,11 +144,13 @@ export function resolveScope(input: ResolveScopeInput): ScopeDecision {
     return { scope: input.requested, source: "flag", reason: `--scope ${input.requested}` }
   }
   const fromEnv = env.REPO_CONTRACT_SCOPE
-  if (fromEnv !== undefined && fromEnv !== "" && fromEnv !== "auto") {
-    if (!isScope(fromEnv)) {
+  if (fromEnv !== undefined && fromEnv !== "") {
+    if (!getIsScope(fromEnv)) {
       throw new Error(`REPO_CONTRACT_SCOPE must be one of ${CHOICES}, not "${fromEnv}".`)
     }
-    return { scope: fromEnv as RunScope, source: "env", reason: `REPO_CONTRACT_SCOPE=${fromEnv}` }
+    if (fromEnv !== "auto") {
+      return { scope: fromEnv, source: "env", reason: `REPO_CONTRACT_SCOPE=${fromEnv}` }
+    }
   }
   return fromEnvironment(env)
 }
@@ -164,7 +175,7 @@ function fromEnvironment(env: Readonly<Record<string, string | undefined>>): Sco
         }
   }
   const ci = env.CI
-  if (ci !== undefined && TRUTHY.includes(ci.toLowerCase())) {
+  if (getIsTruthy(ci)) {
     return {
       scope: "full",
       source: "ci-event",

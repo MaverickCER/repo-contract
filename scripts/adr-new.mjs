@@ -13,12 +13,12 @@
 
 import { readdir, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
+import { getIsMain } from "./is-main.mjs"
 
 const ADR_DIR = "specs/decisions"
 const FILENAME_NUMBER = /^(\d{4})-/
 
-export function toKebabSlug(title) {
+export function createKebabSlug(title) {
   return title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -26,7 +26,7 @@ export function toKebabSlug(title) {
 }
 
 // Highest existing NNNN + 1, zero-padded to four digits. Gaps are left alone.
-export function nextAdrNumber(entries) {
+export function computeNextAdrNumber(entries) {
   let max = 0
   for (const entry of entries) {
     const match = FILENAME_NUMBER.exec(entry)
@@ -35,8 +35,8 @@ export function nextAdrNumber(entries) {
   return String(max + 1).padStart(4, "0")
 }
 
-function template(number, title) {
-  return `# ${number}: ${title}
+function renderTemplate(number, title) {
+  return `# ADR ${String(Number(number))}: ${title}
 
 ## Status
 
@@ -56,21 +56,21 @@ export async function createAdr(root, title) {
   const trimmed = title.trim()
   if (!trimmed) throw new Error('Provide a title: npm run adr:new "the decision as a sentence"')
 
-  const slug = toKebabSlug(trimmed)
+  const slug = createKebabSlug(trimmed)
   if (!slug) throw new Error(`Title "${title}" has no usable letters or digits for a filename.`)
 
   const dir = path.join(root, ADR_DIR)
   const entries = await readdir(dir)
-  const number = nextAdrNumber(entries)
+  const number = computeNextAdrNumber(entries)
   const filePath = path.join(dir, `${number}-${slug}.md`)
 
   // "wx": fail rather than overwrite an existing file.
-  await writeFile(filePath, template(number, trimmed), { encoding: "utf8", flag: "wx" })
+  await writeFile(filePath, renderTemplate(number, trimmed), { encoding: "utf8", flag: "wx" })
 
   return { number, slug, filePath }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   try {
     const { filePath } = await createAdr(process.cwd(), process.argv.slice(2).join(" "))
     console.log(`Created ${path.relative(process.cwd(), filePath)}`)

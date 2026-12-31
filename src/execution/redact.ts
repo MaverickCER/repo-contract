@@ -9,22 +9,48 @@ const MIN_SECRET_LENGTH = 8
 const SECRET_NAME =
   /token|secret|passw(?:or)?d|passphrase|private|credential|api_?key|access_?key|authorization|bearer|cookie/i
 
+const USERNAME_NAME = /(?:^|_)(?:user(?:name)?|login)$/i
+
+/** What an address reads as in evidence. */
+const REDACTED_EMAIL = "[redacted-email]"
+
+// Two bounded runs with no nested quantifier, so a long run of address characters costs a fixed amount per
+// start. The domain's shape is checked in code: at least one dot, and no empty label.
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}/g
+
+/**
+ * @param match - a local part, `@` and a run of domain characters.
+ * @returns the match with its address hidden and any trailing dots kept, or the match unchanged when the domain
+ * has no dot or an empty label.
+ */
+function hideAddress(match: string): string {
+  const at = match.indexOf("@")
+  let end = match.length
+  // The loop stops at the `@` at the latest, so it never reaches the local part.
+  while (match[end - 1] === ".") end -= 1
+  const domain = match.slice(at + 1, end)
+  const trailing = match.slice(end)
+  const labels = domain.split(".")
+  if (labels.length < 2 || labels.some((label) => label === "")) return match
+  return `${REDACTED_EMAIL}${trailing}`
+}
+
 /**
  * Tells whether an environment variable's name marks its value as a secret. It matches a name that contains
  * `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `PRIVATE`, `CREDENTIAL`, `API_KEY`, `APIKEY`, `ACCESS_KEY`,
- * `AUTHORIZATION`, `BEARER` or `COOKIE`, in any case. It is the default for `RedactSettings.names`.
+ * `AUTHORIZATION`, `BEARER` or `COOKIE`, in any case. It is the default for `RedactSettings.getIsSecretName`.
  * @example
  * ```ts
- * import { isSecretEnvName } from "repo-contract"
+ * import { getIsSecretEnvName } from "repo-contract"
  *
- * isSecretEnvName("GITHUB_TOKEN") // true
- * isSecretEnvName("SSH_AUTH_SOCK") // false
+ * getIsSecretEnvName("GITHUB_TOKEN") // true
+ * getIsSecretEnvName("SSH_AUTH_SOCK") // false
  * ```
  * @param name - an environment variable's name.
  * @returns `true` when the value is to be hidden from evidence.
  * @public
  */
-export function isSecretEnvName(name: string): boolean {
+export function getIsSecretEnvName(name: string): boolean {
   return SECRET_NAME.test(name)
 }
 
@@ -37,12 +63,36 @@ export function secretsFor(
   env: Readonly<Record<string, string>>,
   settings: RedactSettings,
 ): string[] {
-  const isSecret = settings.names ?? isSecretEnvName
+  const isSecret = settings.getIsSecretName ?? getIsSecretEnvName
   const found = new Set(settings.values ?? [])
+  const usernames = new Set<string>()
   for (const [name, value] of Object.entries(env)) {
     if (isSecret(name)) found.add(value)
+    if (getIsUsernameEnvName(name) && value !== "") usernames.add(value)
   }
-  return longestFirst(found)
+  // A Basic-auth header is base64("user:secret"), so the pair is hidden as well as the secret.
+  const secrets = longestFirst(found)
+  const pairs = [...usernames].flatMap((user) => secrets.map((secret) => `${user}:${secret}`))
+  return longestFirst([...secrets, ...pairs])
+}
+
+/**
+ * Tells whether an environment variable's name marks its value as a username: `USER`, `USERNAME`, `LOGIN`, or any
+ * of them after an underscore, such as `NPM_USER`. A secret's Basic-auth form is `user:secret` in base64, so a run
+ * hides that form for each username it finds.
+ * @example
+ * ```ts
+ * import { getIsUsernameEnvName } from "repo-contract"
+ *
+ * getIsUsernameEnvName("NPM_USERNAME") // true
+ * getIsUsernameEnvName("USER_AGENT") // false
+ * ```
+ * @param name - an environment variable's name.
+ * @returns `true` when the value is a username. Never throws; returns `false` for any other name.
+ * @public
+ */
+export function getIsUsernameEnvName(name: string): boolean {
+  return USERNAME_NAME.test(name)
 }
 
 /**
@@ -56,11 +106,46 @@ function longestFirst(values: Iterable<string>): string[] {
 }
 
 /**
- * @param lists - each check's secrets.
- * @returns every secret of the run, once, longest first.
+ * @param value - a secret.
+ * @returns the forms a tool commonly prints it in: URL-encoded, base64 with and without padding, and base64url.
  */
-export function mergeSecrets(lists: readonly (readonly string[])[]): string[] {
-  return longestFirst(lists.flat())
+function encodedForms(value: string): string[] {
+  const base64 = Buffer.from(value).toString("base64")
+  return [
+    encodeURIComponent(value),
+    base64,
+    base64.replaceAll("=", ""),
+    Buffer.from(value).toString("base64url"),
+  ]
+}
+
+/**
+ * @param value - a secret.
+ * @returns its bytes as hex in lower and upper case, the form a tool prints for a key.
+ */
+function hexForms(value: string): string[] {
+  const hex = Buffer.from(value).toString("hex")
+  return [hex, hex.toUpperCase()]
+}
+
+/**
+ * @param lists - each check's secrets.
+ * @param options - which extra forms to hide.
+ * @param options.hex - also each secret's hex forms; off by default, because hex of ordinary text is common.
+ * @returns every secret of the run and its encoded forms, once, longest first. A value too short to hide is not
+ *   encoded either.
+ */
+export function mergeSecrets(
+  lists: readonly (readonly string[])[],
+  options: { readonly hex?: boolean } = {},
+): string[] {
+  return longestFirst(
+    longestFirst(lists.flat()).flatMap((value) => [
+      value,
+      ...encodedForms(value),
+      ...(options.hex === true ? hexForms(value) : []),
+    ]),
+  )
 }
 
 /**
@@ -77,22 +162,39 @@ function hide(text: string, secrets: readonly string[]): string {
 }
 
 /**
+ * @param text - captured text.
+ * @returns the text with every email address replaced.
+ */
+function hideEmails(text: string): string {
+  return text.replace(EMAIL, hideAddress)
+}
+
+/**
  * @param evidence - a check's evidence, before it is kept.
  * @param secrets - the values to hide, longest first.
+ * @param options - what else to hide.
+ * @param options.emails - also email addresses, such as a commit author a tool prints; off by default.
  * @returns the same evidence when there is nothing to hide, else a copy with the command, arguments, output and
  * spawn error hidden.
  */
-export function redactEvidence(evidence: CheckEvidence, secrets: readonly string[]): CheckEvidence {
-  if (secrets.length === 0) return evidence
+export function redactEvidence(
+  evidence: CheckEvidence,
+  secrets: readonly string[],
+  options: { readonly emails?: boolean } = {},
+): CheckEvidence {
+  const emails = options.emails === true
+  if (secrets.length === 0 && !emails) return evidence
+  const scrub = (text: string): string => {
+    const hidden = hide(text, secrets)
+    return emails ? hideEmails(hidden) : hidden
+  }
   return {
     ...evidence,
-    command: hide(evidence.command, secrets),
-    args: evidence.args.map((arg) => hide(arg, secrets)),
-    stdout: hide(evidence.stdout, secrets),
-    stderr: hide(evidence.stderr, secrets),
-    ...(evidence.spawnError === undefined
-      ? {}
-      : { spawnError: hide(evidence.spawnError, secrets) }),
+    command: scrub(evidence.command),
+    args: evidence.args.map(scrub),
+    stdout: scrub(evidence.stdout),
+    stderr: scrub(evidence.stderr),
+    ...(evidence.spawnError === undefined ? {} : { spawnError: scrub(evidence.spawnError) }),
   }
 }
 

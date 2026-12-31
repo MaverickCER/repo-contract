@@ -6,7 +6,7 @@
  *
  * Pure: file contents, the diff and the TypeScript compiler API come in as data and capabilities.
  * This barrel reads no file and runs no process (see
- * specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+ * specs/capabilities.md).
  *
  * Experimental, and published under its `./affected` subpath; never re-exported from the
  * package root.
@@ -27,19 +27,20 @@ export type { LoadCompilerOptionsInput } from "./tsconfig.js"
 export { computeAffectedFromGit, parseNameStatus } from "./collect.js"
 export type { ComputeAffectedFromGitInput, GitCapabilities } from "./collect.js"
 export { explainAffected } from "./explain.js"
-export { CACHE_FORMAT, cacheKey, createCache, resolveCacheMode } from "./cache.js"
+export { CACHE_FORMAT, computeCacheKey, createCache, resolveCacheMode } from "./cache.js"
 export type {
   Cache,
   CacheEntry,
   CacheLookup,
   CacheMode,
+  CacheEnvironment,
   CacheStats,
   CacheStore,
   CacheStoreInput,
   MissExplanation,
   PruneLimits,
 } from "./cache.js"
-export { mergeMutationReports, parseShardSpec, planShards, shardMatrix } from "./shard.js"
+export { mergeMutationReports, parseShardSpec, planShards, createShardMatrix } from "./shard.js"
 export type {
   MergeResult,
   ShardMatrix,
@@ -51,11 +52,11 @@ export type {
 export {
   MAX_MUTATION_SHARDS,
   MUTATION_SHARD_BYTES,
-  mutationShardCount,
+  getMutationShardCount,
   planMutationShards,
 } from "./mutation-plan.js"
 export type { MutatedFile, MutationPlan } from "./mutation-plan.js"
-export { findMutantById, mutationExceptionId, resolveMutants } from "./mutation-report.js"
+export { findMutantById, getMutationExceptionId, resolveMutants } from "./mutation-report.js"
 export type { MutantIdentity, ResolvedMutant } from "./mutation-report.js"
 export { findEscapes } from "./canary.js"
 export type { CanaryInput, CanaryResult } from "./canary.js"
@@ -92,3 +93,21 @@ export type {
   Widening,
   WideningReason,
 } from "./types.js"
+export { getMeasuredFileCosts } from "./mutation-plan.js"
+export {
+  getAffectedWorkspaces,
+  readWorkspaces,
+  renderWorkspaceSummary,
+  runWorkspaceContracts,
+} from "./workspaces.js"
+export type {
+  AffectedWorkspaces,
+  PackageManager,
+  RunWorkspaceContractsInput,
+  Workspace,
+  WorkspaceLayout,
+  WorkspaceRead,
+  WorkspaceResult,
+  WorkspaceRunSummary,
+  WorkspaceVerdict,
+} from "./workspaces.js"

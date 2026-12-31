@@ -9,8 +9,8 @@ constraints).
 ## Purpose: a self-governing reference implementation
 
 This repository is intentionally a **reference implementation of repo-contract's own intended
-usage**. Through the package's own operation, it shows how independent, industry-standard
-verification systems connect to repo-contract's `execution → evidence → policy → verdict` pipeline.
+usage**. Through the package's own operation, it shows how independent verification
+tools connect to repo-contract's `execution → evidence → policy → verdict` pipeline.
 Examples include Vitest, fast-check, dependency-cruiser, Stryker, API Extractor, npm audit, and
 secretlint. repo-contract does not own, replace, or abstract any of them:
 
@@ -20,7 +20,7 @@ external verifier → machine-readable result → repo-contract evidence → pol
 
 Every tool used here is a demonstration of that integration pattern, never a prescription. A
 consumer can replace Vitest with Jest, fast-check with another property-testing library, or
-dependency-cruiser with another architecture analyzer. The pattern still holds: nothing here
+dependency-cruiser with another architecture analyzer. The pattern holds: nothing here
 requires repo-contract itself to know anything about any of these tools.
 
 Avoid special-case APIs or primitives introduced solely to make this repository's own
@@ -87,34 +87,34 @@ Static analysis, Formatting, Dependency analysis, Accessibility, Performance tes
 contracts, Git/repository guardrails, and Release checks. See the repo-contract checks list in
 `repo-contract.config.ts` for those.
 
-| Verification                 | Semantic question                                                                                           | Tool                                                                   | Execution boundary                                                                                                                                | Coverage                                                     | Evidence                               | repo-contract check      |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------- | ------------------------ |
-| Unit                         | Does isolated behavior satisfy its examples/contracts?                                                      | Vitest                                                                 | `test/unit/**`                                                                                                                                    | Yes                                                          | JSON (Vitest `--reporter=json`)        | `test-unit`              |
-| Integration                  | Do internal components compose correctly?                                                                   | Vitest                                                                 | `test/integration/**`                                                                                                                             | Yes                                                          | JSON (Vitest `--reporter=json`)        | `test-integration`       |
-| Property (incl. model-based) | Do generalized invariants hold over generated inputs?                                                       | Vitest + fast-check                                                    | `test/property/**`                                                                                                                                | Yes                                                          | JSON (Vitest `--reporter=json`)        | `test-property`          |
-| E2E / package-acceptance     | Does the built package work as a consumer would use it?                                                     | Vitest + real subprocesses, against `dist/`                            | `test/e2e/**`                                                                                                                                     | No                                                           | JSON (Vitest `--reporter=json`)        | `test-e2e`               |
-| Architecture                 | Does the production dependency graph obey architectural constraints?                                        | dependency-cruiser                                                     | `src/**/*.ts` module graph (+ each Vitest config's own boundary)                                                                                  | No                                                           | JSON (`ArchitectureEvidence`)          | `architecture`           |
-| Coverage                     | What proportion of the canonical source surface is exercised by the contributing test categories, in union? | istanbul-lib-coverage (merge) + `@vitest/coverage-v8`                  | aggregate (reads only prior categories' artifacts)                                                                                                | N/A: this _is_ the measurement                               | JSON (`coverage-summary.json` total)   | `coverage`               |
-| Mutation                     | Do tests detect injected behavioral changes?                                                                | Stryker (running the fast Vitest suite per mutant)                     | `src/**/*.ts` mutated, `vitest.config.ts`'s dev-aggregate suite as the oracle                                                                     | No. A separate quality signal, not ordinary runtime coverage | JSON (Stryker's `json` reporter)       | `mutation`               |
-| API compatibility            | Do the branch's changesets declare a SemVer bump ≥ what the public-API change requires?                     | `internal-package-contract/checks/api-contract` (API Extractor-backed) | each entry point's own API surface (`src/index.ts`/`presets`/`helpers` vs. its own committed baseline), and this branch's `.changeset/*.md` files | No                                                           | JSON (`ApiContractEvidence`)           | `api-contract`           |
-| Commit-message format        | Is every commit on the branch a valid Conventional Commit?                                                  | commitlint + `@commitlint/config-conventional`                         | `origin/main..HEAD`                                                                                                                               | No                                                           | exit code                              | `commitlint`             |
-| Suppression governance       | Is every static-analysis suppression directive centrally inventoried and justified against policy?          | TypeScript compiler scanner + `scripts/suppression-governance/`        | governed source files (`find-source-files.ts`)                                                                                                    | No                                                           | JSON (`SuppressionGovernanceEvidence`) | `suppression-governance` |
-| Security (no network)        | Does the shipped surface (src/**) avoid network-capable imports, globals, and unreviewed spawned commands?  | TypeScript compiler scanner + `scripts/security-network/`              | `src/**/*.ts`                                                                                                                                     | No                                                           | JSON (`NetworkScanEvidence`)           | `security-network`       |
-| GitHub Actions               | Are this repository's own workflow files free of correctness and script-injection defects?                  | actionlint (via the `github-actionlint` npm wrapper)                   | `.github/workflows/*.{yml,yaml}`                                                                                                                  | No                                                           | JSON (`GitHubActionsEvidence`)         | `github-actions`         |
-| Security (supply-chain)      | Does any installed dependency trip a Socket.dev supply-chain alert above a medium rating, unwaived?         | `@socketsecurity/cli` + `scripts/security-socket/`                     | the installed dependency tree (`socket ci`)                                                                                                       | No                                                           | JSON (`SecuritySocketEvidence`)        | `security-socket`        |
-| AI-assisted review           | Has a CodeRabbit `review --agent` pass run locally on the working tree, or is its non-execution recorded?   | CodeRabbit CLI (`--agent` event stream) + `scripts/coderabbitai/`      | uncommitted, tracked edits (`coderabbit review --agent --uncommitted`)                                                                            | No                                                           | JSON (`CoderabbitEvidence`)            | `coderabbitai`           |
-| Dead-code detection          | Does knip report an unused dependency/export/file with no reviewed record justifying it?                    | knip + `scripts/dead-code/`                                            | this repository's own full project graph (`knip --reporter json`, no config-time exemptions)                                                      | No                                                           | JSON (`DeadCodeEvidence`)              | `dead-code`              |
+| Verification                 | Semantic question                                                                                           | Tool                                                                                | Execution boundary                                                                                                                                | Coverage                                                     | Evidence                               | repo-contract check      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------- | ------------------------ |
+| Unit                         | Does isolated behavior satisfy its examples/contracts?                                                      | Vitest                                                                              | `test/unit/**`                                                                                                                                    | Yes                                                          | JSON (Vitest `--reporter=json`)        | `test-unit`              |
+| Integration                  | Do internal components compose correctly?                                                                   | Vitest                                                                              | `test/integration/**`                                                                                                                             | Yes                                                          | JSON (Vitest `--reporter=json`)        | `test-integration`       |
+| Property (incl. model-based) | Do generalized invariants hold over generated inputs?                                                       | Vitest + fast-check                                                                 | `test/property/**`                                                                                                                                | Yes                                                          | JSON (Vitest `--reporter=json`)        | `test-property`          |
+| E2E / package-acceptance     | Does the built package work as a consumer would use it?                                                     | Vitest + real subprocesses, against `dist/`                                         | `test/e2e/**`                                                                                                                                     | No                                                           | JSON (Vitest `--reporter=json`)        | `test-e2e`               |
+| Architecture                 | Does the production dependency graph obey architectural constraints?                                        | dependency-cruiser                                                                  | `src/**/*.ts` module graph (+ each Vitest config's own boundary)                                                                                  | No                                                           | JSON (`ArchitectureEvidence`)          | `architecture`           |
+| Coverage                     | What proportion of the canonical source surface is exercised by the contributing test categories, in union? | istanbul-lib-coverage (merge) + `@vitest/coverage-v8`                               | aggregate (reads only prior categories' artifacts)                                                                                                | N/A: this _is_ the measurement                               | JSON (`coverage-summary.json` total)   | `coverage`               |
+| Mutation                     | Do tests detect injected behavioral changes?                                                                | Stryker (running the fast Vitest suite per mutant)                                  | `src/**/*.ts` mutated, `vitest.config.ts`'s dev-aggregate suite as the oracle                                                                     | No. A separate quality signal, not ordinary runtime coverage | JSON (Stryker's `json` reporter)       | `mutation`               |
+| API compatibility            | Do the branch's changesets declare a SemVer bump ≥ what the public-API change requires?                     | `@maverickcer/internal-package-contract/checks/api-contract` (API Extractor-backed) | each entry point's own API surface (`src/index.ts`/`presets`/`helpers` vs. its own committed baseline), and this branch's `.changeset/*.md` files | No                                                           | JSON (`ApiContractEvidence`)           | `api-contract`           |
+| Commit-message format        | Is every commit on the branch a valid Conventional Commit?                                                  | commitlint + `@commitlint/config-conventional`                                      | `origin/main..HEAD`                                                                                                                               | No                                                           | exit code                              | `commitlint`             |
+| Suppression governance       | Is every static-analysis suppression directive centrally inventoried and justified against policy?          | TypeScript compiler scanner + `scripts/suppression-governance/`                     | governed source files (`find-source-files.ts`)                                                                                                    | No                                                           | JSON (`SuppressionGovernanceEvidence`) | `suppression-governance` |
+| Security (no network)        | Does the shipped surface (src/**) avoid network-capable imports, globals, and unreviewed spawned commands?  | TypeScript compiler scanner + `scripts/security-network/`                           | `src/**/*.ts`                                                                                                                                     | No                                                           | JSON (`NetworkScanEvidence`)           | `security-network`       |
+| GitHub Actions               | Are this repository's own workflow files free of correctness and script-injection defects?                  | actionlint (internal-package-contract's checksum-verified runner) and shellcheck    | `.github/workflows/*.{yml,yaml}`                                                                                                                  | No                                                           | JSON (`GitHubActionsEvidence`)         | `github-actions`         |
+| Security (supply-chain)      | Does any installed dependency trip a Socket.dev supply-chain alert above a medium rating, unwaived?         | `@socketsecurity/cli` + `scripts/security-socket/`                                  | the installed dependency tree (`socket ci`)                                                                                                       | No                                                           | JSON (`SecuritySocketEvidence`)        | `security-socket`        |
+| AI-assisted review           | Has a CodeRabbit `review --agent` pass run locally on the working tree, or is its non-execution recorded?   | CodeRabbit CLI (`--agent` event stream) + `scripts/coderabbitai/`                   | uncommitted, tracked edits (`coderabbit review --agent --uncommitted`)                                                                            | No                                                           | JSON (`CoderabbitEvidence`)            | `coderabbitai`           |
+| Dead-code detection          | Does knip report an unused dependency/export/file with no reviewed record justifying it?                    | knip + `scripts/dead-code/`                                                         | this repository's own full project graph (`knip --reporter json`, no config-time exemptions)                                                      | No                                                           | JSON (`DeadCodeEvidence`)              | `dead-code`              |
 
 Rows with their own `###` section below are detailed there, including the exact command to run each
 alone (`npm run test:unit`, etc.; see "Execution layers"). Mutation, Coverage, and API compatibility
 have no separate `###` section. For them, the table row plus the check's own source (`checks/*.ts`,
 `scripts/*/`) and its ADR are the description. Coverage's aggregation mechanism is documented under
 "Coverage architecture" below. API compatibility's commit-based gate is
-[ADR 0009](decisions/0009-conventional-commits-versioning-and-local-gates.md).
+[Commits, versioning and local gates](tooling.md#commits-versioning-and-local-gates).
 
 `security-socket` and `coderabbitai` were added after this taxonomy's original expansion. They came
 in the same release that introduced the `repo-contract/helpers` exception-policy primitive
-([ADR 0013](decisions/0013-reusable-exception-policy-helper.md)). Both clear the admission rule
+([The policy primitive](exceptions.md#the-policy-primitive)). Both clear the admission rule
 above on the "materially different semantic question" test:
 
 - `security-socket` asks a _behavioral_ supply-chain question that `security-deps`'s known-CVE
@@ -122,7 +122,7 @@ above on the "materially different semantic question" test:
   newly gains install scripts, shell/network/filesystem access, or obfuscated code.
 - `coderabbitai` is the one check whose finding source is an LLM opinion rather than a reproducible
   tool result. So what it establishes is its own _presence and self-reporting_, not its pass/fail
-  outcome ([ADR 0014](decisions/0014-coderabbit-as-a-surfaced-check.md)).
+  outcome ([Reviewing with CodeRabbit](exceptions.md#reviewing-with-coderabbit)).
 
 All six exception-policy-backed checks share the same reviewed-waiver machinery: `security-socket`,
 `coderabbitai`, `security-network`, `preset-commands`, `suppression-governance`, `dead-code`. See
@@ -154,9 +154,9 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   covers the full `runRepoContract` pipeline (`test/integration/run-repo-contract.test.ts`). It also
   covers this repository's own real-git-fixture suites (`test/integration/adr-governance/`: real
   git, real filesystem, all in-process). The equivalent real-git-fixture integration coverage for
-  the api-contract subsystem now lives in `internal-package-contract`'s own test suite. It sits
+  the api-contract subsystem lives in `internal-package-contract`'s own test suite. It sits
   alongside the rest of that engine; see `repo-contract.config.ts`'s own module doc comment.
-- **Does not establish**: single-module correctness in isolation. That is Unit, still the bulk of
+- **Does not establish**: single-module correctness in isolation. That is Unit, the bulk of
   what would fail first if this failed too. Nor does it establish that the package works from
   _outside_ its own source tree, crossing the package boundary as a real consumer does (E2E).
 - **Files executed**: `test/integration/**/*.test.ts`.
@@ -220,9 +220,11 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 - **Does not establish**: source-level branch/statement coverage (see "Coverage contribution"
   below). Nor does it establish anything about behavior _inside_ the package's own source tree.
   Every other category already covers that, in-process, more precisely.
-- **Files executed**: `test/e2e/**/*.test.ts`. Requires `dist/` to already be built (skipped with a
-  clear message otherwise).
-- **Run alone**: `npm run test:e2e`.
+- **Files executed**: `test/e2e/**/*.test.ts`, except the Bun and Deno suites. Requires `dist/` to already be
+  built; a missing build fails the suite, naming `npm run build`. The Bun and Deno suites
+  (`test/e2e/consumer-install-{bun,deno}.test.ts`) run only in `vitest.runtimes.config.ts`, because they need
+  those runtimes installed: CI's `runtime-compat` job installs both and runs them. A missing runtime fails there.
+- **Run alone**: `npm run test:e2e`, and `npm run test:runtimes` with Bun and Deno on `PATH`.
 - **Coverage contribution**: **no**. E2E executes `dist/` (tsup-bundled output) inside a genuinely
   separate child-process boundary, not instrumented `src/` in-process. Collecting V8 coverage there
   would need sourcemap-based re-instrumentation of bundled output. That complexity is
@@ -241,7 +243,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   1. **`dependencyGraph`**: does the production `src/**/*.ts` module graph obey this repository's
      architectural constraints (`.dependency-cruiser.cjs`)? At minimum: no circular dependencies and
      no unresolved imports (both hard failures). `execution/` never imports `evidence/`/`policy/`,
-     which protects ADR 0001's "strictly phased execution/policy" guarantee. `config/` never imports
+     which protects [Phasing](execution.md#phasing)'s "strictly phased execution/policy" guarantee. `config/` never imports
      `execution/`/`evidence/`/`policy/`, and `src/` never imports `scripts/`.
   2. **`testCategoryBoundaries`**: does every verification category's own Vitest config
      (`vitest.unit.config.ts`, etc.) stay strictly inside its own directory? This is a permanent,
@@ -269,11 +271,11 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 ### Commit-message format: `commitlint`
 
 - **Establishes**: is every commit on `origin/main..HEAD` a valid Conventional Commit? Conventional
-  Commits are still this repository's own commit-message convention. They are also the sole input
+  Commits are this repository's own commit-message convention. They are also the sole input
   for a changeset auto-generated from a PR's title when no hand-written one exists. Changesets
   derives the bump + changelog from whichever changeset results (see
-  specs/decisions/0009-conventional-commits-versioning-and-local-gates.md's own amendments). So a
-  malformed message is a real defect, not a style nit. `api-contract` itself now gates on the bump
+  [Commits, versioning and local gates](tooling.md#commits-versioning-and-local-gates)). So a
+  malformed message is a real defect, not a style nit. `api-contract` itself gates on the bump
   the branch's `.changeset/*.md` files declare directly, not on commit messages. See the "API
   compatibility" row above.
 - **Does not establish**: whether the subject actually describes the user-visible impact (a
@@ -283,9 +285,9 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   history.
 - **Run alone**: `npm run contract -- commitlint`.
 - **Coverage contribution**: no. No test execution, nothing to instrument.
-- **Evidence**: exit code only. commitlint has no stable JSON output, so the `commitlint` preset
-  reads its plain-text report the same way the `format`/`typecheck` presets do.
-- **Policy**: `commitlint()` preset. It passes on exit 0 and fails on a non-zero exit, with the
+- **Evidence**: exit code only. commitlint has no stable JSON output, so the `createCommitlintCheck()` preset
+  reads its plain-text report the same way the `createFormatCheck()`/`createTypecheckCheck()` presets do.
+- **Policy**: `createCommitlintCheck()` preset. It passes on exit 0 and fails on a non-zero exit, with the
   tool's own report as the rationale.
 - **CI**: part of `npm run contract` in the `contract` job, which checks out with `fetch-depth: 0`
   so `origin/main` resolves. A direct push to `main` post-merge yields an empty range and passes
@@ -298,7 +300,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   centrally inventoried in `disable-comments.json`. It also checks that each one carries enough
   named justification to satisfy a repository-owned, per-domain/per-rule policy. This is a
   materially different semantic question from every static-analysis category above (see
-  specs/decisions/0006-suppression-governance.md). Inline disable comments remain allowed. What this
+  specs/exceptions.md). Inline disable comments remain allowed. What this
   check ensures is that none of them can silently bypass a guardrail without leaving a durable,
   reviewable, policy-gated record.
 
@@ -309,7 +311,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 
   The script derives one semantic id per directive (`suppression:<domain>:<rule>:<file>:<line>`). It
   reconciles that id set against the on-disk registry via `repo-contract/helpers`'
-  `reconcileExceptions`. (See ADR 0013's "The exception registry is the review surface" amendment.)
+  `reconcileExceptions`. (See [The registry is the review surface](exceptions.md#the-registry-is-the-review-surface).)
   A matched record is preserved verbatim. An unmatched directive gets a fresh blank stub written to
   disk. By contrast, **a record whose id matches no directive is surfaced as stale and never
   auto-removed** (retiring it is an explicit human edit).
@@ -324,22 +326,21 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   The mode is resolved per rule via exact match, then wildcard pattern, then domain default. The
   last fallback is a global default requiring `justification`/`category`/`verificationMethod`.
 
-  This replaces an earlier numeric "N justification entries required" design (see ADR 0006's "not a
+  This replaces an earlier numeric "N justification entries required" design (see [Suppression governance](exceptions.md#suppression-governance)'s "not a
   numeric threshold" section). That design was dropped because a plain count is trivially satisfied
   by generating N generic-sounding entries. Generating them takes none of the underlying work the
   count was meant to prove happened.
 
   `justification` is the one human-authored prose field. It absorbed the older model's separate
   `alternatives`/`remediation`. `category`/`verificationMethod` (see
-  [ADR 0006](decisions/0006-suppression-governance.md)) are hand-authored the same way. They are
+  [Suppression governance](exceptions.md#suppression-governance)) are hand-authored the same way. They are
   closed enumerations rather than free prose, though. They let a reviewer or report triage a
   suppression's kind and evidentiary basis without reading the full prose. The `stryker` domain
   additionally requires a non-empty `reason` on the _finding_ (the text a recognizer extracts from
   the directive comment).
 
-  ADR 0006's 2026-09-07 amendment added a `verifiedBy`/`verifiedContentHash` content-bound sign-off
-  block. That block was **removed** with the registry unification. It was deferred, with ADR 0013's
-  PR-approval attestation gate, to a post-0.4.0 release.
+  Records carry no content-bound sign-off (`verifiedBy`/`verifiedContentHash`) and no PR-approval
+  attestation gate; see [Suppression governance](exceptions.md#suppression-governance).
 
 - **Does not establish**: whether a suppression is _technically justified_. The check never invents
   or evaluates the truth of `justification`. It checks only whether the fields a policy requires are
@@ -376,20 +377,20 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 
 - **CI**: part of `npm run contract`. `mutation` declares a genuine
   `dependsOn: ["suppression-governance"]`. Its policy reads this check's evidence to verify every
-  Stryker-domain suppression before trusting a comment-ignored mutant (ADR 0006). `mutation`'s
-  separate need to run alone, last, is expressed by `isolated` (ADR 0002), not `dependsOn`.
+  Stryker-domain suppression before trusting a comment-ignored mutant ([Suppression governance](exceptions.md#suppression-governance)). `mutation`'s
+  separate need to run alone, last, is expressed by `isolated` ([Scheduling](execution.md#scheduling)), not `dependsOn`.
 
 ### Security (no network): `security-network`
 
 - **Establishes**: that the package's entire shipped surface (`src/**/*.ts`; see
-  [ADR 0007](decisions/0007-no-network-surface.md)) has no network-capable import and no
+  [No network surface](capabilities.md#no-network-surface)) has no network-capable import and no
   network-capable global usage. This check is the second of two independent layers enforcing this
   invariant. The first is an ESLint rule (`eslint.config.js`) scoped to the same surface. Unlike
   ESLint's own layer, this one cannot be silenced by an `eslint-disable` comment or a weakened lint
   config.
 
-  Since ADR 0007's 2026-09 amendment, this check is built on the `repo-contract/helpers`
-  exception-policy primitive. Since the 2026-09 v0.4.0 unification (PR 3), its scan script
+  This check is built on the `repo-contract/helpers`
+  exception-policy primitive ([No network surface](capabilities.md#no-network-surface)). Its scan script
   reconciles `.repo-contract/exceptions/security-network.json` against what it found. It writes a
   blank stub per unmatched finding; stale records are surfaced and failed, never removed.
 
@@ -399,12 +400,12 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   `alternatives` / `remediation` / `method` / `exceptionType` all filled in (see "Reviewed
   exceptions" below).
 
-  Preset-command review (what a published preset's `run:` property may spawn) moved to its own
-  `preset-commands` check. That move came with the 2026-09 v0.4.0 unification (PR 4); see below.
+  Preset-command review (what a published preset's `run:` property may spawn) is its own
+  `preset-commands` check; see below.
 
 - **Does not establish**: that a dependency's own internal code never makes a network call. Nor that
   a consumer's own configured checks/presets never do. Executing what the repository's own
-  configuration says is the tool's entire purpose. See ADR 0007's Decision section for the exact
+  configuration says is the tool's entire purpose. See [No network surface](capabilities.md#no-network-surface)'s Decision section for the exact
   boundary.
 - **Files executed**: none. The check is a static AST scan of every `.ts` file under `src/`. It uses
   the TypeScript compiler API, the same approach `suppression-governance` uses.
@@ -416,7 +417,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 - **Policy**: `evaluateSecurityNetworkPolicy` validates `securityNetworkPolicy` and the exception
   registry first, on every run. It then fails on a zero-file scan: a clean result from an empty scan
   is not evidence of a network-free surface. It also fails on any finding not backed by a
-  finding-specific, still-verified exception record. It passes when every finding is either absent
+  finding-specific, verified exception record. It passes when every finding is either absent
   or covered by such a record.
 - **CI**: part of `npm run contract`. No `dependsOn`: independent of every other check.
 
@@ -426,10 +427,9 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   its own reviewed record. The command is the first token of the preset's `run:` property. The
   record lives in `.repo-contract/exceptions/preset-commands.json`.
 
-  This replaces the former manually-maintained `ALLOWED_PRESET_COMMANDS` allowlist (ADR 0007's
-  2026-09 v0.4.0 amendment, PR 4). A command no longer passes by silent construction (present in a
-  list). Now _every_ command needs its own written capability assessment, including ones spawned
-  since before this check existed. The id is keyed by command name alone
+  There is no in-source allowlist ([Preset-command review](exceptions.md#preset-command-review)). A command never passes by silent construction (present in a
+  list): _every_ command needs its own written capability assessment, however long a preset
+  has spawned it. The id is keyed by command name alone
   (`preset-command:<command>`), so one review covers a command however many presets spawn it.
 
   `scripts/preset-commands/scan.ts` discovers every `run:` in `src/presets/**` and reconciles the
@@ -457,14 +457,14 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 ### GitHub Actions: `github-actions`
 
 - **Establishes**: that this repository's own workflow files (`.github/workflows/*.{yml,yaml}`) pass
-  [actionlint](https://github.com/rhysd/actionlint). actionlint covers workflow syntax and
+  [actionlint](https://github.com/rhysd/actionlint) (README read 2026-12-23). actionlint covers workflow syntax and
   semantics, expression and `if:` correctness, and `shellcheck` of `run:` blocks. It also covers
   script-injection patterns (untrusted `github.event.*` / `github.head_ref` used directly in
   `run:`).
 
   This check integrates a mature external analyzer into the evidence/verdict model rather than
-  reimplementing a workflow scanner. That is the general pattern ADR 0010
-  (`decisions/0010-review-driven-contracts-and-shared-internal-system-contracts.md`) describes for
+  reimplementing a workflow scanner. That is the general pattern [Review-driven contract growth](exceptions.md#review-driven-contract-growth)
+  ([ADR 0001](decisions/0001-why-repo-contract-exists.md)) describes for
   adopting an established capability. The tool itself is a local choice, not fixed by that ADR. The
   actionlint tool performs the analysis; this check only decides how its findings participate in the
   verdict.
@@ -475,8 +475,10 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   concurrency-group policy, say) would be its own explicit `repo-contract` rule. It would not be
   part of this check.
 - **Files executed**: none of this repository's code. `actionlint` statically analyzes the workflow
-  YAML. It is a Go binary the `github-actionlint` devDependency resolves and caches on first use,
-  keeping the toolchain `npm install`-only.
+  YAML, and shellcheck each `run:` step. actionlint is a Go binary that internal-package-contract's
+  runner (`scripts/github-actions/actionlint.mjs`) fetches from the official release and checks
+  against the release's checksums before every run. shellcheck must be on PATH; without it the check
+  fails, naming the cause.
 - **Run alone**: `node scripts/github-actions/lint.mjs` (prints the JSON evidence).
 - **Coverage contribution**: no. External static analysis; none of this package's code runs.
 - **Evidence**: `GitHubActionsEvidence` (`scripts/github-actions/evidence-types.ts`). It holds `ok`
@@ -502,7 +504,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   normalizes its output into `NormalizedSocketAlert[]`; repo-contract owns the evidence contract,
   never the raw tool JSON. `checks/security-socket.ts` evaluates that against `socketPolicy`
   (`scripts/security-socket/policy-config.ts`). It uses the `repo-contract/helpers` exception-policy
-  primitive ([ADR 0013](decisions/0013-reusable-exception-policy-helper.md)), classified purely on
+  primitive ([The policy primitive](exceptions.md#the-policy-primitive)), classified purely on
   each alert's normalized severity.
 
 - **Does not establish**: that a dependency is safe in any absolute sense, or that Socket's own
@@ -546,7 +548,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   This category differs from every deterministic check above: the finding source is an LLM opinion,
   not a reproducible tool result. So what the check promises is its _presence and consistent
   self-reporting_, never its pass/fail outcome (see
-  [ADR 0014](decisions/0014-coderabbit-as-a-surfaced-check.md)). It promotes the former local-only
+  [Reviewing with CodeRabbit](exceptions.md#reviewing-with-coderabbit)). It promotes the former local-only
   `.githooks/pre-push` `coderabbit review --agent` shell step into the evidence/policy pipeline.
   Every other check participates in that pipeline.
 
@@ -564,7 +566,7 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
   The record carries `justification` / `remediation` / `method` / `exceptionType` plus the finding's
   `summary` at waiver time. `method` **must** be `"independent-human-review"`. Both
   `"mechanical-reverification"` and `exceptionType: "validated-false-positive"` are refused. There
-  is no more-authoritative tool to re-run against an AI-generated finding (ADR 0014).
+  is no more-authoritative tool to re-run against an AI-generated finding ([Reviewing with CodeRabbit](exceptions.md#reviewing-with-coderabbit)).
 
 - **Files executed**: none of this repository's code. `coderabbit review --agent --uncommitted`
   (spawned through `cross-spawn`) reviews the uncommitted, tracked working-tree edits.
@@ -591,18 +593,17 @@ All six exception-policy-backed checks share the same reviewed-waiver machinery:
 
 ### Dead-code detection: `dead-code`
 
-- **Establishes**: that every unused-dependency/export/file finding [knip](https://knip.dev) reports
+- **Establishes**: that every unused-dependency/export/file finding [knip](https://knip.dev) (read 2026-12-23) reports
   against this repository's own project graph has its own reviewed record. The record lives in
   `.repo-contract/exceptions/dead-code.json`.
 
   Among the checks built on published `src/presets/*.ts` factories, this repository's own run is the
-  one deliberate exception. It does not consume the published `deadCode` preset, which stays
+  one deliberate exception. It does not consume the published `createDeadCodeCheck()` preset, which stays
   published, unchanged, for external consumers. Instead it self-hosts `scripts/dead-code/check.ts`,
   running knip with **no config-time exempt list at all**. A config-time exempt list needs its
   answer before knip ever runs, which a _reconciled_ registry structurally cannot supply. The
   registry that would suppress a finding can only be built from findings that already ran
-  unsuppressed. See [ADR 0008](decisions/0008-self-hosting-tool-and-dependency-choices.md)'s 2026-09
-  v0.4.0 amendment, PR 5.
+  unsuppressed. See [Dead-code detection](exceptions.md#dead-code-detection).
 
   `scripts/dead-code/check.ts` flattens every knip issue category into one `DeadCodeFinding[]` and
   reconciles it against the registry. It adds a blank stub per unmatched finding. A stale record
@@ -644,12 +645,9 @@ Six checks express a reviewed, accepted exception the same way: `suppression-gov
 `security-network`, `security-socket`, `coderabbitai`, `preset-commands`, and `dead-code`. They use
 the shared `repo-contract/helpers` primitives: `reconcileExceptions` / `serializeExceptionRegistry`
 / `writeExceptionRegistry` / the exception-policy resolver
-([ADR 0013](decisions/0013-reusable-exception-policy-helper.md)). Each also plugs a per-registry
+([The policy primitive](exceptions.md#the-policy-primitive)). Each also plugs a per-registry
 `ExceptionRegistrySchema` into `validateExceptionRegistry`, published in `repo-contract/helpers`
-since the preset redesign. The `securityDeps` preset's `registry` option uses the same layer. The
-unification spanned four PRs of the 2026-09 v0.4.0
-effort: PR 2 (suppression), PR 3 (the three security checks), PR 4 (preset commands), and PR 5
-(dead-code).
+The `createSecurityDepsCheck()` preset's `registry` option uses the same layer.
 
 - **Where.** All six live under `.repo-contract/exceptions/`: `disable-comments.json`,
   `socket.json`, `coderabbit.json`, `security-network.json`, `preset-commands.json`,
@@ -672,7 +670,7 @@ effort: PR 2 (suppression), PR 3 (the three security checks), PR 4 (preset comma
     member. Each also has its own identity metadata (`capability`/`file`/`line`/`column`;
     `package`/`packageVersion`/`type`/`severity`; `file`/`severity`/`summary`).
   - `preset-commands.json` and `dead-code.json` are the minimal case: `justification` alone, plus
-    their own identity metadata (`command`; `kind`/`name`). Neither a preset command nor an
+    their own identity metadata (`createCommandCheck()`; `kind`/`name`). Neither a preset command nor an
     unused-dependency exemption is a guardrail-loosening waiver the way the security registries'
     findings are. So no `alternatives`/`method`/`exceptionType` applies to either.
 
@@ -693,12 +691,12 @@ effort: PR 2 (suppression), PR 3 (the three security checks), PR 4 (preset comma
   any findings are evaluated. So a malformed or internally-inconsistent registry fails CI even on a
   clean or never-ran scan.
 - **What they never do.** They never loosen a check's default posture:
-  - `security-network`'s group default stays `forbidden` (ADR 0007).
+  - `security-network`'s group default stays `forbidden` ([No network surface](capabilities.md#no-network-surface)).
   - `security-socket` forbids anything above "middle" outright.
   - `coderabbitai` requires a complete waiver for every finding regardless of severity.
     `coderabbit.json` additionally forbids `exceptionType: "validated-false-positive"` /
     `method: "mechanical-reverification"` (no oracle to re-run against an AI finding).
-  - Every published preset's spawned command still needs its own record, regardless of what any
+  - Every published preset's spawned command needs its own record, regardless of what any
     other preset already has one for.
   - `dead-code` runs knip with no config-time exempt list at all. So every finding needs its own
     record, including one an old exempt list would have silenced before knip ever saw it.
@@ -756,7 +754,7 @@ coverage/unit/coverage-final.json   coverage/integration/...        coverage/pro
   tests are executed by name for the standalone dev/CI workflow. Separately, repo-contract's own
   `test-unit`/`test-integration`/`test-property` checks produce the same artifacts. They do so as a
   side effect of their own `--coverage` evidence-producing run (no duplicate execution either way).
-- **`coverage` check** (the `coverage` preset with `run: ["node", "scripts/check-coverage.mjs"]`):
+- **`createCoverageCheck()` check** (the `createCoverageCheck()` preset with `run: ["node", "scripts/check-coverage.mjs"]`):
   aggregation + reporting only. Its `dependsOn: ["test-unit", "test-integration", "test-property"]`
   is attached in `repo-contract.config.ts`. That file is the one place every check id is in scope to
   depend on another.
@@ -766,7 +764,7 @@ coverage/unit/coverage-final.json   coverage/integration/...        coverage/pro
   score (≤ 30) and an independent raw cyclomatic-complexity ceiling (≤ 20). The ceiling exists
   because CRAP collapses toward plain complexity at this repository's coverage floor. There, CRAP on
   its own stops constraining a well-tested but deeply-branchy function (see
-  [ADR 0008](decisions/0008-self-hosting-tool-and-dependency-choices.md)).
+  [Tool choices](tooling.md#tool-choices)).
 
 ### Coverage-contribution matrix
 
@@ -777,7 +775,7 @@ coverage/unit/coverage-final.json   coverage/integration/...        coverage/pro
 | Property                                                          | Yes, in-process                                               | **Yes**               | Same instrumentation, generated inputs                                     |
 | E2E                                                               | Only inside a separate child process, against bundled `dist/` | **No**                | Different process boundary; bundled output isn't 1:1 line-mapped to `src/` |
 | Architecture                                                      | No                                                            | **No**                | Static graph analysis only                                                 |
-| Mutation, static analysis, dependency analysis, API compatibility | No                                                            | **No**                | Not runtime coverage (unchanged from before this taxonomy)                 |
+| Mutation, static analysis, dependency analysis, API compatibility | No                                                            | **No**                | Not runtime coverage (this taxonomy leaves it as it was)                   |
 
 ## Infrastructure vs. substantive failure
 
@@ -813,7 +811,7 @@ the three test-* categories' artifact files. `mutation` needs `suppression-gover
 evidence (see `repo-contract.config.ts`'s own header comment). `dependsOn` is never used to turn
 `repo-contract.config.ts` into a second, hidden orchestration engine. `mutation`'s separate need to
 run last, only once every non-isolated check has settled, is scheduling-only. It is expressed via
-`isolated` rather than `dependsOn` (ADR 0002). npm/CI runs verification; repo-contract observes and
+`isolated` rather than `dependsOn` ([Scheduling](execution.md#scheduling)). npm/CI runs verification; repo-contract observes and
 evaluates it.
 
 `npm run test:watch` is an explicit dev-convenience aggregate (unit+integration+property, e2e
@@ -839,9 +837,9 @@ important integration principle involved. Two genuine not-applicable exceptions 
   coverage, or vulnerability-free claim.
 - **~~Accessibility testing~~ (superseded)**: rejected when this list was first written (as a
   table), when no UI/DOM/browser surface existed in this package. It was superseded once `docs/` (a
-  real landing page with DOM/browser surface) was added. This repository now runs a real
+  real landing page with DOM/browser surface) was added. This repository runs a real
   `accessibility` check: `pa11y` against `docs/index.html`, driving an actual headless-Chromium
-  accessibility tree. See [ADR 0008](decisions/0008-self-hosting-tool-and-dependency-choices.md)'s
+  accessibility tree. See [Tool choices](tooling.md#tool-choices)'s
   "Accessibility testing" section for why `pa11y` specifically. The "remaining existing categories"
   note in the Verification matrix section above covers this category. It is kept as a struck-through
   entry, not deleted, so the original applicability reasoning and its later reversal both stay
@@ -871,7 +869,7 @@ important integration principle involved. Two genuine not-applicable exceptions 
   `process-tree.test.ts`/`abort-signals.test.ts`'s real-process-cleanup assertions.
 - **Determinism/reproducibility testing**: expressed as property tests only where determinism is an
   actual documented contract, such as `tokenizeRunString`. The api-contract classifier's own
-  change-id-generation property test now lives in `internal-package-contract`, alongside the rest of
+  change-id-generation property test lives in `internal-package-contract`, alongside the rest of
   that engine. Determinism is never tested as a blanket `f(x) === f(x)` over arbitrary functions.
   Some evidence (timestamps, durations) is intentionally nondeterministic. The existing api-contract
   baseline-comparison mechanism (Golden/snapshot contracts) also expresses it.
@@ -883,7 +881,7 @@ important integration principle involved. Two genuine not-applicable exceptions 
   (`spawn-check.status.property.test.ts`) lives inside **Property-based testing**. It is labeled as
   a distinct sub-methodology, not a separate command/category.
 - **Compliance/invariant testing**: there is no regulatory scope for this package. "Invariant"
-  testing here is unit/property tests aimed at a documented ADR (e.g. ADR 0001). New architecture
+  testing here is unit/property tests aimed at a documented ADR (e.g. [Phasing](execution.md#phasing)). New architecture
   rules are comment-tagged with the ADR they protect instead of inventing a category.
 
 ## Complements to existing categories
@@ -906,6 +904,7 @@ npm run test:unit           # only test/unit/**
 npm run test:integration    # only test/integration/**
 npm run test:property       # only test/property/**
 npm run test:e2e            # only test/e2e/** (needs a prior npm run build)
+npm run test:runtimes       # the Bun and Deno suites (needs both on PATH and a prior build)
 npm run test:architecture   # static; no build needed
 npm run test                # test:unit + test:integration + test:property + test:e2e
 npm run test:coverage       # the three coverage-producing categories, aggregated, threshold-gated

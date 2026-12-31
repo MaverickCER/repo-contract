@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   findMutantById,
-  mutationExceptionId,
+  getMutationExceptionId,
   resolveMutants,
 } from "../../../src/affected/mutation-report.js"
 import type { ResolvedMutant } from "../../../src/affected/mutation-report.js"
@@ -168,11 +168,21 @@ describe("resolveMutants", () => {
             { status: "Survived", testsCompleted: 0 },
             { status: "Survived", testsCompleted: "3" },
             { status: "Survived", testsCompleted: 1.5 },
+            { status: "Survived", testsCompleted: 7 },
+            { status: "Survived", testsCompleted: Number.NaN },
+            { status: "Survived", testsCompleted: Number.POSITIVE_INFINITY },
           ],
         },
       },
     })
-    expect(mutants.map((m) => m.testsCompleted)).toEqual([0, undefined, undefined])
+    expect(mutants.map((m) => m.testsCompleted)).toEqual([
+      0,
+      undefined,
+      undefined,
+      7,
+      undefined,
+      undefined,
+    ])
   })
 
   it.each([
@@ -205,11 +215,11 @@ describe("resolveMutants", () => {
   })
 })
 
-describe("mutationExceptionId", () => {
+describe("getMutationExceptionId", () => {
   it("matches internal-package-contract's ids for the same mutant", () => {
     // A live record from data-cap's .repo-contract/exceptions/mutation.json, made by IPC's check.
     expect(
-      mutationExceptionId({
+      getMutationExceptionId({
         file: "src/build/flow-scan-class-values.ts",
         mutator: "ArithmeticOperator",
         original: "owners.length - 1",
@@ -217,7 +227,7 @@ describe("mutationExceptionId", () => {
       }),
     ).toBe("mutation:src/build/flow-scan-class-values.ts:ArithmeticOperator:eed3c89c7a82")
     expect(
-      mutationExceptionId({
+      getMutationExceptionId({
         file: "src/build/flow-scan-class-values.ts",
         mutator: "ArrayDeclaration",
         original: "[]",
@@ -239,14 +249,14 @@ describe("mutationExceptionId", () => {
       testsCompleted: 2,
     }
     const moved: ResolvedMutant = { ...base, line: 90, column: 7, status: "Killed" }
-    expect(mutationExceptionId(moved)).toBe(mutationExceptionId(base))
+    expect(getMutationExceptionId(moved)).toBe(getMutationExceptionId(base))
   })
 
   it("changes with the original or the replacement", () => {
     const base = { file: "f", mutator: "M", original: "a", replacement: "b" }
-    const id = mutationExceptionId(base)
-    expect(mutationExceptionId({ ...base, original: "b", replacement: "a" })).not.toBe(id)
-    expect(mutationExceptionId({ ...base, replacement: "c" })).not.toBe(id)
+    const id = getMutationExceptionId(base)
+    expect(getMutationExceptionId({ ...base, original: "b", replacement: "a" })).not.toBe(id)
+    expect(getMutationExceptionId({ ...base, replacement: "c" })).not.toBe(id)
     expect(id).toMatch(/^mutation:f:M:[0-9a-f]{12}$/)
   })
 })
@@ -266,14 +276,14 @@ describe("findMutantById", () => {
   })
 
   it("finds the first mutant an id names", () => {
-    const id = mutationExceptionId({
+    const id = getMutationExceptionId({
       file: "src/a.ts",
       mutator: "N",
       original: "const",
       replacement: "y",
     })
     expect(findMutantById(mutants, id)).toBe(mutants[2])
-    expect(findMutantById(mutants, mutationExceptionId(mutants[1]!))).toBe(mutants[0])
+    expect(findMutantById(mutants, getMutationExceptionId(mutants[1]!))).toBe(mutants[0])
   })
 
   it("returns undefined for an id that names nothing", () => {

@@ -3,20 +3,35 @@ import type { Pillar, RunRecord } from "./record.js"
 
 /** Which runs to count. */
 export interface SummaryFilter {
-  /** Only runs started at or after this ISO 8601 time. */
+  /**
+   * Only runs started at or after this ISO 8601 time.
+   * @defaultValue `undefined`: every run counts
+   */
   readonly since?: string
+  /**
+   * Only runs by this actor.
+   * @defaultValue `undefined`: runs by any actor, or none, count
+   */
   readonly actor?: "human" | "agent"
 }
 
 /** What a set of runs shows about speed and trust. Ratios are absent when nothing supports them. */
 export interface RunSummary {
+  /** How many runs were counted. */
   readonly runs: number
+  /** How many of those runs had no failing check. */
   readonly passed: number
+  /** How many of those runs had at least one failing check. */
   readonly failed: number
+  /** The share of runs that passed, from 0 to 1; absent when there are no runs. */
   readonly passRate?: number
+  /** The summed duration of the counted runs, in milliseconds. */
   readonly totalDurationMs: number
+  /** How many times each check failed, by check id. */
   readonly failuresByCheck: Readonly<Record<string, number>>
+  /** How many failures each pillar had; failing checks with no pillar are not counted. */
   readonly failuresByPillar: Readonly<Record<string, number>>
+  /** How many times each widening reason was recorded. */
   readonly wideningsByReason: Readonly<Record<string, number>>
   /** Of the checks that consulted the cache, the share it answered. */
   readonly cacheHitRatio?: number
@@ -26,17 +41,26 @@ export interface RunSummary {
   readonly minutesSaved?: number
   /** The share of changes whose earliest recorded run passed. */
   readonly firstPassRate?: number
+  /**
+   * Of the failed checks that recorded `nextStep`, the share whose verdict named a fix command or a
+   * docs link. Absent when no failed check recorded it.
+   */
+  readonly nextStepRate?: number
+  /** The first and latest recorded score and their difference; absent when no run recorded one. */
   readonly mutationScore?: {
     readonly first: number
     readonly latest: number
     readonly delta: number
   }
+  /** The exception count from the latest run that recorded one; absent if none did. */
   readonly latestExceptions?: number
+  /** The suppression count from the latest run that recorded one; absent if none did. */
   readonly latestSuppressions?: number
 }
 
 /** The pillars a set of checks covers. */
 export interface PillarCoverage {
+  /** How many checks cover each pillar. */
   readonly counts: Readonly<Record<Pillar, number>>
   /** Pillars no check covers, in the canonical order. */
   readonly missing: readonly Pillar[]
@@ -101,6 +125,8 @@ function tally(names: readonly string[]): Record<string, number> {
  * const summary = summarizeRuns(records, { since: "2026-12-01", actor: "agent" })
  * console.log(`${summary.failed} of ${summary.runs} agent runs failed`)
  * ```
+ * @remarks
+ * Never throws; it only reads the records it is given.
  */
 export function summarizeRuns(
   records: readonly RunRecord[],
@@ -111,6 +137,7 @@ export function summarizeRuns(
     .filter((run) => filter.actor === undefined || run.actor === filter.actor)
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))
   const failures = runs.flatMap((run) => run.checks.filter((check) => check.verdict === "fail"))
+  const stepped = failures.filter((check) => check.nextStep !== undefined)
   const passed = runs.filter(passedRun).length
   const consulted = runs
     .flatMap((run) => run.checks)
@@ -167,6 +194,11 @@ export function summarizeRuns(
     ...(changes.size === 0
       ? {}
       : { firstPassRate: [...changes.values()].filter(passedRun).length / changes.size }),
+    ...(stepped.length === 0
+      ? {}
+      : {
+          nextStepRate: stepped.filter((check) => check.nextStep === true).length / stepped.length,
+        }),
     ...(first === undefined ? {} : { mutationScore: trendOf(scores, first) }),
     ...(exceptions === undefined ? {} : { latestExceptions: exceptions }),
     ...(suppressions === undefined ? {} : { latestSuppressions: suppressions }),
@@ -179,21 +211,30 @@ export function summarizeRuns(
  * @returns Per pillar, how many checks cover it; which pillars nothing covers; which checks declare none.
  * @example
  * ```ts
- * import { pillarCoverage } from "repo-contract/metrics"
+ * import { getPillarCoverage } from "repo-contract/metrics"
  *
- * const coverage = pillarCoverage([
+ * const coverage = getPillarCoverage([
  *   { id: "lint", pillar: "maintainability" },
  *   { id: "security-deps", pillar: "security" },
  *   { id: "format" },
  * ])
  * ```
+ * @remarks
+ * Never throws; it only counts the checks it is given.
  */
-export function pillarCoverage(
+export function getPillarCoverage(
   checks: readonly { readonly id: string; readonly pillar?: Pillar }[],
 ): PillarCoverage {
-  const counts = Object.fromEntries(
-    PILLARS.map((pillar) => [pillar, checks.filter((check) => check.pillar === pillar).length]),
-  ) as Record<Pillar, number>
+  const count = (pillar: Pillar): number => checks.filter((check) => check.pillar === pillar).length
+  // Written out, not built from PILLARS, so the compiler proves every pillar has a count.
+  const counts: Record<Pillar, number> = {
+    correctness: count("correctness"),
+    security: count("security"),
+    performance: count("performance"),
+    accessibility: count("accessibility"),
+    compliance: count("compliance"),
+    maintainability: count("maintainability"),
+  }
   return {
     counts,
     missing: PILLARS.filter((pillar) => counts[pillar] === 0),

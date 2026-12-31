@@ -4,12 +4,13 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { listChangedFiles } from "../../scripts/diff-files.js"
-import { isolatedGitEnv } from "../helpers/isolated-git-env.js"
+import { createIsolatedGitEnv } from "../helpers/isolated-git-env.js"
+import { assertScratchDir } from "../helpers/scratch-dir.js"
 
 let root: string
 
 function git(...args: string[]): string {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", env: isolatedGitEnv(root) })
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", env: createIsolatedGitEnv(root) })
 }
 
 function commitAll(message: string): void {
@@ -19,6 +20,7 @@ function commitAll(message: string): void {
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "repo-contract-diff-files-"))
+  assertScratchDir(root)
   git("init", "-q")
   git("config", "user.email", "test@example.com")
   git("config", "user.name", "Test")

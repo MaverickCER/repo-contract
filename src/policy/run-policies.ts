@@ -14,6 +14,8 @@ import type {
   PolicyResult,
   Verdict,
 } from "../types.js"
+import { getIsObject } from "../parsing/get-is-object.js"
+import { getIsOneOf } from "../parsing/get-is-one-of.js"
 
 const POLICY_OUTCOMES: readonly PolicyOutcome[] = ["pass", "fail", "warn"]
 
@@ -155,14 +157,14 @@ function wrapPolicyFailure(
 /**
  * Describes why `value` is not a valid `PolicyResult`, or `undefined` if it
  * is one. A TypeScript-authored policy can never fail the shape checks below
- * (the type checker already guarantees `outcome`/`rationale`'s types).
+ * (the type checker already ensures `outcome`/`rationale`'s types).
  * But nothing stops a JavaScript consumer, or a typo'd literal (`"failed"`
  * instead of `"fail"`), from returning something else at runtime. `passed`
  * below is computed by comparing `outcome` against `"fail"`, so an
  * unvalidated garbage value would otherwise be silently treated as
  * non-failing. The one check TypeScript cannot enforce is `rationale` being
  * specific rather than a vague deferral to raw output. That IS caught here
- * too, against `VAGUE_RATIONALE_PATTERNS` (ADR 0016). It is a structural
+ * too, against `VAGUE_RATIONALE_PATTERNS` (specs/execution.md). It is a structural
  * backstop for the "never 'see output above'" rule `PolicyResult`'s doc
  * comment states. Without it, a JavaScript consumer or a future check could
  * break that rule and CI would not notice.
@@ -170,16 +172,15 @@ function wrapPolicyFailure(
  * @returns a human-readable reason `value` is invalid, or `undefined` if it is a valid `PolicyResult`
  */
 function invalidPolicyResultReason(value: unknown): string | undefined {
-  if (typeof value !== "object" || value === null) {
+  if (!getIsObject(value)) {
     // `typeof null === "object"` in JavaScript, so falling back to `typeof value`
     // here would nonsensically report "got object" for a null result.
     return `expected an object with "outcome" and "rationale", got ${value === null ? "null" : typeof value}`
   }
-  const outcome = (value as { outcome?: unknown }).outcome
-  if (!POLICY_OUTCOMES.includes(outcome as PolicyOutcome)) {
+  const { outcome, rationale, fix, counts, skipped } = value
+  if (!getIsOneOf(POLICY_OUTCOMES, outcome)) {
     return `"outcome" must be "pass", "fail", or "warn", got ${typeof outcome === "string" ? `"${outcome}"` : typeof outcome}`
   }
-  const rationale = (value as { rationale?: unknown }).rationale
   if (typeof rationale !== "string") {
     return `"rationale" must be a string, got ${typeof rationale}`
   }
@@ -191,7 +192,58 @@ function invalidPolicyResultReason(value: unknown): string | undefined {
       `State the specific finding directly in "rationale" instead.`
     )
   }
-  return invalidFixReason((value as { fix?: unknown }).fix)
+  // A skip beside a warning or a failure would hide it in the reports.
+  if (skipped !== undefined && (skipped !== true || outcome !== "pass")) {
+    return `"skipped" must be true, and only beside the outcome "pass"`
+  }
+  return invalidFixReason(fix) ?? invalidCountsReason(counts)
+}
+
+/**
+ * @param value - the raw, `await`-ed return value of a check's `policy` call
+ * @param checkId - the check, for the error
+ * @throws {Error} naming why `value` is not a valid `PolicyResult`
+ */
+function assertPolicyResult(value: unknown, checkId: string): asserts value is PolicyResult {
+  const invalidReason = invalidPolicyResultReason(value)
+  if (invalidReason !== undefined) {
+    throw new Error(
+      `Policy for check "${checkId}" returned an invalid PolicyResult: ${invalidReason}.`,
+    )
+  }
+}
+
+/** The most names a `PolicyResult.counts` may hold. */
+const MAX_COUNTS = 32
+
+/** A lowerCamelCase name of at most 64 characters. */
+const COUNT_NAME = /^[a-z][a-zA-Z0-9]{0,63}$/
+
+/**
+ * Describes why a `PolicyResult.counts` is malformed.
+ * @param counts - the result's `counts`, untrusted.
+ * @returns why it is invalid, or `undefined` when it is absent or valid.
+ */
+function invalidCountsReason(counts: unknown): string | undefined {
+  if (counts === undefined) return undefined
+  if (!getIsObject(counts) || Array.isArray(counts)) {
+    const kind = counts === null ? "null" : Array.isArray(counts) ? "array" : typeof counts
+    return `"counts" must be an object of named whole numbers, got ${kind}`
+  }
+  const entries = Object.entries(counts)
+  if (entries.length > MAX_COUNTS) {
+    return `"counts" must hold at most ${String(MAX_COUNTS)} names, got ${String(entries.length)}`
+  }
+  for (const [name, value] of entries) {
+    if (!COUNT_NAME.test(name)) {
+      return `"counts" name ${JSON.stringify(name)} must be a lowerCamelCase name of at most 64 characters`
+    }
+    // `Number.isSafeInteger` is false for every non-number, so `Number()` below only reads a whole number, unchanged.
+    if (!Number.isSafeInteger(value) || Number(value) < 0) {
+      return `"counts.${name}" must be a whole number from 0 to 2^53 - 1`
+    }
+  }
+  return undefined
 }
 
 /**
@@ -203,17 +255,17 @@ function invalidPolicyResultReason(value: unknown): string | undefined {
 function invalidFixReason(fix: unknown): string | undefined {
   if (fix === undefined) return undefined
   const shape = '"fix" must be an object with "command", "docs" or both'
-  if (typeof fix !== "object" || fix === null || Array.isArray(fix)) {
+  if (!getIsObject(fix) || Array.isArray(fix)) {
     const kind = fix === null ? "null" : Array.isArray(fix) ? "array" : typeof fix
     return `${shape}, got ${kind}`
   }
-  const { command, docs } = fix as { command?: unknown; docs?: unknown }
+  const { command, docs } = fix
   if (command === undefined && docs === undefined) return `${shape}, got neither`
   for (const [name, field] of [
     ["command", command],
     ["docs", docs],
   ] as const) {
-    if (field !== undefined && !isOneLine(field)) {
+    if (field !== undefined && !getIsOneLine(field)) {
       return `"fix.${name}" must be a non-empty string on one line`
     }
   }
@@ -224,7 +276,7 @@ function invalidFixReason(fix: unknown): string | undefined {
  * @param value - a candidate `fix` field.
  * @returns whether it is a string with text and no line break.
  */
-function isOneLine(value: unknown): boolean {
+function getIsOneLine(value: unknown): boolean {
   return typeof value === "string" && value.trim() !== "" && !/[\r\n]/.test(value)
 }
 
@@ -277,10 +329,11 @@ export async function runPolicies(
   const thrown: (
     PolicyThrewError | PolicyReadUnrequestedOutputError | PolicyReadFailedParseValueError
   )[] = []
-  // Indexed by each entry's position, not appended on promise resolution. The
-  // policies run concurrently and settle in arbitrary order. `Verdict.checks`
-  // must still follow declaration order, as `Evidence.checks` does.
-  const checkResults: (readonly [string, PolicyResult] | undefined)[] = []
+  // Tagged with each entry's position. The policies run concurrently and settle in arbitrary order;
+  // `Verdict.checks` must still follow declaration order, as `Evidence.checks` does, so the results
+  // are sorted by that position once every policy has answered.
+  const checkResults: { readonly at: number; readonly entry: readonly [string, PolicyResult] }[] =
+    []
 
   await Promise.all(
     entries.map(async ([checkId, check, checkEvidence], entryIndex) => {
@@ -288,8 +341,8 @@ export async function runPolicies(
       // dependsOn plus the fully assembled evidence.checks). It is never
       // persisted, so Evidence's shape/schema doesn't grow. It is `{}` for a
       // check with no dependsOn, never undefined. validate-config.ts
-      // guarantees every dependsOn id names a check in this run. The phasing
-      // invariant guarantees its evidence is assembled before any policy runs.
+      // ensures every dependsOn id names a check in this run. The phasing
+      // invariant ensures its evidence is assembled before any policy runs.
       const dependencies = Object.fromEntries(
         (check.dependsOn ?? []).map((depId) => [depId, evidence.checks[depId]]),
       ) as Record<string, CheckEvidence>
@@ -301,42 +354,32 @@ export async function runPolicies(
           evidence,
           dependencies,
         })
-        const invalidReason = invalidPolicyResultReason(rawResult)
-        if (invalidReason !== undefined) {
-          throw new Error(
-            `Policy for check "${checkId}" returned an invalid PolicyResult: ${invalidReason}.`,
-          )
-        }
+        assertPolicyResult(rawResult, checkId)
         // A policy may quote a report file it read, which redaction never saw.
-        outcome = redactResult(rawResult as PolicyResult, secrets)
+        outcome = redactResult(rawResult, secrets)
       } catch (error) {
         // The thrown value can quote anything the policy read; it is hidden in place, keeping its identity.
         thrown.push(wrapPolicyFailure(checkId, checkEvidence.output, redactThrown(error, secrets)))
         return
       }
-      checkResults[entryIndex] = [checkId, outcome]
+      checkResults.push({ at: entryIndex, entry: [checkId, outcome] })
       notify(onVerdict, checkId, { ...outcome })
     }),
   )
 
-  if (thrown.length > 0) {
-    throw thrown.length === 1
-      ? (
-          thrown as [
-            PolicyThrewError | PolicyReadUnrequestedOutputError | PolicyReadFailedParseValueError,
-          ]
-        )[0]
+  const [firstThrown, ...laterThrown] = thrown
+  if (firstThrown !== undefined) {
+    throw laterThrown.length === 0
+      ? firstThrown
       : new AggregateError(
           thrown,
           `${String(thrown.length)} check policies threw instead of returning a PolicyResult.`,
         )
   }
 
-  // Every slot is filled and in declaration order by now. A policy that threw
-  // took the early-return path above. So `thrown.length === 0` here means every
-  // `entries.map` callback assigned its `checkResults[entryIndex]`. The cast
-  // only drops the `| undefined` the sparse-write type carries.
-  const orderedResults = checkResults as readonly (readonly [string, PolicyResult])[]
+  // A policy that threw took the early-return path above, so `thrown.length === 0` here means every
+  // `entries.map` callback pushed its result.
+  const orderedResults = checkResults.sort((a, b) => a.at - b.at).map(({ entry }) => entry)
   const checks = Object.fromEntries(orderedResults)
   const passed = orderedResults.every(([, result]) => result.outcome !== "fail")
 

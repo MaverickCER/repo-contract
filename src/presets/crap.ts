@@ -2,14 +2,15 @@ import { readCheckFile, statCheckFile } from "./shared/check-files.js"
 import { staleReportFailure } from "./shared/tool-run.js"
 import type { CheckDefinitionConfig, PolicyResult } from "../types.js"
 import { checkCrapLimits, evaluateCrapReport } from "./rules/crap-report.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
+import { ownOptions } from "./rules/option-checks.js"
 import { combinedOutput } from "./shared/exit-code-fail-rationale.js"
 import { failedDependencies } from "./shared/failed-dependencies.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { readJsonReport } from "./shared/read-json-report.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
 
-/** Options accepted by {@link crap}. */
+/** Options accepted by {@link createCrapCheck}. */
 export interface CrapOptions {
   /**
    * The source directories to score. Defaults to `"src"`.
@@ -58,16 +59,16 @@ export interface CrapOptions {
  * @throws {RangeError} when `threshold` or `maxComplexity` is not a finite number above 0.
  * @example
  * ```ts
- * import { crap } from "repo-contract/presets"
+ * import { createCrapCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   crap: crap({ threshold: 30, ignore: ["src/generated/**"] }),
+ *   crap: createCrapCheck({ threshold: 30, ignore: ["src/generated/**"] }),
  * }
  * ```
  * @beta
  */
-export function crap(options: CrapOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("crap", options)
+export function createCrapCheck(options: CrapOptions = {}): CheckDefinitionConfig {
+  options = ownOptions("createCrapCheck", options)
   const {
     src = "src",
     coverage = "coverage/coverage-final.json",
@@ -79,61 +80,64 @@ export function crap(options: CrapOptions = {}): CheckDefinitionConfig {
   const sources = typeof src === "string" ? [src] : [...src]
   const limits = checkCrapLimits({ threshold, maxComplexity })
 
-  return {
-    run: [
-      "crap4ts",
-      ...sources,
-      "--coverage",
-      coverage,
-      // Passed, never left to crap4ts: its own default could change in a dependency bump.
-      "--threshold",
-      String(threshold),
-      "--reporter",
-      "json",
-      "--output",
-      report,
-      ...ignore.flatMap((glob) => ["--ignore", glob]),
-    ],
-    policy: async ({ result, dependencies }): Promise<PolicyResult> => {
-      const missing = checkDependencyInstalled(result, "@danibram/crap4ts")
-      if (missing) return missing
-
-      const terminated = checkTerminatedAbnormally(result, "crap4ts")
-      if (terminated) return terminated
-
-      const failed = failedDependencies(dependencies)
-      if (failed.length > 0) {
-        return {
-          outcome: "warn",
-          rationale: `Crap: not evaluated, because ${failed.join(", ")} did not pass, and that already fails the run.`,
-        }
-      }
-
-      // A failed run leaves the previous run's report in place; reading it would judge stale scores.
-      if (result.exitCode !== 0) {
-        return {
-          outcome: "fail",
-          rationale: `crap4ts exited ${String(result.exitCode)} before it scored anything:\n${combinedOutput(result)}`,
-        }
-      }
-
-      const stale = await staleReportFailure(
-        () => statCheckFile(result, report),
-        result,
+  return withFixOnFail(
+    {
+      run: [
         "crap4ts",
+        ...sources,
+        "--coverage",
+        coverage,
+        // Passed, never left to crap4ts: its own default could change in a dependency bump.
+        "--threshold",
+        String(threshold),
+        "--reporter",
+        "json",
+        "--output",
         report,
-      )
-      if (stale) return stale
+        ...ignore.flatMap((glob) => ["--ignore", glob]),
+      ],
+      policy: async ({ result, dependencies }): Promise<PolicyResult> => {
+        const missing = checkDependencyInstalled(result, "@danibram/crap4ts")
+        if (missing) return missing
 
-      const printed = combinedOutput(result)
-      const parsed = await readJsonReport<unknown>(
-        () => readCheckFile(result, report),
-        `crap4ts wrote no readable ${report}. Is ${coverage} there? The tests must run with coverage first.${printed ? `\n${printed}` : ""}`,
-        `crap4ts wrote ${report}, but it is not valid JSON.`,
-      )
-      if (!parsed.ok) return parsed.result
+        const terminated = checkTerminatedAbnormally(result, "crap4ts")
+        if (terminated) return terminated
 
-      return evaluateCrapReport(parsed.value, limits)
+        const failed = failedDependencies(dependencies)
+        if (failed.length > 0) {
+          return {
+            outcome: "warn",
+            rationale: `Crap: not evaluated, because ${failed.join(", ")} did not pass, and that already fails the run.`,
+          }
+        }
+
+        // A failed run leaves the previous run's report in place; reading it would judge stale scores.
+        if (result.exitCode !== 0) {
+          return {
+            outcome: "fail",
+            rationale: `crap4ts exited ${String(result.exitCode)} before it scored anything:\n${combinedOutput(result)}`,
+          }
+        }
+
+        const stale = await staleReportFailure(
+          () => statCheckFile(result, report),
+          result,
+          "crap4ts",
+          report,
+        )
+        if (stale) return stale
+
+        const printed = combinedOutput(result)
+        const parsed = await readJsonReport(
+          () => readCheckFile(result, report),
+          `crap4ts wrote no readable ${report}. Is ${coverage} there? The tests must run with coverage first.${printed ? `\n${printed}` : ""}`,
+          `crap4ts wrote ${report}, but it is not valid JSON.`,
+        )
+        if (!parsed.ok) return parsed.result
+
+        return evaluateCrapReport(parsed.value, limits)
+      },
     },
-  }
+    guideFix("coverage-and-crap"),
+  )
 }

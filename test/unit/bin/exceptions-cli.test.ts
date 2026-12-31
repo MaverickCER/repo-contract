@@ -48,7 +48,7 @@ async function invoke(argv: string[], cwd: string) {
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
     helpers,
-    now: () => new Date("2026-11-16T00:00:00Z"),
+    getNow: () => Date.parse("2026-11-16T00:00:00Z"),
   })
   return { code, stdout: out.join(""), stderr: err.join("") }
 }

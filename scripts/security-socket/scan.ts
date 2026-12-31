@@ -11,12 +11,11 @@
 import { sync as spawnSync } from "cross-spawn"
 import { mkdir, readFile } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import {
   loadExceptionRegistry,
   reconcileExceptions,
   writeExceptionRegistry,
-  asFlatExceptionRecords,
+  flattenExceptionRecords,
   validateExceptionRegistry,
 } from "../../src/helpers/index.js"
 import type { StandardSchemaV1 } from "../../src/helpers/index.js"
@@ -26,6 +25,7 @@ import type {
   SocketExceptionRecord,
 } from "./evidence-types.js"
 import { SOCKET_EXCEPTION_SCHEMA, createSocketStub } from "./registry.js"
+import { getIsMain } from "../is-main.mjs"
 
 const REGISTRY_RELATIVE_PATH = ".repo-contract/exceptions/socket.json"
 
@@ -73,14 +73,14 @@ const SEVERITY_VALUES = new Set(["critical", "high", "middle", "low"])
 
 /**
  * Whether `value` is a non-null, non-array object. This is the same defensive shape guard
- * `src/helpers/exception-policy.ts`'s `isPlainObject` uses, duplicated here rather than
+ * `src/helpers/exception-policy.ts`'s `getIsPlainObject` uses, duplicated here rather than
  * imported. This script is self-hosting tooling outside `src/`. Importing an internal
  * (unpublished) helper from a sibling check's script would be the kind of
  * cross-check-script coupling `specs/architecture.md`'s module boundaries avoid.
  * @param value - The candidate value to check.
  * @returns `true` if `value` is a plain object.
  */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -90,7 +90,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * @param value - The candidate value.
  * @returns `value` narrowed to `string`, or `""`.
  */
-function safeString(value: unknown): string {
+function formatSafeString(value: unknown): string {
   return typeof value === "string" ? value : ""
 }
 
@@ -127,16 +127,16 @@ function extractJson(stdout: string): unknown {
  * @param parsed - The parsed JSON value to check.
  * @returns `true` if `parsed` is Socket's "not authenticated" error envelope.
  */
-function isAuthError(parsed: unknown): boolean {
+function getIsAuthError(parsed: unknown): boolean {
   return (
-    isPlainObject(parsed) &&
+    getIsPlainObject(parsed) &&
     parsed.ok === false &&
     (parsed.message === "Auth Error" || parsed.message === "AuthError")
   )
 }
 
 /**
- * A best-effort recognizer for a network-reachability failure. Unlike `isAuthError` above, this
+ * A best-effort recognizer for a network-reachability failure. Unlike `getIsAuthError` above, this
  * case has never been observed in a live run, because this environment has outbound network
  * access. It matches only specific signals rather than guessing broadly. The signals are
  * `ENOTFOUND`/`ETIMEDOUT`/`ECONNREFUSED`/`ECONNRESET` in stderr, or an explicit "network"
@@ -147,12 +147,12 @@ function isAuthError(parsed: unknown): boolean {
  * @param parsed - The parsed stdout JSON value, if any.
  * @returns `true` if a network-reachability failure is confidently recognized.
  */
-function isNetworkUnreachable(stderr: string, parsed: unknown): boolean {
+function getIsNetworkUnreachable(stderr: string, parsed: unknown): boolean {
   const NETWORK_ERROR_CODES = /\b(ENOTFOUND|ETIMEDOUT|ECONNREFUSED|ECONNRESET)\b/
   if (NETWORK_ERROR_CODES.test(stderr)) return true
 
-  if (isPlainObject(parsed) && parsed.ok === false) {
-    const text = `${safeString(parsed.message)} ${safeString(parsed.cause)} ${safeString(parsed.data)}`
+  if (getIsPlainObject(parsed) && parsed.ok === false) {
+    const text = `${formatSafeString(parsed.message)} ${formatSafeString(parsed.cause)} ${formatSafeString(parsed.data)}`
     return /network|unreachable|could not connect/i.test(text)
   }
 
@@ -172,7 +172,7 @@ function isNetworkUnreachable(stderr: string, parsed: unknown): boolean {
  * @returns The normalized alert, or `undefined` if `raw` doesn't match the minimum recognized shape.
  */
 function normalizeAlert(raw: unknown): RawNormalizedAlert | undefined {
-  if (!isPlainObject(raw)) return undefined
+  if (!getIsPlainObject(raw)) return undefined
 
   const packageName = raw.package ?? raw.name
   const { version, type, category } = raw
@@ -245,11 +245,11 @@ function runSocketCli(): SocketCliResult {
   const stderr = result.stderr
   const parsed = extractJson(stdout)
 
-  if (isAuthError(parsed)) {
+  if (getIsAuthError(parsed)) {
     return { status: "unavailable", reason: "not-authenticated" }
   }
 
-  if (isNetworkUnreachable(stderr, parsed)) {
+  if (getIsNetworkUnreachable(stderr, parsed)) {
     return { status: "unavailable", reason: "network-unreachable" }
   }
 
@@ -260,7 +260,7 @@ function runSocketCli(): SocketCliResult {
     }
   }
 
-  if (!isPlainObject(parsed) || typeof parsed.ok !== "boolean") {
+  if (!getIsPlainObject(parsed) || typeof parsed.ok !== "boolean") {
     return {
       status: "error",
       message: '`socket ci --json` produced JSON with no recognized "ok" boolean field.',
@@ -289,9 +289,9 @@ function runSocketCli(): SocketCliResult {
   // else (a non-empty object, or any other non-array shape) fails closed with a message pointing
   // at the gap.
   const rawAlerts =
-    (isPlainObject(parsed.data) ? parsed.data.alerts : undefined) ?? parsed.alerts ?? []
+    (getIsPlainObject(parsed.data) ? parsed.data.alerts : undefined) ?? parsed.alerts ?? []
 
-  if (isPlainObject(rawAlerts) && Object.keys(rawAlerts).length === 0) {
+  if (getIsPlainObject(rawAlerts) && Object.keys(rawAlerts).length === 0) {
     return { status: "passed" }
   }
 
@@ -373,7 +373,7 @@ export async function loadShippedPackageVersions(root: string): Promise<Set<stri
   } catch {
     return undefined
   }
-  if (!isPlainObject(parsed) || !isPlainObject(parsed.packages)) return undefined
+  if (!getIsPlainObject(parsed) || !getIsPlainObject(parsed.packages)) return undefined
 
   const packages = parsed.packages
   const shipped = new Set<string>()
@@ -402,7 +402,7 @@ export async function loadShippedPackageVersions(root: string): Promise<Set<stri
     // past it. Skipping it would leave this package missing from `shipped`.
     // A supply-chain-risk alert on it would then go unenforced (see this function's
     // "fails closed" doc comment above).
-    if (!isPlainObject(value)) return undefined
+    if (!getIsPlainObject(value)) return undefined
     const name = key.slice(markerIndex + nodeModulesMarker.length)
     // A strictly-dev entry is excluded regardless of its `version`/`link`/`resolved` fields'
     // validity. It was never going to be counted as shipped, so a malformed descriptor on one
@@ -425,7 +425,7 @@ export async function loadShippedPackageVersions(root: string): Promise<Set<stri
     // An unresolvable or malformed link target is the "invalid descriptor" case that
     // still fails closed. It keeps the same distrust-the-whole-lockfile posture as every other
     // malformed entry above, never silently treating an unresolvable link as unshipped.
-    if (!isPlainObject(target)) return undefined
+    if (!getIsPlainObject(target)) return undefined
     if (target.dev === true) continue
     const version = target.version
     if (typeof version !== "string" || version.length === 0) return undefined
@@ -525,7 +525,7 @@ export async function runSecuritySocketScan(root: string): Promise<SecuritySocke
   }
   const write = await writeExceptionRegistry({
     path: registryPath,
-    records: asFlatExceptionRecords([...activeRecords, ...staleRecords]),
+    records: flattenExceptionRecords([...activeRecords, ...staleRecords]),
   })
   if (!write.ok) return { ...empty, registryError: [`Writing the registry failed: ${write.error}`] }
 
@@ -544,7 +544,7 @@ export async function runSecuritySocketScan(root: string): Promise<SecuritySocke
 
 // Mirrors scripts/suppression-governance/check.ts's "only run when invoked directly, not when
 // imported by a test" guard.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const evidence = await runSecuritySocketScan(process.cwd())
   process.stdout.write(JSON.stringify(evidence))
 }

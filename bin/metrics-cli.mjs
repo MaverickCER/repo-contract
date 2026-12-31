@@ -59,6 +59,10 @@ export function parseMetricsArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === "--") {
+      // `--` ends the options: with nothing after it the command reads as if it were absent.
+      if (argv[index + 1] === undefined) {
+        break
+      }
       return { kind: "error", message: `unexpected argument '${argv[index + 1]}'` }
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1
@@ -96,15 +100,15 @@ export function parseMetricsArgs(argv) {
 
 /**
  * @param {object} since - A parsed `--since`.
- * @param {Date} now - The current time.
+ * @param {number} nowMs - The current time, in epoch milliseconds.
  * @returns {string} The ISO 8601 time it denotes.
  */
-function resolveSince(since, now) {
+function resolveSince(since, nowMs) {
   if (since.at !== undefined) {
     return since.at
   }
   const span = (since.days ?? 0) * UNITS.d + (since.hours ?? 0) * UNITS.h
-  return new Date(now.getTime() - span).toISOString()
+  return new Date(nowMs - span).toISOString()
 }
 
 /**
@@ -138,6 +142,9 @@ function renderText(summary) {
   ]
   if (summary.firstPassRate !== undefined) {
     lines.push(`first-pass rate: ${percent(summary.firstPassRate)}`)
+  }
+  if (summary.nextStepRate !== undefined) {
+    lines.push(`failures naming a next step: ${percent(summary.nextStepRate)}`)
   }
   if (summary.cacheHitRatio !== undefined) {
     lines.push(`cache hit ratio: ${percent(summary.cacheHitRatio)}`)
@@ -187,7 +194,7 @@ function messageOf(error) {
  *   - Checks the `-C` directory without throwing: `undefined`, or a message. Defaults to
  *   `checkDirectory`.
  * @param {(file: string) => Promise<string | undefined>} input.readFile - Reads a file.
- * @param {() => Date} input.now - The clock.
+ * @param {() => number} input.getNow - The clock, in epoch milliseconds.
  * @returns {Promise<number>} The exit status.
  */
 export async function runMetrics(input) {
@@ -223,7 +230,9 @@ export async function runMetrics(input) {
       )
     }
     const summary = input.engine.summarizeRuns(records, {
-      ...(options.since === undefined ? {} : { since: resolveSince(options.since, input.now()) }),
+      ...(options.since === undefined
+        ? {}
+        : { since: resolveSince(options.since, input.getNow()) }),
       ...(options.actor === undefined ? {} : { actor: options.actor }),
     })
     if (options.json) {

@@ -11,7 +11,7 @@ import { callableSchema, successSchema } from "../standard-schema/fixtures.js"
 const okPolicy = (): PolicyResult => ({ outcome: "pass", rationale: "ok" })
 
 // `spawn`/`env` are required RepoContractConfig fields (see
-// specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+// specs/capabilities.md).
 // They are validated *before* per-check or dependency-graph validation. Most
 // tests below need a valid stand-in for both to reach the logic they exercise.
 // The exceptions are tests of spawn/env/concurrency/checks-shape rejection.
@@ -232,6 +232,23 @@ describe("validateRepoContractConfig", () => {
       validateRepoContractConfig(configWith(null))
     }).toThrow(/check definition must be an object/)
   })
+
+  it.each(["toString", "constructor", "hasOwnProperty", "__proto__"])(
+    "rejects the check id %j, a member of Object.prototype, and says how to fix it",
+    (id) => {
+      expect(() => {
+        validateRepoContractConfig(
+          malformed({
+            checks: { [id]: { run: "x", policy: okPolicy } },
+            spawn: okSpawn,
+            env: okEnv,
+          }),
+        )
+      }).toThrow(
+        "check id must not name a member of Object.prototype, such as toString or __proto__. Rename the check.",
+      )
+    },
+  )
 
   it.each(["0", "2", "42", "100"])(
     "rejects the integer-like check id %j with a message naming the reordering contract",
@@ -668,7 +685,7 @@ describe("validateRepoContractConfig", () => {
     // A former "cycle" is no longer expressible. Declaration order is the required topological
     // order. So whichever of "a"/"b" is declared first has a forward reference the moment it names
     // the other. Once every edge must point backward, no cycle is left to trace (see
-    // DependencyDeclaredLaterError, ADR 0002).
+    // DependencyDeclaredLaterError, specs/execution.md).
     try {
       validateRepoContractConfig(
         malformed({
@@ -751,6 +768,16 @@ describe("validateRepoContractConfig", () => {
     }).toThrow(/isolated must be a boolean/)
   })
 
+  it("accepts a prepare function and rejects any other type", () => {
+    const validate = (prepare: unknown) => () => {
+      validateRepoContractConfig(configWith({ run: "echo a", prepare, policy: okPolicy }))
+    }
+    expect(validate(() => undefined)).not.toThrow()
+    for (const prepare of ["mkdir reports", {}, null]) {
+      expect(validate(prepare)).toThrow(/prepare must be a function when provided\./)
+    }
+  })
+
   it("accepts a boolean expensive value and rejects any other", () => {
     expect(() => {
       validateRepoContractConfig(configWith({ run: "echo a", expensive: true, policy: okPolicy }))
@@ -768,7 +795,7 @@ describe("validateRepoContractConfig", () => {
     // other check could conflict with "b"'s explicit dependsOn: ["a"] (a real mutual cycle). Under
     // the new positional model, isolated "a" (declared first) only implicitly depends on checks
     // declared *before* it (none here) so there is no implicit edge for "b"'s real, backward
-    // dependsOn to conflict with. See ADR 0002.
+    // dependsOn to conflict with. See specs/execution.md.
     expect(() => {
       validateRepoContractConfig(
         malformed({
@@ -901,7 +928,7 @@ describe("validateRepoContractConfig", () => {
     }
 
     it("accepts settings with only names, only values, or neither", () => {
-      expect(check({ names: () => true })).not.toThrow()
+      expect(check({ getIsSecretName: () => true })).not.toThrow()
       expect(check({ values: ["a"] })).not.toThrow()
       expect(check({})).not.toThrow()
     })
@@ -909,15 +936,15 @@ describe("validateRepoContractConfig", () => {
     it("rejects null with the object kind in the message", () => {
       expect(check(null)).toThrow(
         new InvalidRepoContractConfigError(
-          "redact must be false or an object with names and values, got object.",
+          "redact must be false or an object with getIsSecretName and values, got object.",
         ),
       )
     })
 
     it("rejects names that is not a function with the exact message", () => {
-      expect(check({ names: "x" })).toThrow(
+      expect(check({ getIsSecretName: "x" })).toThrow(
         new InvalidRepoContractConfigError(
-          "redact.names must be a function that takes a variable name and returns true for a secret.",
+          "redact.getIsSecretName must be a function that takes a variable name and returns true for a secret.",
         ),
       )
     })
@@ -928,6 +955,17 @@ describe("validateRepoContractConfig", () => {
       )
       expect(check({ values: ["a", 1] })).toThrow(message)
       expect(check({ values: "a" })).toThrow(message)
+    })
+
+    it.each(["hex", "emails"])("accepts %s as true or false and rejects anything else", (name) => {
+      expect(check({ [name]: true })).not.toThrow()
+      expect(check({ [name]: false })).not.toThrow()
+      expect(check({ [name]: "yes" })).toThrow(
+        new InvalidRepoContractConfigError(`redact.${name} must be true or false, got string.`),
+      )
+      expect(check({ [name]: 1 })).toThrow(
+        new InvalidRepoContractConfigError(`redact.${name} must be true or false, got number.`),
+      )
     })
   })
 })

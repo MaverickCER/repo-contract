@@ -4,7 +4,7 @@ What does adopting this package add to latency, CPU, memory and compute spend, a
 
 ## What adopting this package costs
 
-For a typical workload of **640 entrys** per operation, routing the work through `repo-contract` adds **1.98 ms** per operation compared with a bare-minimum baseline (**262% of the baseline**). Overall, it grows O(n) with workload size (measured exponent 1.01). At list prices that is on the order of **~$0.01 per million operations** of compute.
+For a typical workload of **640 entrys** per operation, routing the work through `repo-contract` adds **1.98 ms** per operation. Against a bare-minimum baseline, that is **262% of the baseline**. Overall, it grows O(n) with workload size (measured exponent 1.01). At list prices that is on the order of **~$0.01 per million operations** of compute.
 
 > The relative figure and the growth class are the steadier ones. Both come from the same run, so they depend far less on the machine than a time does. Runtime behaviour and contention on the runner still move them. The growth class is an empirical fit to the sizes tested, not a proof of asymptotic complexity. Dollar figures are **order-of-magnitude** estimates from published list prices on shared hardware (see _Cost model_ below). They show scale, not a budget.
 
@@ -19,7 +19,7 @@ For a typical workload of **640 entrys** per operation, routing the work through
 
 ## 1. End-to-end: the package's total impact
 
-Shows what a check pays, once per run, to read an exception registry, reconcile it with what the check found and write it back, compared with the bare minimum of parsing the file and matching ids by hand. It is pure in-memory work, paid by every check that keeps a registry.
+Shows what a check pays, once per run, to read an exception registry, reconcile it with what the check found and write it back. It is compared with the bare minimum of parsing the file and matching ids by hand. It is pure in-memory work, paid by every check that keeps a registry.
 
 - **Baseline (no package):** Parse the registry JSON and match each finding to a record by id with a Map -- the least anyone would do.
 - **With the package:** `loadExceptionRegistry` reads the registry, `reconcileExceptions` matches the findings and `writeExceptionRegistry` serializes it back.
@@ -72,11 +72,11 @@ Every function the package exposes is measured on its own across the full size l
 
 ### `reconcileExceptions`
 
-**Why we benchmark it.** Every check that keeps an exception registry reconciles it with what it found on every run, so its cost is paid by every contract run that has exceptions.
+**Why we benchmark it.** Every check that keeps an exception registry reconciles it with what it found on every run. So its cost is paid by every contract run that has exceptions.
 
 **What poor performance would mean.** Slower runs in proportion to the registry and the findings, and a quadratic match would punish the repositories with the most exceptions.
 
-**Expected growth: O(n).** It indexes the existing records by id in a Map and looks each finding up once, so cost is proportional to the findings plus the records.
+**Expected growth: O(n).** It indexes the existing records by id in a Map and looks each finding up once. So cost is proportional to the findings plus the records.
 
 **Variables that could change its cost**
 
@@ -84,10 +84,10 @@ Every function the package exposes is measured on its own across the full size l
 | --- | --- | --- |
 | findings | swept | The tier axis: findings to match. |
 | existing-records | swept | How many records the registry already holds. |
-| match rate | fixed at "findings carry the even ids 0, 2, 4 ...; each one below the registry's size matches a record" | Matched findings reuse a record; the rest create a stub. With the registry at its base size of 640 records at most 320 findings match (half of them at 640 findings); on the registry sweep, every finding matches once the registry holds twice as many records. |
+| match rate | fixed at "findings carry the even ids 0, 2, 4 ...; each one below the registry's size matches a record" | Matched findings reuse a record; the rest create a stub. With the registry at its base size of 640 records at most 320 findings match (half of them at 640 findings). On the registry sweep, every finding matches once the registry holds twice as many records. |
 | runtime | fixed at "Node (V8)" | Measured on Node only. |
 
-**In the end-to-end run:** Called once per run, between reading and writing the registry, but not attributed: the end-to-end run reconciles a registry in which every finding matches, while this benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.
+**In the end-to-end run:** Called once per run, between reading and writing the registry, but not attributed. The end-to-end run reconciles a registry in which every finding matches. This benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.
 
 **Measured: O(n)** (exponent 0.90, 10 sizes): ✅ matches.
 
@@ -104,7 +104,7 @@ Every function the package exposes is measured on its own across the full size l
 | 5120 | 2.07 ms | 2.10 ms | 3.55 ms | 4.3 MiB | 483 |
 | 10240 | 4.15 ms | 4.23 ms | 5.48 ms | 8.6 MiB | 241 |
 
-##### Varying `existing-records`
+#### Varying `existing-records`
 
 How many records the registry already holds.
 
@@ -165,7 +165,7 @@ How many records the registry already holds.
 
 **What poor performance would mean.** Slower runs whenever a registry changes, in proportion to its size.
 
-**Expected growth: O(n log n).** Each record's keys are put in canonical order and the whole registry is serialized once, so cost grows a little faster than the number of records.
+**Expected growth: O(n log n).** Each record's keys are put in canonical order and the whole registry is serialized once. So cost grows a little faster than the number of records.
 
 **Variables that could change its cost**
 
@@ -282,7 +282,7 @@ The category is `*`: every rule is combined with the stricter-of rule.
 | 5120 | 571 ms | 572 ms | 573 ms | 707.4 KiB | 2 |
 | 10240 | 1.14 s | 1.16 s | 1.14 s | 1.4 MiB | 1 |
 
-##### Varying `rules`
+#### Varying `rules`
 
 How many rules the policy group has.
 
@@ -336,7 +336,7 @@ How many rules the policy group has.
 | 5120 | 1.72 ms | 1.75 ms | 3.43 ms | 1.3 MiB | 582 |
 | 10240 | 3.52 ms | 3.64 ms | 5.38 ms | 2.7 MiB | 284 |
 
-##### Varying `valid-requirements`
+#### Varying `valid-requirements`
 
 How many requirement names are valid.
 
@@ -359,7 +359,7 @@ How many requirement names are valid.
 
 ### `hashRequirementFields`
 
-**Why we benchmark it.** It fingerprints the fields of a record that a policy requires, so a record that changed after review can be told from one that did not.
+**Why we benchmark it.** It fingerprints the fields of a record that a policy requires. So a record that changed after review can be told from one that did not.
 
 **What poor performance would mean.** Slower review checks for every record in proportion to how many fields a policy requires.
 
@@ -421,7 +421,7 @@ Each function's measured cost is multiplied by how many times one end-to-end ope
 
 ## Cost model
 
-Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040 per vCPU-hour, billed on CPU time). **High** is duration-and-memory-priced functions ($0.000017 per GB-second, billed on wall time, at least 128 MB reserved). Both are rounded list prices and change over time; override them in `benchmark.config.json` → `costRates` to match your platform and negotiated pricing.
+Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040 per vCPU-hour, billed on CPU time). **High** is duration-and-memory-priced functions ($0.000017 per GB-second, billed on wall time, at least 128 MB reserved). Both are rounded list prices and change over time. Override them in `benchmark.config.json` → `costRates` to match your platform and negotiated pricing.
 
 ## Environment and method
 
@@ -430,5 +430,5 @@ Estimates use two bracketing price shapes. **Low** is CPU-priced compute ($0.040
 - Git: `bc46f7ff5ebe1f1e72b82f63ad7cd8cf3a2abf75` on `feat/mutation-queue-lease`
 - Sizes: 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10240 entrys: One entry of the main input a helper reads, writes or judges: an exception record, a finding, a rule of a policy config, a requirement field or a classification. Each function says which. 640 is a very large registry.
 
-**Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware, and how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
+**Do not compare these numbers with another machine's, another day's, or another package's.** They show how _this_ package's cost changes between runs on comparable hardware. They also show how it scales with size. See [READING-BENCHMARKS.md](../READING-BENCHMARKS.md).
 

@@ -25,7 +25,7 @@ import { testSpawn } from "../../helpers/test-spawn.js"
  * scripts/suppression-governance/evidence-types.ts's
  * SUPPRESSION_EXCEPTION_SCHEMA. Editor schema support for that internal
  * registry is not part of the contract. See
- * specs/decisions/0013-reusable-exception-policy-helper.md's "The exception
+ * specs/exceptions.md's "The exception
  * registry is the review surface" section. Its conformance tests live in
  * test/unit/suppression-governance/exception-schema.test.ts.
  */

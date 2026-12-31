@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { runGit } from "../scripts/diff-files.js"
-import { packageVersion } from "../scripts/openssf-scorecard/gh-api.js"
+import { readPackageVersion } from "../scripts/openssf-scorecard/gh-api.js"
 import { fetchOfficialResult } from "../scripts/openssf-scorecard/official.js"
 import { renderScorecardMarkdown } from "../scripts/openssf-scorecard/render-markdown.js"
 import type {
@@ -67,7 +67,7 @@ interface RunOutput {
 // instead of in their check files. `policy` below reads
 // `dependencies["security-deps"]`, the same pattern `checks/mutation.ts`
 // uses for `suppression-governance`.
-export const openssfScorecard: CheckDefinitionConfig = {
+export const OPENSSF_SCORECARD_CHECK: CheckDefinitionConfig = {
   run: ["tsx", "scripts/openssf-scorecard/run.ts"],
   output: { format: "json" },
   policy: async ({ result, dependencies }) => {
@@ -95,7 +95,7 @@ export const openssfScorecard: CheckDefinitionConfig = {
     const provenance: ScorecardProvenance = {
       date: generatedAt,
       repo: { name: parsed.value.repo, commit },
-      scorecard: { version: packageVersion(root), commit },
+      scorecard: { version: readPackageVersion(root), commit },
     }
 
     // Fetched live, never hardcoded: see weights.ts's module doc

@@ -11,8 +11,10 @@ export interface FakeRepo {
   readonly refs?: readonly string[]
   /** Commands (joined with spaces) that fail, returning undefined. */
   readonly failing?: readonly string[]
-  /** Paths `readFile` cannot read even though git lists them. */
-  readonly unreadable?: readonly string[]
+  /** Paths git lists that are gone when read: `readFile` resolves to `undefined`. */
+  readonly missing?: readonly string[]
+  /** Paths that are there but cannot be read: `readFile` rejects with an own `EACCES` code. */
+  readonly rejecting?: readonly string[]
 }
 
 export interface FakeCalls {
@@ -62,7 +64,7 @@ export function fakeGit(repo: FakeRepo): { capabilities: GitCapabilities; calls:
     return lines.join("")
   }
 
-  const git = async (args: readonly string[]): Promise<string | undefined> => {
+  const runGit = async (args: readonly string[]): Promise<string | undefined> => {
     const command = args.join(" ")
     calls.git.push(command)
     if (repo.failing?.includes(command) === true) {
@@ -91,10 +93,13 @@ export function fakeGit(repo: FakeRepo): { capabilities: GitCapabilities; calls:
 
   const readFile = async (path: string): Promise<string | undefined> => {
     calls.read.push(path)
-    return repo.unreadable?.includes(path) === true
-      ? undefined
-      : (repo.work[path] ?? untracked[path])
+    if (repo.rejecting?.includes(path) === true) {
+      throw Object.assign(new Error(`EACCES: permission denied, open '${path}'`), {
+        code: "EACCES",
+      })
+    }
+    return repo.missing?.includes(path) === true ? undefined : (repo.work[path] ?? untracked[path])
   }
 
-  return { capabilities: { git, readFile }, calls }
+  return { capabilities: { runGit, readFile }, calls }
 }

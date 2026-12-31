@@ -2,7 +2,8 @@
 // clean run is kept, so a replay never repeats a survivor or a timeout.
 
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
+import { getHasPath } from "./fs-present.mjs"
 import path from "node:path"
 
 export const CACHE_DIRECTORY = ".repo-contract/cache"
@@ -38,7 +39,7 @@ export function isClean(report) {
  * @param {Record<string, unknown>} key.config - The loaded Stryker config.
  * @param {string} key.restriction - What the run is restricted to, `""` for everything.
  * @param {readonly string[]} key.generated - Paths the run writes, never inputs to it.
- * @param {object} key.affected - The engine, for `cacheKey`.
+ * @param {object} key.affected - The engine, for `computeCacheKey`.
  * @returns {Promise<{ key: string, inputs: Record<string, string> } | undefined>} The key, or
  *   `undefined` when git cannot list the files.
  */
@@ -52,10 +53,14 @@ export async function cacheInputs({ cwd, git, config, restriction, generated, af
   const inputs = {}
   for (const file of listed.split("\0").filter((name) => name !== "" && !isGenerated(name))) {
     // A file git lists but the checkout deleted is no input.
-    if (existsSync(path.join(cwd, file))) inputs[file] = digest(readFileSync(path.join(cwd, file)))
+    if (getHasPath(path.join(cwd, file))) inputs[file] = digest(readFileSync(path.join(cwd, file)))
   }
   inputs["(stryker config)"] = digest(JSON.stringify(config))
   inputs["(restriction)"] = digest(restriction)
-  const key = affected.cacheKey({ check: CACHE_CHECK, inputs, tools: { node: process.version } })
+  const key = affected.computeCacheKey({
+    check: CACHE_CHECK,
+    inputs,
+    tools: { node: process.version },
+  })
   return { key, inputs }
 }

@@ -2,7 +2,7 @@
 // `run: ["tsx", "scripts/dead-code/check.ts"]` in repo-contract.config.ts. It prints ONLY the JSON
 // evidence to stdout. A scaffolding notice goes to stderr.
 //
-// This repository runs knip itself rather than through the published `deadCode` preset.
+// This repository runs knip itself rather than through the published `createDeadCodeCheck()` preset.
 // The preset (`src/presets/dead-code.ts`) has an `exemptUnusedDevDependencies` option, which is a
 // config-time exempt list. This repository's registry-reconciliation model cannot use one.
 // The registry that would suppress a finding can only be built from findings that already ran
@@ -11,14 +11,14 @@
 // preset stays as it is, for consumers who want its simpler, non-reconciled model.
 
 import { sync as spawnSync } from "cross-spawn"
+import { readFileSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import {
   loadExceptionRegistry,
   reconcileExceptions,
   writeExceptionRegistry,
-  asFlatExceptionRecords,
+  flattenExceptionRecords,
   validateExceptionRegistry,
 } from "../../src/helpers/index.js"
 import type { StandardSchemaV1 } from "../../src/helpers/index.js"
@@ -30,6 +30,7 @@ import type {
 } from "./evidence-types.js"
 import { deriveDeadCodeId } from "./evidence-types.js"
 import { DEAD_CODE_EXCEPTION_SCHEMA, createDeadCodeStub } from "./registry.js"
+import { getIsMain } from "../is-main.mjs"
 
 const REGISTRY_RELATIVE_PATH = ".repo-contract/exceptions/dead-code.json"
 
@@ -125,7 +126,7 @@ function formatEntry(entry: KnipIssueEntry | readonly KnipIssueEntry[]): {
  * @param value - The value to check.
  * @returns Whether `value` is a plain object (not `null`, not an array).
  */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -135,8 +136,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * @param value - The value to check.
  * @returns Whether `value` is a well-formed single issue entry.
  */
-function isValidIssueEntry(value: unknown): value is KnipIssueEntry {
-  if (!isPlainObject(value)) return false
+function getIsValidIssueEntry(value: unknown): value is KnipIssueEntry {
+  if (!getIsPlainObject(value)) return false
   if (typeof value.name !== "string") return false
   if (value.line !== undefined && typeof value.line !== "number") return false
   if (value.col !== undefined && typeof value.col !== "number") return false
@@ -149,10 +150,10 @@ function isValidIssueEntry(value: unknown): value is KnipIssueEntry {
  * @param value - The value to check.
  * @returns Whether `value` is a well-formed category entry (single or grouped).
  */
-function isValidCategoryEntryOrGroup(
+function getIsValidCategoryEntryOrGroup(
   value: unknown,
 ): value is KnipIssueEntry | readonly KnipIssueEntry[] {
-  return Array.isArray(value) ? value.every(isValidIssueEntry) : isValidIssueEntry(value)
+  return Array.isArray(value) ? value.every(getIsValidIssueEntry) : getIsValidIssueEntry(value)
 }
 
 /**
@@ -162,13 +163,13 @@ function isValidCategoryEntryOrGroup(
  * @param value - The value to check.
  * @returns Whether `value` is a well-formed single knip issue.
  */
-function isValidKnipIssue(value: unknown): value is KnipIssue {
-  if (!isPlainObject(value)) return false
+function getIsValidKnipIssue(value: unknown): value is KnipIssue {
+  if (!getIsPlainObject(value)) return false
   if (typeof value.file !== "string") return false
   for (const category of Object.keys(CATEGORY_KIND)) {
     const entries = value[category]
     if (entries === undefined) continue
-    if (!Array.isArray(entries) || !entries.every(isValidCategoryEntryOrGroup)) return false
+    if (!Array.isArray(entries) || !entries.every(getIsValidCategoryEntryOrGroup)) return false
   }
   return true
 }
@@ -207,6 +208,66 @@ export function buildDeadCodeFindings(report: KnipReport): readonly DeadCodeFind
   return findings
 }
 
+/** This repository's root: the folder holding its own package.json, two levels above this script. */
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..")
+
+/**
+ * Finds the knip this repository installed: the nearest `node_modules/knip` from `cwd` up to `root`, and the script
+ * its own `bin.knip` names. The walk stops at `root`, so a stray knip above the repository (such as one in the home
+ * folder) is never used, and a `cwd` outside `root` is refused. Run with the current Node, it needs no
+ * `node_modules/.bin` on PATH, so the check works the same under `npm run`, a bare `vitest` and a CI job. knip's
+ * `exports` hides its package.json from `require.resolve`.
+ * @param cwd - Where to start looking.
+ * @param root - The repository root; the walk never goes above it.
+ * @returns The absolute path of knip's CLI script, or an error naming why none could be used.
+ */
+export function findKnipCli(
+  cwd: string,
+  root: string = REPOSITORY_ROOT,
+): { readonly cli: string } | { readonly error: string } {
+  const top = path.resolve(root)
+  const start = path.resolve(cwd)
+  const relative = path.relative(top, start)
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    return {
+      error: `The dead-code check runs only inside this repository (${top}); ${start} is outside it, so no knip there is used.`,
+    }
+  }
+  const steps = relative === "" ? [] : relative.split(path.sep)
+  const dirs = steps.map((_, index) => path.join(top, ...steps.slice(0, steps.length - index)))
+  for (const dir of [...dirs, top]) {
+    const packageDir = path.join(dir, "node_modules", "knip")
+    const manifestFile = path.join(packageDir, "package.json")
+    let manifest: unknown
+    try {
+      manifest = JSON.parse(readFileSync(manifestFile, "utf8"))
+    } catch (error) {
+      const code: unknown =
+        typeof error === "object" && error !== null && Object.hasOwn(error, "code")
+          ? Reflect.get(error, "code")
+          : undefined
+      if (code !== "ENOENT" && code !== "ENOTDIR") {
+        return {
+          error: `Could not read ${manifestFile} (${typeof code === "string" ? code : "not valid JSON"}), so the knip installed there cannot be used.`,
+        }
+      }
+      manifest = undefined
+    }
+    const bin: unknown =
+      typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "bin") : undefined
+    const script: unknown =
+      typeof bin === "string"
+        ? bin
+        : typeof bin === "object" && bin !== null
+          ? Reflect.get(bin, "knip")
+          : undefined
+    if (typeof script === "string") return { cli: path.join(packageDir, script) }
+  }
+  return {
+    error: `The \`knip\` CLI is not installed: no node_modules/knip from ${start} up to the repository root ${top} (it is a required devDependency of this repository).`,
+  }
+}
+
 /**
  * Runs `knip --reporter json` and parses its result. Never throws: every recognized or
  * unrecognized outcome becomes a well-formed result instead.
@@ -218,7 +279,10 @@ function runKnip(
 ):
   | { readonly ok: true; readonly findings: readonly DeadCodeFinding[] }
   | { readonly ok: false; readonly error: string } {
-  const result = spawnSync("knip", ["--reporter", "json"], {
+  const found = findKnipCli(cwd)
+  if ("error" in found) return { ok: false, error: found.error }
+  const { cli } = found
+  const result = spawnSync(process.execPath, [cli, "--reporter", "json"], {
     cwd,
     encoding: "utf8",
     // In practice, a full knip run across this repository's source completes in well under a
@@ -258,9 +322,9 @@ function runKnip(
     }
   }
   if (
-    !isPlainObject(parsed) ||
+    !getIsPlainObject(parsed) ||
     !Array.isArray(parsed.issues) ||
-    !parsed.issues.every(isValidKnipIssue)
+    !parsed.issues.every(getIsValidKnipIssue)
   ) {
     return {
       ok: false,
@@ -271,20 +335,35 @@ function runKnip(
   return { ok: true, findings: buildDeadCodeFindings(parsed as unknown as KnipReport) }
 }
 
+/** Where `runDeadCodeCheck` reads and writes its registry. */
+export interface DeadCodeCheckOptions {
+  /**
+   * The registry file to reconcile and write, as an absolute path. Defaults to
+   * `.repo-contract/exceptions/dead-code.json` under `root`. A test passes a copy in a temporary
+   * folder, so a run never writes into the repository it checks.
+   */
+  readonly registryFile?: string
+}
+
 /**
- * The check's full logic: run knip raw (no exemptions), then reconcile
- * `.repo-contract/exceptions/dead-code.json` against every finding and write it back.
+ * The check's full logic: run knip raw (no exemptions), then reconcile the registry
+ * (`.repo-contract/exceptions/dead-code.json` by default) against every finding and write it back.
  * @param root - Absolute path to the repository (or fixture root) being checked.
+ * @param options - where the registry is read and written.
  * @returns The full `DeadCodeEvidence`.
  */
-export async function runDeadCodeCheck(root: string): Promise<DeadCodeEvidence> {
+export async function runDeadCodeCheck(
+  root: string,
+  options: DeadCodeCheckOptions = {},
+): Promise<DeadCodeEvidence> {
   const knip = runKnip(root)
   if (!knip.ok) return { ok: false, error: knip.error }
   const { findings } = knip
-  const registryPath = path.join(root, REGISTRY_RELATIVE_PATH)
+  const registryPath = options.registryFile ?? path.join(root, REGISTRY_RELATIVE_PATH)
+  const registryLabel = options.registryFile ?? REGISTRY_RELATIVE_PATH
 
   const empty = {
-    registryPath: REGISTRY_RELATIVE_PATH,
+    registryPath: registryLabel,
     findings,
     activeExceptions: {} as Record<string, DeadCodeExceptionRecord>,
     staleExceptions: [] as readonly DeadCodeExceptionRecord[],
@@ -315,7 +394,7 @@ export async function runDeadCodeCheck(root: string): Promise<DeadCodeEvidence> 
   }
   const write = await writeExceptionRegistry({
     path: registryPath,
-    records: asFlatExceptionRecords([...activeRecords, ...staleRecords]),
+    records: flattenExceptionRecords([...activeRecords, ...staleRecords]),
   })
   if (!write.ok)
     return { ...empty, ok: true, registryError: [`Writing the registry failed: ${write.error}`] }
@@ -325,7 +404,7 @@ export async function runDeadCodeCheck(root: string): Promise<DeadCodeEvidence> 
 
   return {
     ok: true,
-    registryPath: REGISTRY_RELATIVE_PATH,
+    registryPath: registryLabel,
     findings,
     activeExceptions,
     staleExceptions: staleRecords,
@@ -333,7 +412,7 @@ export async function runDeadCodeCheck(root: string): Promise<DeadCodeEvidence> 
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const evidence = await runDeadCodeCheck(process.cwd())
   if (evidence.ok && evidence.scaffoldedIds.length > 0) {
     process.stderr.write(

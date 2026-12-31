@@ -1,0 +1,19 @@
+{
+  // Type-checks the hand-written declarations: the .d.mts beside each .mjs in bin/, scripts/ and
+  // eslint-rules/, and test/helpers' .d.ts. tsconfig.json sets skipLibCheck, which skips every
+  // declaration file, so a wrong or unknown type in one of these would never be reported there.
+  // This is a program of its own because skipLibCheck off for the whole project would also check
+  // dependencies' declarations. The `typecheck-declarations` check runs it;
+  // test/unit/meta/declarations-in-program.test.ts keeps its file list exact.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "skipLibCheck": false
+  },
+  "include": [
+    "bin/**/*.d.mts",
+    "scripts/**/*.d.mts",
+    "eslint-rules/**/*.d.mts",
+    "test/helpers/**/*.d.ts"
+  ],
+  "exclude": ["**/fixtures/**", "**/node_modules/**"]
+}

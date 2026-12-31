@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { coverage } from "../../../src/presets/coverage.js"
-import { crap } from "../../../src/presets/crap.js"
-import { duplication } from "../../../src/presets/duplication.js"
-import { mutation } from "../../../src/presets/mutation.js"
+import { createCoverageCheck } from "../../../src/presets/coverage.js"
+import { createCrapCheck } from "../../../src/presets/crap.js"
+import { createDuplicationCheck } from "../../../src/presets/duplication.js"
+import { createMutationCheck } from "../../../src/presets/mutation.js"
 import { PRESET_SETTINGS } from "../../../src/tiers/catalog.js"
 import type { CheckDefinitionConfig, CheckEvidence } from "../../../src/types.js"
 import { fakeCheckEvidence, fakeContext } from "../presets/fixtures.js"
@@ -18,7 +18,10 @@ const { readFile, lstat } = vi.hoisted(() => ({
 }))
 vi.mock("node:fs/promises", async () => {
   const { openOver } = await import("../../helpers/open-over-read-file.js")
-  return { readFile, lstat, open: openOver(readFile) }
+  // No report on disk: stat rejects as the file system does for a missing file, with an own ENOENT code.
+  const stat = () =>
+    Promise.reject(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))
+  return { readFile, lstat, stat, open: openOver(readFile) }
 })
 
 beforeEach(() => {
@@ -38,7 +41,7 @@ async function outcomeOf(
 }
 
 describe("PRESET_SETTINGS matches the presets' own defaults", () => {
-  it("coverage() judges lines and statements at 80 and nothing else", async () => {
+  it("createCoverageCheck() judges lines and statements at 80 and nothing else", async () => {
     expect(PRESET_SETTINGS.Coverage).toEqual({ lines: 80, statements: 80 })
     const metric = (pct: number) => ({ total: 10, covered: 8, skipped: 0, pct })
     const summary = (lines: number, statements: number) =>
@@ -57,12 +60,12 @@ describe("PRESET_SETTINGS matches the presets' own defaults", () => {
           },
         },
       })
-    expect(await outcomeOf(coverage(), summary(80, 80))).toBe("pass")
-    expect(await outcomeOf(coverage(), summary(79.9, 80))).toBe("fail")
-    expect(await outcomeOf(coverage(), summary(80, 79.9))).toBe("fail")
+    expect(await outcomeOf(createCoverageCheck(), summary(80, 80))).toBe("pass")
+    expect(await outcomeOf(createCoverageCheck(), summary(79.9, 80))).toBe("fail")
+    expect(await outcomeOf(createCoverageCheck(), summary(80, 79.9))).toBe("fail")
   })
 
-  it("crap() fails above CRAP 30 or complexity 20 and passes at both", async () => {
+  it("createCrapCheck() fails above CRAP 30 or complexity 20 and passes at both", async () => {
     expect(PRESET_SETTINGS.Crap).toEqual({ threshold: 30, maxComplexity: 20 })
     const scored = (complexity: number, score: number) => {
       readFile.mockResolvedValue(
@@ -70,14 +73,14 @@ describe("PRESET_SETTINGS matches the presets' own defaults", () => {
           functions: [{ file: "src/a.ts", name: "f", startLine: 1, complexity, crap: score }],
         }),
       )
-      return outcomeOf(crap(), fakeCheckEvidence({ command: "crap4ts" }))
+      return outcomeOf(createCrapCheck(), fakeCheckEvidence({ command: "crap4ts" }))
     }
     expect(await scored(20, 30)).toBe("pass")
     expect(await scored(21, 21)).toBe("fail")
     expect(await scored(5, 30.5)).toBe("fail")
   })
 
-  it("duplication() fails on any duplicated block, a budget of 0", async () => {
+  it("createDuplicationCheck() fails on any duplicated block, a budget of 0", async () => {
     expect(PRESET_SETTINGS.Duplication).toEqual({ maxPercentage: 0 })
     const span = (name: string) => ({ name, start: 1, end: 6 })
     readFile.mockResolvedValue(
@@ -97,12 +100,12 @@ describe("PRESET_SETTINGS matches the presets' own defaults", () => {
       }),
     )
     const evidence = fakeCheckEvidence({ command: "jscpd" })
-    expect(await outcomeOf(duplication(), evidence)).toBe("fail")
+    expect(await outcomeOf(createDuplicationCheck(), evidence)).toBe("fail")
     // The same report passes a 0.01% budget, so the failure above is the budget's.
-    expect(await outcomeOf(duplication({ maxPercentage: 0.01 }), evidence)).toBe("pass")
+    expect(await outcomeOf(createDuplicationCheck({ maxPercentage: 0.01 }), evidence)).toBe("pass")
   })
 
-  it("mutation() passes a score of 80 and fails one of 79.9", async () => {
+  it("createMutationCheck() passes a score of 80 and fails one of 79.9", async () => {
     expect(PRESET_SETTINGS.Mutation).toEqual({ minScore: 80 })
     const report = "reports/mutation/mutation.json"
     const run = fakeCheckEvidence({
@@ -148,8 +151,8 @@ describe("PRESET_SETTINGS matches the presets' own defaults", () => {
       )
     }
     serve(800, 200)
-    expect(await outcomeOf(mutation(), run)).toBe("pass")
+    expect(await outcomeOf(createMutationCheck(), run)).toBe("pass")
     serve(799, 201)
-    expect(await outcomeOf(mutation(), run)).toBe("fail")
+    expect(await outcomeOf(createMutationCheck(), run)).toBe("fail")
   })
 })

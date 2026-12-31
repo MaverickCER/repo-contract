@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { plannedChecks, tierChecks, tierSettings } from "../../../src/tiers/catalog.js"
-import { explainTier, renderExplain, tierBaseline } from "../../../src/tiers/explain.js"
+import { getPlannedChecks, getTierChecks, getTierSettings } from "../../../src/tiers/catalog.js"
+import { explainTier, renderExplain, getTierBaseline } from "../../../src/tiers/explain.js"
 import type { ExplainBaseline } from "../../../src/tiers/explain.js"
-import { app, basic, strict } from "../../../src/tiers/tiers.js"
+import { createAppTier, createBasicTier, createStrictTier } from "../../../src/tiers/tiers.js"
 import type { CheckDefinitionConfig } from "../../../src/types.js"
+import {
+  createAssignedMembers,
+  runWithPollutedPrototype,
+} from "../../helpers/polluted-prototype.js"
 
 const HAND_WRITTEN: CheckDefinitionConfig = {
   run: ["node", "-e", ""],
@@ -11,10 +15,10 @@ const HAND_WRITTEN: CheckDefinitionConfig = {
 }
 
 const IPC_BASELINE: ExplainBaseline = {
-  ...tierBaseline("strict"),
+  ...getTierBaseline("strict"),
   name: "internal-package-contract",
-  checks: [...tierChecks("strict"), "Prose"],
-  settings: { ...tierSettings("strict"), Mutation: { minScore: 100 } },
+  checks: [...getTierChecks("strict"), "Prose"],
+  settings: { ...getTierSettings("strict"), Mutation: { minScore: 100 } },
 }
 
 /**
@@ -27,17 +31,28 @@ function without(checks: object, id: string): Record<string, unknown> {
 }
 
 describe("R1e explainTier and renderExplain", () => {
-  it("explains a strict() config with no loosening against its own tier", () => {
-    const explanation = explainTier(strict())
+  it.each([
+    ["a name that is no text", 7, { Lint: "standard" }],
+    ["layers that are null", "x", null],
+    ["layers that are text", "x", "Lint"],
+  ])("reads no standard from %s", (_label, standard, setBy) => {
+    const config = createStrictTier()
+    const plain = explainTier(config)
+    const changed = { ...config, tier: { ...(config.tier as object), standard, setBy } }
+    expect(explainTier(changed as never)).toStrictEqual(plain)
+  })
+
+  it("explains a createStrictTier() config with no loosening against its own tier", () => {
+    const explanation = explainTier(createStrictTier())
     expect(explanation).toMatchObject({
       schemaVersion: 1,
       tier: "strict",
       baseline: "strict",
       missing: [],
       loosened: [],
-      planned: plannedChecks("strict"),
+      planned: getPlannedChecks("strict"),
     })
-    expect(explanation.checks.map(({ id }) => id)).toEqual(tierChecks("strict"))
+    expect(explanation.checks.map(({ id }) => id)).toEqual(getTierChecks("strict"))
     expect(explanation.checks.every(({ source, enabled }) => source === "tier" && enabled)).toBe(
       true,
     )
@@ -55,7 +70,9 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("lists a lowered coverage threshold as loosened with its baseline and value", () => {
-    const explanation = explainTier(strict({ Coverage: { thresholds: { branches: 70 } } }))
+    const explanation = explainTier(
+      createStrictTier({ Coverage: { thresholds: { branches: 70 } } }),
+    )
     const loosening = { check: "Coverage", setting: "branches", baseline: 80, value: 70 }
     expect(explanation.loosened).toEqual([loosening])
     expect(explanation.checks.find(({ id }) => id === "Coverage")?.loosened).toEqual([loosening])
@@ -63,20 +80,31 @@ describe("R1e explainTier and renderExplain", () => {
 
   it("lists a coverage metric no longer judged as loosened, with value undefined", () => {
     expect(
-      explainTier(strict({ Coverage: { thresholds: { functions: undefined } } })).loosened,
+      explainTier(createStrictTier({ Coverage: { thresholds: { functions: undefined } } }))
+        .loosened,
     ).toEqual([{ check: "Coverage", setting: "functions", baseline: 80, value: undefined }])
   })
 
   it("lists a raised duplication budget as loosened", () => {
-    expect(explainTier(app({ Duplication: { maxPercentage: 5 } })).loosened).toEqual([
+    expect(explainTier(createAppTier({ Duplication: { maxPercentage: 5 } })).loosened).toEqual([
       { check: "Duplication", setting: "maxPercentage", baseline: 2, value: 5 },
     ])
+  })
+
+  it("lists a rate-limited link allowance createStrictTier() no longer enforces as loosened", () => {
+    expect(explainTier(createStrictTier({ DocsLinks: { maxRateLimited: 2 } })).loosened).toEqual([
+      { check: "DocsLinks", setting: "maxRateLimited", baseline: 0, value: 2 },
+    ])
+    expect(
+      explainTier(createStrictTier({ DocsLinks: { maxRateLimited: undefined } })).loosened,
+    ).toEqual([{ check: "DocsLinks", setting: "maxRateLimited", baseline: 0, value: undefined }])
+    expect(explainTier(createAppTier({ DocsLinks: { maxRateLimited: 0 } })).loosened).toEqual([])
   })
 
   it("lists nothing when every change is stricter", () => {
     expect(
       explainTier(
-        strict({
+        createStrictTier({
           Mutation: { minScore: 100 },
           Crap: { threshold: 15 },
           Duplication: { maxPercentage: 0 },
@@ -86,7 +114,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("lists a check turned off with false as loosened (setting enabled)", () => {
-    const explanation = explainTier(strict({ Commits: false, Coverage: false }))
+    const explanation = explainTier(createStrictTier({ Commits: false, Coverage: false }))
     expect(explanation.loosened).toEqual([
       { check: "Coverage", setting: "enabled", baseline: true, value: false },
       { check: "Commits", setting: "enabled", baseline: true, value: false },
@@ -96,7 +124,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("lists a baseline check deleted from checks under missing and as loosened", () => {
-    const config = strict()
+    const config = createStrictTier()
     const checks = without(config.checks, "Mutation")
     const explanation = explainTier({ checks, tier: config.tier })
     expect(explanation.missing).toEqual(["Mutation"])
@@ -107,7 +135,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("marks a check the tier does not contain as source added, with no settings", () => {
-    const config = app()
+    const config = createAppTier()
     const explanation = explainTier({
       checks: { ...config.checks, Mutation: HAND_WRITTEN },
       tier: config.tier,
@@ -122,7 +150,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("explains a config with no tier metadata against an explicit baseline", () => {
-    const explanation = explainTier({ checks: { Format: HAND_WRITTEN } }, tierBaseline("basic"))
+    const explanation = explainTier({ checks: { Format: HAND_WRITTEN } }, getTierBaseline("basic"))
     expect(explanation).toMatchObject({
       tier: undefined,
       baseline: "basic",
@@ -142,8 +170,8 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("compares no settings when the config carries no tier metadata", () => {
-    const { checks } = strict({ Coverage: { thresholds: { branches: 10 } } })
-    expect(explainTier({ checks }, tierBaseline("strict")).loosened).toEqual([])
+    const { checks } = createStrictTier({ Coverage: { thresholds: { branches: 10 } } })
+    expect(explainTier({ checks }, getTierBaseline("strict")).loosened).toEqual([])
   })
 
   it("returns tier undefined and baseline undefined for a config with neither", () => {
@@ -159,7 +187,14 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("treats malformed tier metadata as none", () => {
-    for (const tier of [null, "strict", { name: "fleet" }, { name: "strict", settings: null }]) {
+    for (const tier of [
+      null,
+      "strict",
+      { name: "fleet" },
+      { name: "strict", settings: null },
+      { name: "strict", checks: ["Format", 1], off: [], settings: {} },
+      { name: "strict", checks: ["Format"], off: [null], settings: {} },
+    ]) {
       const explanation = explainTier({ checks: { Format: HAND_WRITTEN }, tier })
       expect(explanation.tier, JSON.stringify(tier)).toBeUndefined()
       expect(explanation.baseline, JSON.stringify(tier)).toBeUndefined()
@@ -174,42 +209,56 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("keeps only a check's numeric settings, so a metric an override unset is not listed", () => {
-    const explanation = explainTier(strict({ Coverage: { thresholds: { functions: undefined } } }))
+    const explanation = explainTier(
+      createStrictTier({ Coverage: { thresholds: { functions: undefined } } }),
+    )
     const coverage = explanation.checks.find(({ id }) => id === "Coverage")
     expect(Object.keys(coverage?.settings ?? {})).toEqual(["lines", "statements", "branches"])
   })
 
   it("judges each check by its own loosening rules, whatever else its baseline group holds", () => {
-    const strictSettings = tierSettings("strict")
+    const strictSettings = getTierSettings("strict")
     const baseline: ExplainBaseline = {
-      ...tierBaseline("strict"),
+      ...getTierBaseline("strict"),
       settings: { ...strictSettings, Crap: { ...strictSettings.Crap, minScore: 100 } as never },
     }
-    expect(explainTier(strict(), baseline).loosened).toEqual([])
+    expect(explainTier(createStrictTier(), baseline).loosened).toEqual([])
   })
 
   it("counts every setting as stricter when the baseline sets nothing for that check", () => {
     const withoutCrap = Object.fromEntries(
-      Object.entries(tierSettings("strict")).filter(([id]) => id !== "Crap"),
+      Object.entries(getTierSettings("strict")).filter(([id]) => id !== "Crap"),
     )
     const baseline = {
-      ...tierBaseline("strict"),
+      ...getTierBaseline("strict"),
       settings: withoutCrap,
     } as unknown as ExplainBaseline
-    expect(explainTier(strict(), baseline).loosened).toEqual([])
+    expect(explainTier(createStrictTier(), baseline).loosened).toEqual([])
   })
 
-  it("tierBaseline(name) carries the tier's checks, settings and planned checks", () => {
-    expect(tierBaseline("library")).toEqual({
+  it("takes no baseline group from a polluted Object.prototype when the baseline lacks one", () => {
+    const settings = { ...getTierSettings("strict") }
+    Reflect.deleteProperty(settings, "Crap")
+    const baseline: ExplainBaseline = { ...getTierBaseline("strict"), settings }
+    const config = createStrictTier()
+    const outcome = runWithPollutedPrototype(
+      createAssignedMembers({ Crap: { threshold: 1, maxComplexity: 1 } }),
+      () => explainTier(config, baseline).loosened,
+    )
+    expect(outcome).toEqual({ ok: true, value: [] })
+  })
+
+  it("getTierBaseline(name) carries the tier's checks, settings and planned checks", () => {
+    expect(getTierBaseline("library")).toEqual({
       name: "library",
-      checks: tierChecks("library"),
-      settings: tierSettings("library"),
-      planned: plannedChecks("library"),
+      checks: getTierChecks("library"),
+      settings: getTierSettings("library"),
+      planned: getPlannedChecks("library"),
     })
   })
 
   it("compares against a supplied baseline, as IPC does for its Loosened section", () => {
-    const explanation = explainTier(strict(), IPC_BASELINE)
+    const explanation = explainTier(createStrictTier(), IPC_BASELINE)
     expect(explanation.baseline).toBe("internal-package-contract")
     expect(explanation.tier).toBe("strict")
     expect(explanation.missing).toEqual(["Prose"])
@@ -221,7 +270,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("renderExplain text lists each check, then a Loosened heading, then planned checks", () => {
-    const config = app({ Duplication: { maxPercentage: 5 }, DeadCode: false })
+    const config = createAppTier({ Duplication: { maxPercentage: 5 }, DeadCode: false })
     const explanation = explainTier({
       checks: { ...config.checks, Sbom: HAND_WRITTEN },
       tier: config.tier,
@@ -257,12 +306,12 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("renderExplain separates a check's status from its settings with a semicolon", () => {
-    const text = renderExplain(explainTier(app({ Duplication: false })))
+    const text = renderExplain(explainTier(createAppTier({ Duplication: false })))
     expect(text).toContain("  Duplication      off; maxPercentage 2\n")
   })
 
   it("renderExplain names deleted checks and unjudged metrics in the loosened list", () => {
-    const config = strict({ Coverage: { thresholds: { functions: undefined } } })
+    const config = createStrictTier({ Coverage: { thresholds: { functions: undefined } } })
     const checks = without(config.checks, "Mutation")
     const text = renderExplain(explainTier({ checks, tier: config.tier }))
     expect(text).toContain("  Coverage functions: not judged (baseline 80)\n")
@@ -270,7 +319,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("renderExplain markdown uses the heading option over the loosened list", () => {
-    const config = basic({ SecurityDeps: false })
+    const config = createBasicTier({ SecurityDeps: false })
     const checks = without(config.checks, "Lint")
     expect(
       renderExplain(explainTier({ checks, tier: config.tier }), {
@@ -298,7 +347,7 @@ describe("R1e explainTier and renderExplain", () => {
 
   it("renderExplain markdown lists settings and planned checks", () => {
     expect(
-      renderExplain(explainTier(app({ Coverage: { thresholds: { lines: 70 } } })), {
+      renderExplain(explainTier(createAppTier({ Coverage: { thresholds: { lines: 70 } } })), {
         format: "markdown",
       }),
     ).toMatchInlineSnapshot(`
@@ -333,7 +382,7 @@ describe("R1e explainTier and renderExplain", () => {
   })
 
   it("renderExplain says nothing is loosened when the list is empty", () => {
-    expect(renderExplain(explainTier(basic()))).toMatchInlineSnapshot(`
+    expect(renderExplain(explainTier(createBasicTier()))).toMatchInlineSnapshot(`
       "Tier basic, compared with basic.
 
       Checks:
@@ -362,9 +411,9 @@ describe("R1e explainTier and renderExplain", () => {
       "
     `)
     expect(
-      renderExplain(explainTier({ checks: { Format: HAND_WRITTEN } }, tierBaseline("basic"))).split(
-        "\n",
-      )[0],
+      renderExplain(
+        explainTier({ checks: { Format: HAND_WRITTEN } }, getTierBaseline("basic")),
+      ).split("\n")[0],
     ).toMatchInlineSnapshot(`"No tier metadata: checks are compared with basic, settings are not."`)
   })
 })

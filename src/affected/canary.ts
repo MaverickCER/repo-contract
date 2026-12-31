@@ -35,6 +35,8 @@ export interface CanaryResult {
  * })
  * if (!clean) console.log(`The affected run missed: ${escapes.join(", ")}`)
  * ```
+ * @remarks
+ * Never throws; it only compares the three lists.
  */
 export function findEscapes(input: CanaryInput): CanaryResult {
   const affected = new Set(input.affectedTests)

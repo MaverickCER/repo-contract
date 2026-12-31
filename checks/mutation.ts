@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { resolveMutants } from "../src/affected/mutation-report.js"
 import type { ResolvedMutant } from "../src/affected/mutation-report.js"
-import { mutation as mutationPreset } from "../src/presets/mutation.js"
+import { createMutationCheck as mutationPreset } from "../src/presets/mutation.js"
 import {
   COMMENT_IGNORE_REASON,
   readMutationRun,
@@ -30,7 +30,7 @@ const STRYKER_REPORT = "reports/mutation/mutation.json"
  * The preset leaves every Ignored mutant out of the score. This repository trusts only two kinds:
  * a static mutant (stryker.config.mjs's `ignoreStatic`, one reviewed config decision) and a
  * comment-ignored one whose directive suppression-governance holds a complete record for
- * (specs/decisions/0006-suppression-governance.md). Any other ignore, such as an
+ * (specs/exceptions.md). Any other ignore, such as an
  * `excludedMutations` entry, would hide code from the score with no review.
  * @param mutants - the run's mutants.
  * @returns one line per unexplained ignore.
@@ -103,7 +103,7 @@ async function privateRuleProblems(context: PolicyContext): Promise<string[]> {
       `The run judged ${run.report}, not ${STRYKER_REPORT}, so its ignored mutants cannot be checked.`,
     ]
   }
-  const parsed = await readJsonReport<unknown>(
+  const parsed = await readJsonReport(
     () => readFile("reports/mutation/mutation.json", "utf8"),
     "unreadable",
     "invalid",
@@ -126,7 +126,7 @@ async function privateRuleProblems(context: PolicyContext): Promise<string[]> {
 // `isolated: true` comes from the preset: Stryker's workers beside the concurrent test suite
 // starved timing margins and flaked run-checks.test.ts's SIGINT-cleanup test. The evidence edge
 // to suppression-governance is declared in repo-contract.config.ts.
-export const mutation: CheckDefinitionConfig = {
+export const MUTATION_CHECK: CheckDefinitionConfig = {
   ...preset,
   run: ["node", "bin/repo-contract.mjs", ...presetArgs],
   policy: async (context) => {

@@ -25,14 +25,14 @@ import type { CheckSchema, RepoContractConfig, ValidatedCheckSchema } from "../t
  * ```ts
  * import { spawn } from "node:child_process"
  * import { defineRepoContract } from "repo-contract"
- * import { lint, typecheck } from "repo-contract/presets"
+ * import { createLintCheck, createTypecheckCheck } from "repo-contract/presets"
  *
  * export default defineRepoContract({
  *   spawn,
  *   env: process.env,
  *   checks: {
- *     typecheck,
- *     lint: lint(),
+ *     typecheck: createTypecheckCheck(),
+ *     lint: createLintCheck(),
  *     tests: {
  *       run: ["npm", "test"],
  *       dependsOn: ["typecheck"],

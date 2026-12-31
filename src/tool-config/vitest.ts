@@ -1,14 +1,18 @@
 /**
- * A Vitest config whose coverage writes what the `coverage` and `crap` presets read, over the
+ * A Vitest config whose coverage writes what the `createCoverageCheck()` and `createCrapCheck()` presets read, over the
  * source directory minus the exclude list.
  * @packageDocumentation
  */
-import { excludeGlobs, sourceGlob } from "./exclude.js"
+import { mergeExcludeGlobs, sourceGlob } from "./exclude.js"
 import type { ToolConfigOptions } from "./types.js"
+import { ownFields } from "../parsing/own-fields.js"
 
-/** Options for {@link vitestConfig}. */
+/** Options for {@link createVitestConfig}. */
 export interface VitestConfigOptions extends Pick<ToolConfigOptions, "srcDir" | "exclude"> {
-  /** Test file globs. Defaults to `["test/**\/*.test.ts"]`. */
+  /**
+   * Test file globs.
+   * @defaultValue `["test/**\/*.test.ts"]`
+   */
   readonly include?: readonly string[]
 }
 
@@ -20,13 +24,14 @@ export type CoverageReporterName = "text" | "html" | "lcov" | "json" | "json-sum
  * mutable copies, as Vitest's config type takes.
  */
 export interface VitestConfigFragment {
+  /** The `test` block to merge into the Vitest config: test globs and coverage settings. */
   readonly test: {
     readonly include: string[]
     readonly coverage: {
       readonly provider: "v8"
       /** Includes `json-summary` and `json`, which the presets read. */
       readonly reporter: CoverageReporterName[]
-      /** `coverage`: the presets read `coverage/coverage-summary.json` and `coverage/coverage-final.json`. */
+      /** `createCoverageCheck()`: the presets read `coverage/coverage-summary.json` and `coverage/coverage-final.json`. */
       readonly reportsDirectory: string
       readonly reportOnFailure: boolean
       readonly include: string[]
@@ -36,20 +41,22 @@ export interface VitestConfigFragment {
 }
 
 /**
- * `reportOnFailure` is on so a failing run still leaves a summary for the `coverage` preset to
+ * `reportOnFailure` is on so a failing run still leaves a summary for the `createCoverageCheck()` preset to
  * judge, rather than a stale one from an earlier run.
  * @param options - the source directory, test globs and exclude list.
  * @returns the Vitest settings.
  * @example
  * ```ts
  * // vitest.config.ts
- * import { vitestConfig } from "repo-contract/config/vitest"
+ * import { createVitestConfig } from "repo-contract/config/vitest"
  *
- * export default vitestConfig({ include: ["test/unit/*.test.ts"] })
+ * export default createVitestConfig({ include: ["test/unit/*.test.ts"] })
  * ```
  * @beta
+ * @throws {TypeError} If an `exclude` glob is blank or starts with `!`, or `srcDir` names no directory.
  */
-export function vitestConfig(options: VitestConfigOptions = {}): VitestConfigFragment {
+export function createVitestConfig(options: VitestConfigOptions = {}): VitestConfigFragment {
+  options = ownFields(options)
   return {
     test: {
       include: [...(options.include ?? ["test/**/*.test.ts"])],
@@ -59,7 +66,7 @@ export function vitestConfig(options: VitestConfigOptions = {}): VitestConfigFra
         reportsDirectory: "coverage",
         reportOnFailure: true,
         include: [sourceGlob(options.srcDir)],
-        exclude: [...excludeGlobs(options.exclude)],
+        exclude: [...mergeExcludeGlobs(options.exclude)],
       },
     },
   }

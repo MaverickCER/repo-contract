@@ -24,6 +24,11 @@ export interface LinkJudgementInput {
    * directory link as broken, though every git host renders it.
    */
   readonly existsLocally: (url: string, parent: string | undefined) => boolean
+  /**
+   * The most links that may stay unverified because they answered HTTP 429 before the crawl fails.
+   * `undefined` never fails for them: they warn.
+   */
+  readonly maxRateLimited?: number
 }
 
 const EXTERNAL = /^https?:\/\//i
@@ -87,14 +92,15 @@ function section(heading: string, links: readonly CheckedLink[]): string[] {
 }
 
 /**
- * Judges a crawl. A link that answered HTTP 429 passes and is listed: a rate limit says nothing
- * about whether the page exists. A local link that exists on disk passes. Any other broken link
- * fails.
- * @param input - the links and the file-system probe.
+ * Judges a crawl. A link that answered HTTP 429 is never verified, since a rate limit says nothing
+ * about whether the page exists: it warns, and fails once there are more of them than
+ * `maxRateLimited`. A local link that exists on disk passes. Any other broken link fails. `counts`
+ * holds `checked`, `verified`, `rateLimited`, `broken`, `onDisk` and `skipped`.
+ * @param input - the links, the file-system probe and the rate-limit allowance.
  * @returns the verdict.
  */
 export function judgeLinks(input: LinkJudgementInput): PolicyResult {
-  const { links, existsLocally } = input
+  const { links, existsLocally, maxRateLimited } = input
   const rateLimited: CheckedLink[] = []
   const onDisk: CheckedLink[] = []
   const broken: CheckedLink[] = []
@@ -110,6 +116,20 @@ export function judgeLinks(input: LinkJudgementInput): PolicyResult {
     else broken.push(link)
   }
 
+  const ok = links.filter((link) => link.state === "OK").length
+  const counts = {
+    checked: links.length,
+    verified: ok + onDisk.length,
+    rateLimited: rateLimited.length,
+    broken: broken.length,
+    onDisk: onDisk.length,
+    skipped: links.filter((link) => link.state === "SKIPPED").length,
+  }
+  const notVerified = section(
+    `${String(rateLimited.length)} link(s) not verified (rate-limited): each answered HTTP 429, which says nothing about whether the page exists:`,
+    rateLimited,
+  )
+
   if (broken.length > 0) {
     return {
       outcome: "fail",
@@ -120,23 +140,39 @@ export function judgeLinks(input: LinkJudgementInput): PolicyResult {
             link.status === undefined ? "no HTTP status" : `HTTP ${String(link.status)}`
           return `- ${link.url} returned ${status}${from(link)}`
         }),
+        ...notVerified,
       ].join("\n"),
+      counts,
     }
   }
 
+  if (rateLimited.length > (maxRateLimited ?? Number.POSITIVE_INFINITY)) {
+    return {
+      outcome: "fail",
+      rationale: [
+        `linkinator could not verify ${String(rateLimited.length)} link(s), more than maxRateLimited allows (${String(maxRateLimited)}): each answered HTTP 429 after linkinator's retries.`,
+        ...notVerified,
+        "Run the check again later, lower linkinator's --concurrency so the host limits it less, or raise maxRateLimited.",
+      ].join("\n"),
+      counts,
+    }
+  }
+
+  const tally =
+    rateLimited.length > 0
+      ? `: ${String(counts.verified)} verified, ${String(rateLimited.length)} not verified (rate-limited)`
+      : ""
   return {
-    outcome: "pass",
+    outcome: rateLimited.length > 0 ? "warn" : "pass",
     rationale: [
-      `linkinator found 0 broken link(s) across ${String(links.length)} checked.`,
-      ...section(
-        `${String(rateLimited.length)} link(s) answered HTTP 429, a rate limit that says nothing about whether the page exists:`,
-        rateLimited,
-      ),
+      `linkinator found 0 broken link(s) across ${String(links.length)} checked${tally}.`,
+      ...notVerified,
       ...section(
         `${String(onDisk.length)} local link(s) linkinator could not serve exist on disk:`,
         onDisk,
       ),
     ].join("\n"),
+    counts,
   }
 }
 
@@ -144,14 +180,14 @@ export function judgeLinks(input: LinkJudgementInput): PolicyResult {
  * Builds linkinator's start of argv: every start path in one crawl. linkinator 8 serves several
  * paths from the working directory in one run. Its Markdown mode is one flag for the whole
  * crawl, so a single `"markdown"` start turns it on.
- * @param start - the `brokenLinks` `start` option.
+ * @param start - the `createBrokenLinksCheck()` `start` option.
  * @returns the start paths, `--recurse`, and `--markdown` when any start asks for it.
  * @throws {RangeError} when `start` is an empty list.
  */
 export function crawlArguments(start: string | readonly BrokenLinksStart[]): readonly string[] {
   if (typeof start === "string") return [start, "--recurse"]
   if (start.length === 0) {
-    throw new RangeError("brokenLinks: start must name at least one start point.")
+    throw new RangeError("createBrokenLinksCheck: start must name at least one start point.")
   }
   return [
     ...start.map((point) => point.path),

@@ -5,8 +5,11 @@ export type LooseningDirection = "higher-is-stricter" | "lower-is-stricter"
 
 /** One numeric setting `explain` compares, and which way it gets stricter. */
 export interface LooseningRule {
+  /** The check the setting belongs to. */
   readonly check: TierCheckId & keyof TierSettings
+  /** The setting's name in that check's options, such as `lines`. */
   readonly setting: string
+  /** Which way the setting gets stricter. */
   readonly direction: LooseningDirection
 }
 
@@ -15,8 +18,15 @@ export type SettingComparison = "stricter" | "same" | "looser"
 
 /**
  * Every numeric setting `explain` compares. Coverage and the mutation score are stricter higher.
- * The duplication budget and the CRAP and complexity ceilings are stricter lower. A check turned
+ * The duplication budget, the CRAP and complexity ceilings and the rate-limited link allowance are
+ * stricter lower. A check turned
  * off is always looser, and needs no rule.
+ * @example
+ * ```ts
+ * import { LOOSENING_RULES } from "repo-contract/tiers"
+ *
+ * const coverageRules = LOOSENING_RULES.filter((rule) => rule.check === "Coverage")
+ * ```
  */
 export const LOOSENING_RULES: readonly LooseningRule[] = [
   { check: "Coverage", setting: "lines", direction: "higher-is-stricter" },
@@ -27,6 +37,7 @@ export const LOOSENING_RULES: readonly LooseningRule[] = [
   { check: "Crap", setting: "threshold", direction: "lower-is-stricter" },
   { check: "Crap", setting: "maxComplexity", direction: "lower-is-stricter" },
   { check: "Mutation", setting: "minScore", direction: "higher-is-stricter" },
+  { check: "DocsLinks", setting: "maxRateLimited", direction: "lower-is-stricter" },
 ]
 
 /**
@@ -42,6 +53,8 @@ export const LOOSENING_RULES: readonly LooseningRule[] = [
  *
  * const comparison = compareSetting("higher-is-stricter", 80, 60) // the coverage floor went down
  * ```
+ * @remarks
+ * Never throws; it only compares the two numbers.
  */
 export function compareSetting(
   direction: LooseningDirection,

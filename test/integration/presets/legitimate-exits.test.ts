@@ -5,14 +5,14 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { defineRepoContract, runRepoContract } from "../../../src/index.js"
-import { arethetypeswrong } from "../../../src/presets/arethetypeswrong.js"
-import { brokenLinks } from "../../../src/presets/broken-links.js"
-import { deadCode } from "../../../src/presets/dead-code.js"
-import { duplication } from "../../../src/presets/duplication.js"
-import { lint } from "../../../src/presets/lint.js"
-import { markdownlint } from "../../../src/presets/markdownlint.js"
-import { npmScript } from "../../../src/presets/npm-script.js"
-import { securitySecrets } from "../../../src/presets/security-secrets.js"
+import { createArethetypeswrongCheck } from "../../../src/presets/arethetypeswrong.js"
+import { createBrokenLinksCheck } from "../../../src/presets/broken-links.js"
+import { createDeadCodeCheck } from "../../../src/presets/dead-code.js"
+import { createDuplicationCheck } from "../../../src/presets/duplication.js"
+import { createLintCheck } from "../../../src/presets/lint.js"
+import { createMarkdownlintCheck } from "../../../src/presets/markdownlint.js"
+import { createNpmScriptCheck } from "../../../src/presets/npm-script.js"
+import { createSecuritySecretsCheck } from "../../../src/presets/security-secrets.js"
 import type { CheckDefinitionConfig } from "../../../src/types.js"
 
 /**
@@ -32,7 +32,6 @@ function project(files: Record<string, string>): string {
     writeFileSync(path.join(dir, file), text)
   }
   symlinkSync(path.join(repo, "node_modules"), path.join(dir, "node_modules"), "junction")
-  mkdirSync(path.join(dir, "reports"), { recursive: true })
   return dir
 }
 
@@ -62,10 +61,9 @@ describe("a passing run a real tool ends the way it does", () => {
       }),
       "index.js": "export const a = 1\n",
     })
-    expect(await judge(dir, deadCode({ exemptUnusedDevDependencies: ["prettier"] }))).toEqual([
-      "pass",
-      1,
-    ])
+    expect(
+      await judge(dir, createDeadCodeCheck({ exemptUnusedDevDependencies: ["prettier"] })),
+    ).toEqual(["pass", 1])
   }, 120_000)
 
   it("jscpd exits with its configured code for duplication inside the preset's budget", async () => {
@@ -79,12 +77,15 @@ describe("a passing run a real tool ends the way it does", () => {
       "src/a.ts": `${block.join("\n")}\n`,
       "src/b.ts": `${block.join("\n")}\n`,
     })
-    expect(await judge(dir, duplication({ path: "src", maxPercentage: 100 }))).toEqual(["pass", 1])
+    expect(await judge(dir, createDuplicationCheck({ path: "src", maxPercentage: 100 }))).toEqual([
+      "pass",
+      1,
+    ])
   }, 120_000)
 
   it("npm-script exits 1 for a script the project does not have, which is skipped", async () => {
     const dir = project({ "package.json": JSON.stringify({ name: "x", scripts: {} }) })
-    const preset = npmScript({ script: "build", whenMissing: "skip" })
+    const preset = createNpmScriptCheck({ script: "build", whenMissing: "skip" })
     const run = [
       "node",
       path.join(repo, "bin", "repo-contract.mjs"),
@@ -99,15 +100,15 @@ describe("a passing run a real tool ends the way it does", () => {
       "eslint.config.js": 'export default [{ rules: { "no-debugger": "warn" } }]\n',
       "index.js": "debugger\n",
     })
-    const preset = lint({ path: "index.js" })
+    const preset = createLintCheck({ path: "index.js" })
     const run = ["eslint", "index.js", "--format", "json", "--max-warnings", "0"]
     expect(await judge(dir, { ...preset, run })).toEqual(["warn", 1])
   }, 120_000)
 
   it.each([
-    ["markdownlint", markdownlint()],
-    ["securitySecrets", securitySecrets],
-    ["duplication", duplication({ path: "src" })],
+    ["markdownlint", createMarkdownlintCheck()],
+    ["securitySecrets", createSecuritySecretsCheck()],
+    ["duplication", createDuplicationCheck({ path: "src" })],
   ])(
     "%s writes a fresh report on a second clean run and passes",
     async (_name, check) => {
@@ -139,7 +140,7 @@ describe("a passing run a real tool ends the way it does", () => {
       "README.md": "# x\n\n[folder](./src/)\n",
       "src/a.ts": "export const a = 1\n",
     })
-    const [outcome, exit] = await judge(dir, brokenLinks({ start: "README.md" }))
+    const [outcome, exit] = await judge(dir, createBrokenLinksCheck({ start: "README.md" }))
     expect([outcome, exit]).toEqual(["pass", 1])
   }, 120_000)
 
@@ -154,7 +155,7 @@ describe("a passing run a real tool ends the way it does", () => {
       "sub.js": "export const a = 1\n",
       "sub.d.ts": "export declare const a: number\n",
     })
-    const check = arethetypeswrong({ ignoreResolutions: ["node10", "node16-cjs"] })
+    const check = createArethetypeswrongCheck({ ignoreResolutions: ["node10", "node16-cjs"] })
     expect(await judge(dir, check)).toEqual(["pass", 1])
   }, 180_000)
 })

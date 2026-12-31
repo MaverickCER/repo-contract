@@ -1,3 +1,5 @@
+import { getIsObject } from "../../parsing/get-is-object.js"
+import { getIsStringList } from "../../parsing/get-is-string-list.js"
 import type { PolicyResult } from "../../types.js"
 import { shownValue } from "./option-checks.js"
 
@@ -20,18 +22,20 @@ export interface NpmScriptReport {
  * @returns the report, or `undefined` when it is not one this version reads.
  */
 function readReport(value: unknown): NpmScriptReport | undefined {
-  // Each field test below rejects a string or a number, so only null and undefined need the `?.`.
-  const report = value as Record<string, unknown> | null | undefined
-  const wellFormed =
-    report?.schemaVersion === 1 &&
-    typeof report.script === "string" &&
-    (report.state === "ran" || report.state === "missing") &&
-    (typeof report.exitCode === "number" || report.exitCode === null) &&
-    typeof report.timedOut === "boolean" &&
-    Array.isArray(report.changed) &&
-    report.changed.every((entry) => typeof entry === "string") &&
-    typeof report.output === "string"
-  return wellFormed ? (value as NpmScriptReport) : undefined
+  if (!getIsObject(value)) return undefined
+  const { schemaVersion, script, state, exitCode, timedOut, changed, output } = value
+  if (
+    schemaVersion !== 1 ||
+    typeof script !== "string" ||
+    (state !== "ran" && state !== "missing") ||
+    (typeof exitCode !== "number" && exitCode !== null) ||
+    typeof timedOut !== "boolean" ||
+    !getIsStringList(changed) ||
+    typeof output !== "string"
+  ) {
+    return undefined
+  }
+  return { schemaVersion, script, state, exitCode, timedOut, changed, output }
 }
 
 /**
@@ -81,6 +85,7 @@ export function evaluateNpmScriptReport(
         }
       : {
           outcome: "pass",
+          skipped: true,
           rationale: `${label}: package.json has no \`${script}\` script, so this check does not apply.`,
         }
   }
@@ -123,7 +128,7 @@ export function evaluateNpmScriptReport(
  * @param value - a script name or a watched path.
  * @returns `true` for a non-empty string that does not start with `-`.
  */
-function isArgument(value: unknown): value is string {
+function getIsArgument(value: unknown): value is string {
   return typeof value === "string" && value !== "" && !value.startsWith("-")
 }
 
@@ -137,13 +142,14 @@ function checkMustNotChange(mustNotChange: unknown): void {
   if (mustNotChange === undefined) return
   if (!Array.isArray(mustNotChange)) {
     throw new RangeError(
-      `npmScript: mustNotChange must be a list of paths, got ${shownValue(mustNotChange)}.`,
+      `createNpmScriptCheck: mustNotChange must be a list of paths, got ${shownValue(mustNotChange)}.`,
     )
   }
-  for (const watched of mustNotChange as readonly unknown[]) {
-    if (!isArgument(watched)) {
+  const entries: readonly unknown[] = mustNotChange
+  for (const watched of entries) {
+    if (!getIsArgument(watched)) {
       throw new RangeError(
-        `npmScript: each mustNotChange entry must be a non-empty path not starting with "-", got ${shownValue(watched)}.`,
+        `createNpmScriptCheck: each mustNotChange entry must be a non-empty path not starting with "-", got ${shownValue(watched)}.`,
       )
     }
   }
@@ -152,7 +158,7 @@ function checkMustNotChange(mustNotChange: unknown): void {
 /**
  * Checks the script name, watched paths and time budget when the config loads, so a typo fails
  * before npm runs.
- * @param options - the `npmScript` options.
+ * @param options - the `createNpmScriptCheck()` options.
  * @param options.script - the npm script to run.
  * @param options.mustNotChange - the paths the script must leave as they were, if set.
  * @param options.timeoutMs - the time the script may take, if set.
@@ -166,18 +172,20 @@ export function checkNpmScriptOptions(options: {
 }): void {
   const { script, mustNotChange, timeoutMs } = options
   if (typeof script !== "string" || script.trim() === "") {
-    throw new RangeError(`npmScript: script must name an npm script, got ${shownValue(script)}.`)
-  }
-  if (!isArgument(script)) {
     throw new RangeError(
-      `npmScript: script must not start with "-", which the command reads as an option, got ${shownValue(script)}.`,
+      `createNpmScriptCheck: script must name an npm script, got ${shownValue(script)}.`,
+    )
+  }
+  if (!getIsArgument(script)) {
+    throw new RangeError(
+      `createNpmScriptCheck: script must not start with "-", which the command reads as an option, got ${shownValue(script)}.`,
     )
   }
   checkMustNotChange(mustNotChange)
   // `repo-contract npm-script --timeout` takes digits only, so 1.5 or 1e21 would fail every run.
   if (timeoutMs !== undefined && !(Number.isSafeInteger(timeoutMs) && timeoutMs > 0)) {
     throw new RangeError(
-      `npmScript: timeoutMs must be a whole number of milliseconds above 0, got ${shownValue(timeoutMs)}.`,
+      `createNpmScriptCheck: timeoutMs must be a whole number of milliseconds above 0, got ${shownValue(timeoutMs)}.`,
     )
   }
 }

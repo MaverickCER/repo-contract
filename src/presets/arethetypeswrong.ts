@@ -7,17 +7,10 @@ import {
 } from "./rules/attw-resolutions.js"
 import { checkDependencyInstalled } from "./shared/missing-dependency.js"
 import { checkTerminatedAbnormally } from "./shared/terminal-status.js"
-import { checkOptionsObject } from "./rules/option-checks.js"
-
-/**
- * attw's `--format json` contract: not published as a TypeScript type
- * by the tool. `problems` is a flat record keyed by problem kind (e.g.
- * "FalseCJS", "NoResolution"), each entry carrying whichever context fields
- * that kind of problem produces.
- */
-export interface AttwReport {
-  readonly problems?: Record<string, readonly AttwProblem[]>
-}
+import { ownOptions } from "./rules/option-checks.js"
+import { guideFix, withFixOnFail } from "./shared/with-fix-on-fail.js"
+import { ownFields } from "../parsing/own-fields.js"
+import { getIsObject } from "../parsing/get-is-object.js"
 
 export interface AttwProblem {
   readonly kind: string
@@ -25,6 +18,50 @@ export interface AttwProblem {
   readonly resolutionKind?: string
   readonly typesFileName?: string
   readonly implementationFileName?: string
+}
+
+const CONTEXT_FIELDS = [
+  "entrypoint",
+  "resolutionKind",
+  "typesFileName",
+  "implementationFileName",
+] as const
+
+/**
+ * @param value - one problem, untrusted.
+ * @returns whether it has a kind and each context field it carries is text, as in attw's `Problem`.
+ */
+function getIsAttwProblem(value: unknown): value is AttwProblem {
+  return (
+    getIsObject(value) &&
+    typeof value.kind === "string" &&
+    CONTEXT_FIELDS.every((field) => value[field] === undefined || typeof value[field] === "string")
+  )
+}
+
+/**
+ * Reads the problems of attw's `--format json` report: `problems` is a record of lists, one per
+ * problem kind (e.g. "FalseCJS", "NoResolution"), each entry carrying whichever context fields that
+ * kind produces (attw's `Problem` type), and a report with no problems carries its `analysis`
+ * instead.
+ * @param report - the parsed report, untrusted.
+ * @returns every problem, or `undefined` when the report is not of that shape.
+ */
+function readProblems(report: unknown): AttwProblem[] | undefined {
+  if (!getIsObject(report)) return undefined
+  const { problems } = report
+  if (problems === undefined) return "analysis" in report ? [] : undefined
+  if (!getIsObject(problems) || Array.isArray(problems)) return undefined
+  const found: AttwProblem[] = []
+  for (const group of Object.values(problems)) {
+    if (!Array.isArray(group)) return undefined
+    const listed: readonly unknown[] = group
+    for (const problem of listed) {
+      if (!getIsAttwProblem(problem)) return undefined
+      found.push(problem)
+    }
+  }
+  return found
 }
 
 /**
@@ -61,22 +98,8 @@ function formatProblem(problem: AttwProblem): string {
  * @returns the pass/fail outcome and its rationale.
  */
 export function evaluateAttwReport(report: unknown): PolicyResult {
-  if (typeof report !== "object" || report === null) {
-    return {
-      outcome: "fail",
-      rationale: "@arethetypeswrong/cli produced invalid JSON report data.",
-    }
-  }
-
-  const rawProblems = (report as { problems?: unknown }).problems
-  const problemGroups =
-    typeof rawProblems === "object" && rawProblems !== null ? Object.values(rawProblems) : []
-  const problems = problemGroups
-    .flat()
-    .filter((problem): problem is AttwProblem => typeof problem === "object" && problem !== null)
-
-  // A report attw finished has its problem list, or at least its analysis when there is none.
-  if (rawProblems === undefined && !("analysis" in report)) {
+  const problems = readProblems(report)
+  if (problems === undefined) {
     return {
       outcome: "fail",
       rationale: "@arethetypeswrong/cli produced invalid JSON report data.",
@@ -109,7 +132,7 @@ export function evaluateAttwReport(report: unknown): PolicyResult {
 // Declared beside the filter that reads it, so the rule never imports this file back.
 export type { AttwResolutionKind }
 
-/** Options accepted by {@link arethetypeswrong}. */
+/** Options accepted by {@link createArethetypeswrongCheck}. */
 export interface ArethetypeswrongOptions {
   /**
    * Resolutions whose problems are dropped before judging. `["node10"]` suits a package that supports only `exports`-aware resolution. Defaults to none.
@@ -122,7 +145,7 @@ export interface ArethetypeswrongOptions {
  * @param report - a parsed attw report.
  * @returns whether it lists any problem.
  */
-function hasProblems(report: Record<string, unknown>): boolean {
+function getHasProblems(report: Record<string, unknown>): boolean {
   const problems = report.problems
   return (
     typeof problems === "object" &&
@@ -139,39 +162,46 @@ function hasProblems(report: Record<string, unknown>): boolean {
  * @throws {RangeError} when `ignoreResolutions` names a resolution attw does not use.
  * @example
  * ```ts
- * import { arethetypeswrong } from "repo-contract/presets"
+ * import { createArethetypeswrongCheck } from "repo-contract/presets"
  *
  * export const checks = {
- *   "types-resolution": arethetypeswrong({ ignoreResolutions: ["node10"] }),
+ *   "types-resolution": createArethetypeswrongCheck({ ignoreResolutions: ["node10"] }),
  * }
  * ```
  * @beta
  */
-export function arethetypeswrong(options: ArethetypeswrongOptions = {}): CheckDefinitionConfig {
-  checkOptionsObject("arethetypeswrong", options)
+export function createArethetypeswrongCheck(
+  options: ArethetypeswrongOptions = {},
+): CheckDefinitionConfig {
+  options = ownOptions("createArethetypeswrongCheck", options)
   const ignoreResolutions = checkResolutionKinds(options.ignoreResolutions ?? [])
-  return {
-    run: ["attw", "--pack", ".", "--format", "json"],
-    output: { format: "json" },
-    policy: requiringExit(
-      "attw",
-      ({ result }) => exitsWith(hasProblems(reportOf(result))),
-      ({ result }) => {
-        const missing = checkDependencyInstalled(result, "@arethetypeswrong/cli")
-        if (missing) return missing
+  return withFixOnFail(
+    {
+      run: ["attw", "--pack", ".", "--format", "json"],
+      output: { format: "json" },
+      policy: requiringExit(
+        "attw",
+        ({ result }) => exitsWith(getHasProblems(reportOf(result))),
+        ({ result }) => {
+          const missing = checkDependencyInstalled(result, "@arethetypeswrong/cli")
+          if (missing) return missing
 
-        const terminated = checkTerminatedAbnormally(result, "@arethetypeswrong/cli")
-        if (terminated) return terminated
+          const terminated = checkTerminatedAbnormally(result, "@arethetypeswrong/cli")
+          if (terminated) return terminated
 
-        if (!result.output?.success) {
-          return {
-            outcome: "fail",
-            rationale: "@arethetypeswrong/cli output could not be parsed as JSON.",
+          if (!result.output?.success) {
+            return {
+              outcome: "fail",
+              rationale: "@arethetypeswrong/cli output could not be parsed as JSON.",
+            }
           }
-        }
 
-        return evaluateAttwReport(dropResolutionProblems(result.output.value, ignoreResolutions))
-      },
-    ),
-  }
+          return evaluateAttwReport(
+            dropResolutionProblems(ownFields(result.output.value), ignoreResolutions),
+          )
+        },
+      ),
+    },
+    guideFix("presets"),
+  )
 }

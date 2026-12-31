@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest"
 import {
   LIBRARY_ONLY_CHECKS,
-  plannedChecks,
+  getPlannedChecks,
   TIER_NAMES,
-  tierChecks,
-  tierDefinition,
-  tierSettings,
+  getTierChecks,
+  getTierDefinition,
+  getTierSettings,
+  getTierFactoryName,
 } from "../../../src/tiers/catalog.js"
+import * as tierExports from "../../../src/tiers/index.js"
 import type { TierName } from "../../../src/tiers/types.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 const BASIC = ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
 const APP = [...BASIC, "Build", "DeadCode", "Duplication", "Licenses", "DocsLinks", "Coverage"]
@@ -20,6 +23,8 @@ const PRESET_SETTINGS = {
   Duplication: { maxPercentage: 0 },
   Crap: { threshold: 30, maxComplexity: 20 },
   Mutation: { minScore: 80 },
+  // Below strict a rate-limited link warns, so no limit is set.
+  DocsLinks: {},
 }
 
 const APP_SETTINGS = { ...PRESET_SETTINGS, Duplication: { maxPercentage: 2 } }
@@ -29,73 +34,74 @@ describe("R1 tier catalog", () => {
     expect(TIER_NAMES).toEqual(["basic", "app", "library", "strict"])
   })
 
-  it("tierChecks(name) is the checks of every lower tier, then the tier's own", () => {
-    expect(tierChecks("basic")).toEqual(BASIC)
-    expect(tierChecks("app")).toEqual(APP)
-    expect(tierChecks("library")).toEqual(LIBRARY)
-    expect(tierChecks("strict")).toEqual(STRICT)
+  it("getTierChecks(name) is the checks of every lower tier, then the tier's own", () => {
+    expect(getTierChecks("basic")).toEqual(BASIC)
+    expect(getTierChecks("app")).toEqual(APP)
+    expect(getTierChecks("library")).toEqual(LIBRARY)
+    expect(getTierChecks("strict")).toEqual(STRICT)
   })
 
-  it("tierDefinition(name) names the tier it extends and only its own additions", () => {
-    expect(tierDefinition("basic")).toMatchObject({
+  it("getTierDefinition(name) names the tier it extends and only its own additions", () => {
+    expect(getTierDefinition("basic")).toMatchObject({
       name: "basic",
       extends: undefined,
       adds: BASIC,
     })
-    expect(tierDefinition("app")).toMatchObject({
+    expect(getTierDefinition("app")).toMatchObject({
       name: "app",
       extends: "basic",
       adds: APP.slice(BASIC.length),
     })
-    expect(tierDefinition("library")).toMatchObject({
+    expect(getTierDefinition("library")).toMatchObject({
       name: "library",
       extends: "app",
       adds: LIBRARY.slice(APP.length),
     })
-    expect(tierDefinition("strict")).toMatchObject({
+    expect(getTierDefinition("strict")).toMatchObject({
       name: "strict",
       extends: "library",
       adds: STRICT.slice(LIBRARY.length),
     })
   })
 
-  it("tierDefinition(name) carries only the planned checks of that tier", () => {
-    expect(tierDefinition("basic").planned).toEqual([])
-    expect(tierDefinition("library").planned.map((check) => check.id)).toEqual([
+  it("getTierDefinition(name) carries only the planned checks of that tier", () => {
+    expect(getTierDefinition("basic").planned).toEqual([])
+    expect(getTierDefinition("library").planned.map((check) => check.id)).toEqual([
       "PackedConsumer",
       "EngineMatrix",
     ])
   })
 
-  it("tierSettings(name) gives the documented defaults for each tier", () => {
-    expect(tierSettings("basic")).toEqual(PRESET_SETTINGS)
-    expect(tierSettings("app")).toEqual(APP_SETTINGS)
-    expect(tierSettings("library")).toEqual(APP_SETTINGS)
-    expect(tierSettings("strict")).toEqual({
+  it("getTierSettings(name) gives the documented defaults for each tier", () => {
+    expect(getTierSettings("basic")).toEqual(PRESET_SETTINGS)
+    expect(getTierSettings("app")).toEqual(APP_SETTINGS)
+    expect(getTierSettings("library")).toEqual(APP_SETTINGS)
+    expect(getTierSettings("strict")).toEqual({
       Coverage: { lines: 80, statements: 80, functions: 80, branches: 80 },
       Duplication: { maxPercentage: 0.75 },
       Crap: { threshold: 30, maxComplexity: 20 },
       Mutation: { minScore: 80 },
+      DocsLinks: { maxRateLimited: 0 },
     })
-    for (const name of TIER_NAMES) {
-      expect(tierDefinition(name).settings).toEqual(tierSettings(name))
+    for (const name of expectNonEmpty(TIER_NAMES, "TIER_NAMES")) {
+      expect(getTierDefinition(name).settings).toEqual(getTierSettings(name))
     }
   })
 
-  it("plannedChecks(name) lists nothing at basic", () => {
-    expect(plannedChecks("basic")).toEqual([])
+  it("getPlannedChecks(name) lists nothing at basic", () => {
+    expect(getPlannedChecks("basic")).toEqual([])
   })
 
-  it("plannedChecks(name) lists DocsFragments, GithubActions and GitHygiene at app", () => {
-    expect(plannedChecks("app").map(({ id, tier }) => [id, tier])).toEqual([
+  it("getPlannedChecks(name) lists DocsFragments, GithubActions and GitHygiene at app", () => {
+    expect(getPlannedChecks("app").map(({ id, tier }) => [id, tier])).toEqual([
       ["DocsFragments", "app"],
       ["GithubActions", "app"],
       ["GitHygiene", "app"],
     ])
   })
 
-  it("plannedChecks(name) adds PackedConsumer and EngineMatrix at library", () => {
-    expect(plannedChecks("library").map(({ id, tier }) => [id, tier])).toEqual([
+  it("getPlannedChecks(name) adds PackedConsumer and EngineMatrix at library", () => {
+    expect(getPlannedChecks("library").map(({ id, tier }) => [id, tier])).toEqual([
       ["DocsFragments", "app"],
       ["GithubActions", "app"],
       ["GitHygiene", "app"],
@@ -104,8 +110,8 @@ describe("R1 tier catalog", () => {
     ])
   })
 
-  it("plannedChecks(name) adds Suppressions, SecurityDevDeps and CleanCheckout at strict", () => {
-    expect(plannedChecks("strict").map(({ id }) => id)).toEqual([
+  it("getPlannedChecks(name) adds Suppressions, SecurityDevDeps and CleanCheckout at strict", () => {
+    expect(getPlannedChecks("strict").map(({ id }) => id)).toEqual([
       "DocsFragments",
       "GithubActions",
       "GitHygiene",
@@ -116,14 +122,17 @@ describe("R1 tier catalog", () => {
       "CleanCheckout",
     ])
     expect(
-      plannedChecks("strict")
+      getPlannedChecks("strict")
         .slice(5)
         .every(({ tier }) => tier === "strict"),
     ).toBe(true)
   })
 
   it("gives every planned check a reason of one sentence, 25 words or fewer", () => {
-    for (const { id, reason } of plannedChecks("strict")) {
+    for (const { id, reason } of expectNonEmpty(
+      getPlannedChecks("strict"),
+      'getPlannedChecks("strict")',
+    )) {
       expect(reason, id).toMatch(/^[A-Z`].*\.$/)
       expect(reason.slice(0, -1), id).not.toMatch(/\.\s/)
       expect(reason.split(/\s+/).length, id).toBeLessThanOrEqual(25)
@@ -138,21 +147,35 @@ describe("R1 tier catalog", () => {
       "BundledDependencies",
       "QuickStart",
     ])
-    expect(tierDefinition("library").adds).toEqual(LIBRARY_ONLY_CHECKS)
+    expect(getTierDefinition("library").adds).toEqual(LIBRARY_ONLY_CHECKS)
   })
 
   it("no planned check id is also a tier check id", () => {
-    const tierIds = new Set<string>(tierChecks("strict"))
-    expect(plannedChecks("strict").filter(({ id }) => tierIds.has(id))).toEqual([])
+    const tierIds = new Set<string>(getTierChecks("strict"))
+    expect(getPlannedChecks("strict").filter(({ id }) => tierIds.has(id))).toEqual([])
   })
 
   it("rejects a tier name it does not know, naming the four it does", () => {
-    for (const lookup of [tierDefinition, tierChecks, tierSettings, plannedChecks]) {
+    for (const lookup of [getTierDefinition, getTierChecks, getTierSettings, getPlannedChecks]) {
       expect(() => lookup("fleet" as TierName)).toThrow(
         new TypeError('Unknown tier "fleet". The tiers are basic, app, library, strict.'),
       )
     }
     // An inherited property name must not pass for a tier.
-    expect(() => tierChecks("toString" as TierName)).toThrow(TypeError)
+    expect(() => getTierChecks("toString" as TierName)).toThrow(TypeError)
+  })
+})
+
+describe("getTierFactoryName", () => {
+  it("names the factory repo-contract/tiers exports for each tier", () => {
+    const tiers: Record<string, unknown> = { ...tierExports }
+    expect(TIER_NAMES.map(getTierFactoryName)).toEqual([
+      "createBasicTier",
+      "createAppTier",
+      "createLibraryTier",
+      "createStrictTier",
+    ])
+    for (const name of expectNonEmpty(TIER_NAMES, "TIER_NAMES"))
+      expect(typeof tiers[getTierFactoryName(name)], name).toBe("function")
   })
 })

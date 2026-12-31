@@ -16,18 +16,22 @@ The TypeDoc settings the helper sets. Arrays are mutable copies, as TypeDoc's op
 readonly entryPoints: string[];
 ```
 
+The source file of each code entry point, from `exports`.
+
 ##### exclude
 
 ```ts
 readonly exclude: string[];
 ```
 
+Globs TypeDoc leaves out: the default excludes plus the caller's.
+
 ## Functions
 
-### typedocConfig()
+### createTypedocConfig()
 
 ```ts
-function typedocConfig(options): TypedocConfigFragment;
+function createTypedocConfig(options): TypedocConfigFragment;
 ```
 
 **`Beta`**
@@ -51,8 +55,17 @@ the TypeDoc settings.
 ```ts
 // typedoc.config.mjs
 import { readFileSync } from "node:fs"
-import { typedocConfig } from "repo-contract/config/typedoc"
+import { createTypedocConfig } from "repo-contract/config/typedoc"
 
 const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"))
-export default { ...typedocConfig({ manifest: manifest as { exports?: unknown } }), out: "docs/api" }
+export default { ...createTypedocConfig({ manifest: manifest as { exports?: unknown } }), out: "docs/api" }
 ```
+
+#### Throws
+
+If the manifest's `exports` cannot be turned into entry points; the message names the cause.
+
+#### Throws
+
+If an `exclude` glob is blank or starts with `!`, or the options have an `exists` key (the
+probe is `checkExists`).

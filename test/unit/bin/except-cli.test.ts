@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -87,7 +88,7 @@ const mutationReport = {
     },
   },
 }
-const mutantId = affected.mutationExceptionId({
+const mutantId = affected.getMutationExceptionId({
   file: "src/a.ts",
   mutator: "EqualityOperator",
   original: "a > 0",
@@ -446,6 +447,49 @@ describe("R4 repo-contract except", () => {
     expect(registry(root, "dead-code")[0]).toMatchObject({ version: 2, expires: "" })
   })
 
+  it("--dry-run reports what it would write and leaves every registry byte-identical", async () => {
+    const root = project({ "dead-code": [deadCodeStub] })
+    const file = path.join(root, REGISTRY_DIR, "dead-code.json")
+    const before = readFileSync(file, "utf8")
+    const text = await invoke([deadCodeStub.id, "--set", "justification=j", "--dry-run"], root)
+    expect(text.code).toBe(1)
+    expect(text.stdout).toContain(
+      `${deadCodeStub.id}: would be updated in ${REGISTRY_DIR}/dead-code.json (--dry-run: nothing written).`,
+    )
+    const json = await invoke(
+      [deadCodeStub.id, "--set", "justification=j", "--dry-run", "--json"],
+      root,
+    )
+    expect(json.json()).toMatchObject({
+      state: "updated",
+      dryRun: true,
+      record: { justification: "j" },
+    })
+    expect(readFileSync(file, "utf8")).toBe(before)
+  })
+
+  it("--dry-run creates neither the registry directory nor the record for a new mutation id", async () => {
+    const root = project()
+    mkdirSync(path.join(root, "reports/mutation"), { recursive: true })
+    writeFileSync(path.join(root, "reports/mutation/mutation.json"), JSON.stringify(mutationReport))
+    const made: string[] = []
+    const result = await invoke([mutantId, "--dry-run", "--json"], root, {
+      mkdir: (dir: string) => {
+        made.push(dir)
+        return Promise.resolve()
+      },
+    })
+    expect(result.json()).toMatchObject({ state: "created", dryRun: true })
+    expect(made).toEqual([])
+    expect(existsSync(path.join(root, REGISTRY_DIR))).toBe(false)
+  })
+
+  it("parses --dry-run, and documents it", () => {
+    expect(parseExceptArgs(["a", "--dry-run"])).toMatchObject({ options: { dryRun: true } })
+    expect(parseExceptArgs(["a"])).not.toHaveProperty("options.dryRun")
+    expect(EXCEPT_USAGE).toContain("  --dry-run ")
+  })
+
   it("writes only the registry it changed", async () => {
     const otherText = '{"exceptions":[ ]}'
     const root = project({ "dead-code": [deadCodeStub], other: otherText })
@@ -661,14 +705,19 @@ describe("R4 repo-contract except", () => {
   it("hands the writer each id once", async () => {
     const other = { ...deadCodeStub, id: "dead-code:unused-file:src/b.ts", name: "src/b.ts" }
     const root = project({ "dead-code": [other, deadCodeStub] })
-    const written: { id: string }[][] = []
+    const written: (readonly { readonly id: string }[])[] = []
     await invoke([deadCodeStub.id, "--set", "justification=j"], root, {
       helpers: {
         ...helpers,
-        writeExceptionRegistry: (args: { path: string; records: { id: string }[] }) => {
-          written.push(args.records)
-          return helpers.writeExceptionRegistry(args)
-        },
+        updateExceptionRegistry: (args: Parameters<typeof helpers.updateExceptionRegistry>[0]) =>
+          helpers.updateExceptionRegistry({
+            ...args,
+            update: async (records) => {
+              const next = await args.update(records)
+              if (next !== undefined) written.push(next)
+              return next
+            },
+          }),
       },
     })
     expect(written.map((records) => records.map(({ id }) => id))).toEqual([
@@ -734,13 +783,104 @@ describe("R4 repo-contract except", () => {
     const result = await invoke([deadCodeStub.id, "--set", "justification=j"], root, {
       helpers: {
         ...helpers,
-        writeExceptionRegistry: () => Promise.resolve({ ok: false, error: "disk full" }),
+        updateExceptionRegistry: () =>
+          Promise.resolve({ ok: false, stage: "write", errors: ["disk full.", "try later."] }),
       },
     })
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      `repo-contract except: could not write ${REGISTRY_DIR}/dead-code.json: disk full\n`,
+      `repo-contract except: could not write ${REGISTRY_DIR}/dead-code.json: disk full. try later.\n`,
     )
+  })
+
+  it("keeps a record another command added after this one read the registry", async () => {
+    const root = project({ "dead-code": [deadCodeStub] })
+    const file = path.join(root, REGISTRY_DIR, "dead-code.json")
+    const other = { ...deadCodeStub, id: "dead-code:unused-file:src/b.ts", name: "src/b.ts" }
+    const result = await invoke([deadCodeStub.id, "--set", "justification=j"], root, {
+      // Another command writes the registry between this one's read and its write.
+      mkdir: async (dir: string) => {
+        await mkdir(dir, { recursive: true })
+        writeFileSync(file, helpers.serializeExceptionRegistry([deadCodeStub, other]))
+      },
+    })
+    expect(result.code).toBe(1)
+    expect(registry(root, "dead-code").map((record) => [record.id, record.justification])).toEqual([
+      [deadCodeStub.id, "j"],
+      [other.id, ""],
+    ])
+  })
+
+  /**
+   * Runs `except` on the dead-code record while another command writes the registry just before this one does.
+   * @param records - What the other command leaves in the registry, as records or as the file's text.
+   * @param set - The `--set` pairs.
+   * @returns The run, and the registry file's text after it.
+   */
+  const invokeAfterWrite = async (records: unknown, set: string) => {
+    const other = { ...deadCodeStub, id: "dead-code:unused-file:src/0.ts", name: "src/0.ts" }
+    const root = project({ "dead-code": [other, deadCodeStub] })
+    const file = path.join(root, REGISTRY_DIR, "dead-code.json")
+    const text = typeof records === "string" ? records : JSON.stringify({ exceptions: records })
+    const result = await invoke([deadCodeStub.id, "--set", set, "--json"], root, {
+      mkdir: () => {
+        writeFileSync(file, text)
+        return Promise.resolve()
+      },
+    })
+    return { root, text, result, after: readFileSync(file, "utf8") }
+  }
+
+  it("keeps another command's change to a different field of the same record", async () => {
+    const { root, result } = await invokeAfterWrite(
+      [{ ...deadCodeStub, attempted: "theirs" }],
+      "justification=ours",
+    )
+    const record = { ...deadCodeStub, attempted: "theirs", justification: "ours" }
+    expect(result.json()).toMatchObject({ state: "updated", record })
+    expect(registry(root, "dead-code")).toEqual([record])
+  })
+
+  it("writes its record again when another command removed it", async () => {
+    const { root, result } = await invokeAfterWrite([], "justification=ours")
+    const record = { ...deadCodeStub, justification: "ours" }
+    expect(result.json()).toMatchObject({ state: "created", record })
+    expect(registry(root, "dead-code")).toEqual([record])
+  })
+
+  it("writes nothing when another command already made the same change", async () => {
+    const { result, text, after } = await invokeAfterWrite(
+      [{ ...deadCodeStub, justification: "same" }],
+      "justification=same",
+    )
+    expect(result.json()).toMatchObject({ state: "unchanged" })
+    expect(after).toBe(text)
+  })
+
+  it("says why when another command left a registry that holds no list", async () => {
+    const { result, text, after } = await invokeAfterWrite('{"exceptions":{}}', "justification=j")
+    expect(result.json()).toMatchObject({
+      state: "error",
+      message: `could not write ${REGISTRY_DIR}/dead-code.json: "exceptions" must be an array of records.`,
+    })
+    expect(after).toBe(text)
+  })
+
+  it("reports a registry another command holds, and writes nothing", async () => {
+    const root = project({ "dead-code": [deadCodeStub] })
+    const file = path.join(root, REGISTRY_DIR, "dead-code.json")
+    const before = readFileSync(file)
+    writeFileSync(`${file}.lock`, JSON.stringify({ pid: process.pid, owner: "other" }))
+    const result = await invoke([deadCodeStub.id, "--set", "justification=j"], root, {
+      helpers: {
+        ...helpers,
+        updateExceptionRegistry: (args: Parameters<typeof helpers.updateExceptionRegistry>[0]) =>
+          helpers.updateExceptionRegistry({ ...args, waitMs: 60 }),
+      },
+    })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain(`dead-code.json.lock is held by process ${String(process.pid)}`)
+    expect(readFileSync(file).equals(before)).toBe(true)
   })
 
   it("reports an unexpected error as a failure", async () => {

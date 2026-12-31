@@ -7,6 +7,7 @@ import {
 } from "../../../src/errors.js"
 import type { ParsedCheckEntry } from "../../../src/evidence/build-evidence.js"
 import type { CheckDefinition, CheckEvidence, Evidence, PolicyResult } from "../../../src/types.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 function rawEvidence(overrides: Partial<CheckEvidence> = {}): CheckEvidence {
   return {
@@ -148,7 +149,10 @@ describe("runPolicies", () => {
 
     const verdict = await runPolicies(entries, evidence)
 
-    for (const result of Object.values(verdict.checks)) {
+    for (const result of expectNonEmpty(
+      Object.values(verdict.checks),
+      "Object.values(verdict.checks)",
+    )) {
       expect(typeof result.rationale).toBe("string")
     }
   })
@@ -387,6 +391,38 @@ describe("runPolicies", () => {
     const verdict = await runPolicies([], evidence)
     expect(verdict.passed).toBe(true)
     expect(verdict.checks).toEqual({})
+  })
+
+  it("lists checks in declaration order even when a later policy settles first", async () => {
+    let openFirst = (): void => undefined
+    const firstGate = new Promise<void>((resolve) => {
+      openFirst = resolve
+    })
+    const first: CheckDefinition = {
+      run: "first",
+      policy: async () => {
+        await firstGate
+        return { outcome: "pass", rationale: "settled last" }
+      },
+    }
+    const second: CheckDefinition = {
+      run: "second",
+      policy: () => {
+        openFirst()
+        return { outcome: "pass", rationale: "settled first" }
+      },
+    }
+    const entries: readonly ParsedCheckEntry[] = [
+      ["first", first, rawEvidence()],
+      ["second", second, rawEvidence()],
+    ]
+
+    const verdict = await runPolicies(
+      entries,
+      makeEvidence({ first: rawEvidence(), second: rawEvidence() }),
+    )
+
+    expect(Object.keys(verdict.checks)).toEqual(["first", "second"])
   })
 
   describe("policy throwing", () => {
@@ -1192,7 +1228,7 @@ describe("runPolicies", () => {
       await runPolicies(entries, evidence(), (id, result) => {
         seen.push([id, result])
       })
-      expect(seen.sort()).toEqual([
+      expect(seen.sort(([a], [b]) => a.localeCompare(b))).toEqual([
         ["a", { outcome: "pass", rationale: "fine" }],
         ["b", { outcome: "fail", rationale: "broken" }],
       ])

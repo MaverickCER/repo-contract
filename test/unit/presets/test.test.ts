@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { test as testPreset } from "../../../src/presets/test.js"
+import { createTestCheck as testPreset } from "../../../src/presets/test.js"
 import { enoentEvidence, fakeContext, fakeCheckEvidence } from "./fixtures.js"
 
 // `test`'s policy reads reports/vitest/vitest-report.json from a hardcoded
@@ -12,7 +12,10 @@ const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }))
 // The code reads through a no-follow `open`; its handle serves the `readFile` mock's bytes.
 vi.mock("node:fs/promises", async () => {
   const { openOver } = await import("../../helpers/open-over-read-file.js")
-  return { readFile, open: openOver(readFile) }
+  // No report on disk: stat rejects as the file system does for a missing file, with an own ENOENT code.
+  const stat = () =>
+    Promise.reject(Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }))
+  return { readFile, stat, open: openOver(readFile) }
 })
 
 beforeEach(() => {
@@ -21,7 +24,7 @@ beforeEach(() => {
 
 describe("test preset", () => {
   it("shells out to vitest run --reporter=json --outputFile=<report path>", () => {
-    expect(testPreset.run).toEqual([
+    expect(testPreset().run).toEqual([
       "vitest",
       "run",
       "--reporter=json",
@@ -30,7 +33,7 @@ describe("test preset", () => {
   })
 
   it("fails with an actionable message when vitest is not installed", async () => {
-    const result = await testPreset.policy(fakeContext(enoentEvidence("vitest")))
+    const result = await testPreset().policy(fakeContext(enoentEvidence("vitest")))
     expect(result.outcome).toBe("fail")
     expect(result.rationale).toContain("`vitest`")
   })
@@ -46,7 +49,7 @@ describe("test preset", () => {
         testResults: [],
       }),
     )
-    const result = await testPreset.policy(fakeContext(fakeCheckEvidence()))
+    const result = await testPreset().policy(fakeContext(fakeCheckEvidence()))
     expect(readFile).toHaveBeenCalledWith("reports/vitest/vitest-report.json", "utf8")
     expect(result).toEqual({
       outcome: "pass",
@@ -56,18 +59,20 @@ describe("test preset", () => {
 
   it("fails when the report file was never written", async () => {
     readFile.mockRejectedValue(new Error("ENOENT"))
-    const result = await testPreset.policy(fakeContext(fakeCheckEvidence()))
+    const result = await testPreset().policy(fakeContext(fakeCheckEvidence()))
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Vitest output could not be parsed as JSON.",
     })
   })
 
   it("fails when the report file contains invalid JSON", async () => {
     readFile.mockResolvedValue("not json")
-    const result = await testPreset.policy(fakeContext(fakeCheckEvidence()))
+    const result = await testPreset().policy(fakeContext(fakeCheckEvidence()))
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: "Vitest output could not be parsed as JSON.",
     })
   })

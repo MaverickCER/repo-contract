@@ -11,7 +11,7 @@ import type { GhApiResult } from "./types.js"
  * @returns The `owner/repo` slug.
  * @throws {Error} If `package.json`'s `repository.url` isn't a parseable GitHub URL.
  */
-export function repoSlug(root: string): string {
+export function readRepoSlug(root: string): string {
   const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
     repository?: { url?: string }
   }
@@ -27,7 +27,7 @@ export function repoSlug(root: string): string {
  * evaluator. It is NEVER the upstream `scorecard` binary's version, because
  * this evaluation never runs that binary. This directory's module doc
  * comments and README carry that disclaimer. It reads `package.json` as
- * `repoSlug` does above, with one difference. `repoSlug` throws, because a
+ * `readRepoSlug` does above, with one difference. `readRepoSlug` throws, because a
  * `run` that cannot resolve its repo slug has an operational problem. This
  * value is provenance metadata only, read in `checks/openssf-scorecard.ts`'s
  * `policy` after evidence gathering succeeded. A missing or malformed
@@ -36,7 +36,7 @@ export function repoSlug(root: string): string {
  * @param root - Repository root to read `package.json` from.
  * @returns The version string, or `"unknown"` if `package.json` is missing, unparseable, or carries no `version` field.
  */
-export function packageVersion(root: string): string {
+export function readPackageVersion(root: string): string {
   try {
     const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
       version?: string
@@ -49,8 +49,8 @@ export function packageVersion(root: string): string {
 
 /**
  * Runs `gh api <args>`, classifying "gh isn't installed/authenticated" the
- * same way for every caller. Shared by `ghApiJson` (parses the stdout as
- * JSON) and `ghApiRaw` (returns stdout verbatim, e.g. for a raw-content
+ * same way for every caller. Shared by `fetchGhApiJson` (parses the stdout as
+ * JSON) and `fetchGhApiRaw` (returns stdout verbatim, e.g. for a raw-content
  * fetch via the `Accept: application/vnd.github.raw` header). The
  * classification logic and its test coverage live in one
  * place rather than being duplicated per shape.
@@ -117,7 +117,7 @@ function spawnGhApi(args: readonly string[]): GhApiResult<string> {
  * @param apiPath - The REST path to pass to `gh api`, e.g. `"repos/x/y"`.
  * @returns The parsed JSON body, or a classified failure.
  */
-export function ghApiJson<T>(apiPath: string): GhApiResult<T> {
+export function fetchGhApiJson<T>(apiPath: string): GhApiResult<T> {
   const raw = spawnGhApi([apiPath])
   if (!raw.ok) return raw
 
@@ -139,25 +139,25 @@ export function ghApiJson<T>(apiPath: string): GhApiResult<T> {
  * to fetch a file straight out of another repository without a
  * base64-decode step (e.g. `weights.ts` fetching `ossf/scorecard`'s
  * `checks.yaml` / `scorecard_result.go` at execution time).
- * Shares `ghApiJson`'s "gh unavailable/unauthenticated/not-found"
+ * Shares `fetchGhApiJson`'s "gh unavailable/unauthenticated/not-found"
  * classification via `spawnGhApi`, so a caller handles this failure
  * identically to every other gh-API-backed check in this directory.
  * @param apiPath - The REST path to pass to `gh api`, e.g. `"repos/x/y/contents/path/to/file"`.
  * @returns The file's raw text content, or a classified failure.
  */
-export function ghApiRaw(apiPath: string): GhApiResult<string> {
+export function fetchGhApiRaw(apiPath: string): GhApiResult<string> {
   return spawnGhApi([apiPath, "-H", "Accept: application/vnd.github.raw"])
 }
 
 /**
- * Calls `gh api graphql` with a query and its variables, parsed the same way `ghApiJson` parses a
+ * Calls `gh api graphql` with a query and its variables, parsed the same way `fetchGhApiJson` parses a
  * REST response. Used where one GraphQL query replaces dozens of REST calls (Code-Review reads 30
  * pull requests and their reviews at once).
  * @param query - The GraphQL query text.
  * @param variables - String variables, passed with `-f name=value`.
  * @returns The parsed JSON body, or a classified failure.
  */
-export function ghApiGraphql<T>(
+export function fetchGhApiGraphql<T>(
   query: string,
   variables: Readonly<Record<string, string>>,
 ): GhApiResult<T> {

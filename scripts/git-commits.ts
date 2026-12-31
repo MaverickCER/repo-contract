@@ -2,7 +2,7 @@
  * Reads the commit messages on the current branch (`base..HEAD`). The `adr-governance` check scans
  * them for `ADR NNNN` references. The `api-contract` gate, which infers the declared SemVer bump
  * from commit messages, now comes from internal-package-contract and no longer uses this module.
- * See specs/decisions/0009-conventional-commits-versioning-and-local-gates.md for
+ * See specs/tooling.md for
  * Conventional-Commits-driven versioning.
  */
 

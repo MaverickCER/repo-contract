@@ -1,11 +1,26 @@
 {
   "name": "repo-contract",
   "version": "0.16.0",
-  "description": "One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record.",
+  "description": "Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository.",
   "keywords": [
     "quality-gate",
     "policy-as-code",
-    "pre-commit"
+    "pre-commit",
+    "ci",
+    "quality",
+    "code-quality",
+    "governance",
+    "policy",
+    "lint",
+    "coverage",
+    "mutation-testing",
+    "sbom",
+    "sarif",
+    "supply-chain",
+    "github-actions",
+    "monorepo",
+    "mcp",
+    "typescript"
   ],
   "homepage": "https://maverickcer.github.io/repo-contract/",
   "bugs": {
@@ -15,6 +30,7 @@
     "type": "git",
     "url": "git+https://github.com/MaverickCER/repo-contract.git"
   },
+  "funding": "https://www.pledge.to/widgets/donate/b0ef5670e7574b03d96d2406c388d325/ein/46-0332149",
   "license": "MIT",
   "author": {
     "name": "MaverickCER",
@@ -103,6 +119,7 @@
         "default": "./dist/config/vitest.cjs"
       }
     },
+    "./errors/catalog.json": "./errors/catalog.json",
     "./helpers": {
       "import": {
         "types": "./dist/helpers.d.ts",
@@ -158,6 +175,7 @@
     "bin",
     "config",
     "dist",
+    "errors",
     "helpers",
     "metrics",
     "presets",
@@ -169,7 +187,14 @@
     "specs/**/*.md",
     "examples/**/*.md",
     "!examples/**/node_modules/**",
-    "docs/api-report/**/*.md"
+    "docs/api-report/**/*.md",
+    "docs/compare/*.md",
+    "docs/concepts.md",
+    "docs/errors.md",
+    "docs/migrations/*.md",
+    "docs/recipes/*.md",
+    "!**/[Tt][Oo][Dd][Oo].[Mm][Dd]",
+    "!**/[Bb][Aa][Cc][Kk][Ll][Oo][Gg].[Mm][Dd]"
   ],
   "scripts": {
     "accessibility": "npm run contract -- accessibility",
@@ -181,11 +206,12 @@
     "asvs:check": "node scripts/asvs-render.mjs --check",
     "asvs:render": "node scripts/asvs-render.mjs",
     "benchmark": "tsx benchmarks/run-benchmarks.mjs",
-    "benchmark:api-contract": "tsx node_modules/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-api-contract/suite.mjs",
+    "benchmark:api-contract": "tsx node_modules/@maverickcer/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-api-contract/suite.mjs",
     "benchmark:check": "tsx benchmarks/run-benchmarks.mjs --check",
-    "benchmark:checks": "tsx node_modules/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-checks/suite.mjs",
-    "benchmark:exceptions": "tsx node_modules/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-exceptions/suite.mjs",
-    "benchmark:policy-evidence": "tsx node_modules/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-policy-evidence/suite.mjs",
+    "benchmark:checks": "tsx node_modules/@maverickcer/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-checks/suite.mjs",
+    "benchmark:exceptions": "tsx node_modules/@maverickcer/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-exceptions/suite.mjs",
+    "benchmark:policy-evidence": "tsx node_modules/@maverickcer/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-policy-evidence/suite.mjs",
+    "benchmark:startup": "npm run build && tsx node_modules/@maverickcer/internal-package-contract/scripts/benchmark/run-suite.mjs benchmarks/performance-startup/suite.mjs",
     "build": "npm run clean && tsup && tsc -p tsconfig.build.json && node scripts/emit-dts-shims.mjs",
     "check": "node scripts/check.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
@@ -199,14 +225,20 @@
     "docs": "npm run contract -- docs",
     "docs:api": "typedoc",
     "docs:api:report": "typedoc --options typedoc.markdown.json",
-    "docs:benchmarks": "node node_modules/internal-package-contract/scripts/benchmark/render-page.mjs --out docs/benchmarks/index.html --readme https://github.com/maverickcer/repo-contract/blob/main/benchmarks/README.md --history \"Checks|benchmarks/history/checks.json\" --history \"Policy & evidence|benchmarks/history/policy-evidence.json\" --history \"API contract|benchmarks/history/api-contract.json\" --history \"Exception helpers|benchmarks/history/exceptions.json\"",
+    "docs:benchmarks": "node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/render-page.mjs --out docs/benchmarks/index.html --readme https://github.com/maverickcer/repo-contract/blob/main/benchmarks/README.md --history \"Checks|benchmarks/history/checks.json\" --history \"Policy & evidence|benchmarks/history/policy-evidence.json\" --history \"API contract|benchmarks/history/api-contract.json\" --history \"Exception helpers|benchmarks/history/exceptions.json\"",
     "docs:env": "internal-package-contract env",
+    "docs:errors": "node scripts/render-error-catalog.mjs",
+    "docs:errors:check": "node scripts/render-error-catalog.mjs --check",
+    "docs:llms": "node scripts/render-llms-txt.mjs",
+    "docs:llms:check": "node scripts/render-llms-txt.mjs --check",
     "duplication": "npm run contract -- duplication",
     "format": "npm run contract -- format",
     "format:check": "prettier --check .",
     "license": "npm run contract -- license",
     "lint": "npm run contract -- lint",
     "mutation": "npm run contract -- mutation",
+    "osps:check": "node scripts/osps-render.mjs --check",
+    "osps:render": "node scripts/osps-render.mjs",
     "package-managers": "node scripts/package-managers-smoke.mjs",
     "precommit": "npm run contract -- format lint typecheck schema dead-code architecture adr-governance suppression-governance security-network duplication ambient-capabilities",
     "prepublishOnly": "npm run docs:api && npm run docs:benchmarks && npm run contract 1>&2",
@@ -229,10 +261,11 @@
     "test:e2e": "node scripts/run-test-category.mjs e2e",
     "test:integration": "node scripts/run-test-category.mjs integration",
     "test:property": "node scripts/run-test-category.mjs property",
+    "test:runtimes": "vitest run --config vitest.runtimes.config.ts",
     "test:unit": "node scripts/run-test-category.mjs unit",
     "test:watch": "vitest --watch",
     "typecheck": "npm run contract -- typecheck",
-    "version": "changeset version && npm run build && internal-package-contract update-baseline && npm run sbom && internal-package-contract skill && internal-package-contract site"
+    "version": "changeset version && npm install --package-lock-only --ignore-scripts && npm run build && npm run sbom && internal-package-contract release-files"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
@@ -240,16 +273,29 @@
     "unrs-resolver@1.12.2": true
   },
   "overrides": {
-    "adm-zip": "0.6.1",
+    "@microsoft/api-extractor": {
+      "semver": "^7.8.6"
+    },
+    "@npmcli/query": {
+      "postcss-selector-parser": "^7.1.8"
+    },
+    "@rushstack/node-core-library": {
+      "semver": "^7.8.6"
+    },
     "esbuild": "^0.28.1",
+    "glob@>=9 <15.0.5": "^15.0.5",
     "handlebars": "^4.7.10",
     "katex": "^0.18.2",
     "markdownlint": "0.42.1",
+    "minimatch@>=7.4.0 <11.0.10": "^11.0.10",
     "pa11y": {
       "puppeteer": "npm:puppeteer-core@^25.9.0"
     },
     "qs": "^6.15.2",
-    "tar": "^8.1.12",
+    "tar": "^8.2.3",
+    "typedoc": {
+      "minimatch": "^11.0.8"
+    },
     "vite": "^8.4.5"
   },
   "devDependencies": {
@@ -261,27 +307,32 @@
     "@danibram/crap4ts": "^0.6.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.7.2",
     "@eslint/js": "^10.0.1",
+    "@maverickcer/internal-package-contract": "github:MaverickCER/internal-package-contract#v0.22.0",
     "@microsoft/api-extractor-model": "^7.33.13",
     "@rnx-kit/eslint-plugin": "^0.9.9",
     "@secretlint/secretlint-rule-preset-recommend": "^13.0.5",
     "@socketsecurity/cli": "^1.26.0",
-    "@stryker-mutator/api": "^10.0.0",
-    "@stryker-mutator/core": "^10.0.0",
-    "@stryker-mutator/vitest-runner": "^10.0.0",
+    "@stryker-mutator/api": "^10.2.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/cross-spawn": "^6.0.6",
     "@types/node": "^26.6.5",
     "@types/shell-quote": "^1.7.5",
     "@vitest/coverage-v8": "^5.0.5",
     "ajv": "^8.20.0",
+    "ajv-draft-04": "^1.0.0",
     "ajv-formats": "^3.0.1",
     "ajv-formats-draft2019": "^1.6.1",
-    "cross-spawn": "^7.0.6",
+    "axe-core": "~4.14.1",
+    "cross-spawn": "^7.1.1",
     "dependency-cruiser": "^18.2.0",
+    "editorconfig": "4.0.3",
+    "esbuild": "^0.28.1",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-boundaries": "^7.2.0",
-    "eslint-plugin-import-x": "^4.17.1",
+    "eslint-plugin-import-x": "^4.20.5",
     "eslint-plugin-jsdoc": "^65.1.0",
     "eslint-plugin-n": "^18.3.0",
     "eslint-plugin-node-dependencies": "^2.2.0",
@@ -291,9 +342,7 @@
     "eslint-plugin-security": "^4.0.1",
     "eslint-plugin-toplevel": "^1.2.0",
     "fast-check": "^4.9.0",
-    "github-actionlint": "^1.7.12",
     "globals": "^17.9.0",
-    "internal-package-contract": "github:MaverickCER/internal-package-contract#v0.21.0",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
@@ -307,22 +356,28 @@
     "pa11y": "^10.0.0",
     "prettier": "3.9.10",
     "publint": "^0.3.24",
+    "puppeteer-core": "^25.9.0",
     "secretlint": "^13.0.5",
-    "shell-quote": "^1.8.1",
+    "shell-quote": "^1.11.0",
     "ts-json-schema-generator": "^2.9.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.12",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typescript": "^6.0.3",
+    "typescript-7": "npm:typescript@7.1.2",
     "typescript-eslint": "^8.65.0",
     "vitest": "^5.0.5",
-    "yaml": "^2.0.0"
+    "yaml": "^2.8.3"
   },
   "peerDependencies": {
+    "@types/node": ">=22",
     "typescript": ">=5.8.0"
   },
   "peerDependenciesMeta": {
+    "@types/node": {
+      "optional": true
+    },
     "typescript": {
       "optional": true
     }
@@ -331,10 +386,15 @@
     "node": ">=22.0.0"
   },
   "internal-package-contract": {
+    "apiContract": {
+      "requireDeprecation": false
+    },
     "copies": [
       "benchmark-budgets",
       "ci-jobs",
       "reading-benchmarks",
+      "schema-sarif-2.1.0",
+      "standards-readme",
       "typedoc-markdown",
       "writing-benchmarks"
     ],

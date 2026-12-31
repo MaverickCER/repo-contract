@@ -3,14 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { mutationExceptionId } from "../../../src/affected/index.js"
-import { distBuilt } from "../../helpers/dist-built.js"
+import { getMutationExceptionId } from "../../../src/affected/index.js"
+import { requireBuilt } from "../../helpers/dist-built.js"
 
 // The real bin in a scratch project. `except` and `exceptions` import dist/helpers.js and
 // dist/affected.js, so these cases need a build.
 const root = path.resolve(__dirname, "../../..")
 const bin = path.join(root, "bin", "repo-contract.mjs")
-const built = distBuilt(["helpers.js", "affected.js"])
 
 const scratch: string[] = []
 afterEach(() => {
@@ -43,7 +42,7 @@ const report = {
     },
   },
 }
-const id = mutationExceptionId({
+const id = getMutationExceptionId({
   file: "src/a.ts",
   mutator: "EqualityOperator",
   original: "n > 10",
@@ -61,7 +60,8 @@ const FIELDS = [
   "expires=2027-06-30",
 ]
 
-describe.skipIf(!built)("repo-contract except and exceptions (real bin)", () => {
+describe("repo-contract except and exceptions (real bin)", () => {
+  requireBuilt(["helpers.js", "affected.js"])
   it("builds a mutation record from the report, fills it, and the inventory counts it", () => {
     const dir = project()
     mkdirSync(path.join(dir, "reports", "mutation"), { recursive: true })

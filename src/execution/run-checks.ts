@@ -23,6 +23,36 @@ import { SIGKILL_GRACE_PERIOD_MS, spawnCheck } from "./spawn-check.js"
  */
 export type CheckExecutionEntry = readonly [string, CheckDefinition, CheckEvidence]
 
+/**
+ * What a check that reused another's spawn (`dedupe: true`) adds to the evidence it shares:
+ * the id of the check that ran, and the milliseconds this check did not have to run for.
+ */
+export interface ReusedEvidence {
+  /** The id of the check whose spawn this check shares. */
+  readonly reusedFrom: string
+  /** The wall-clock time the shared spawn took, which this check did not spend. */
+  readonly savedMs: number
+}
+
+/**
+ * @param check - a check definition.
+ * @returns a key that is equal for two checks exactly when one spawn can serve both, or `undefined`
+ *   for an isolated check or one with a `prepare`, which never share their run.
+ */
+function sharingKey(check: CheckDefinition): string | undefined {
+  if (check.isolated === true || check.prepare !== undefined) return undefined
+  return JSON.stringify([
+    check.run,
+    check.shell,
+    check.cwd,
+    check.env,
+    check.inheritEnv,
+    check.timeoutMs,
+    check.output?.format,
+    check.expensive,
+  ])
+}
+
 const TERMINATION_SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM"]
 
 // Extra headroom over SIGKILL_GRACE_PERIOD_MS itself. killWithEscalation arms its SIGKILL
@@ -133,7 +163,7 @@ function installTerminationHandlers(
  * `dependencyIndexesFor` below) are scheduling-only. They must not pull unrelated checks into a
  * partial run just because one happens to sit after an isolated barrier (see
  * `CheckDefinitionConfig.isolated`'s doc comment). No cycle guard is needed.
- * `validateRepoContractConfig` runs before `runChecks` and guarantees that every `dependsOn` id
+ * `validateRepoContractConfig` runs before `runChecks` and checks that every `dependsOn` id
  * names a check declared *earlier* than the check declaring it. A cycle is structurally
  * impossible once every edge points backward.
  * @param checks - the full set of configured checks, keyed by id, in declaration order
@@ -162,7 +192,8 @@ function resolveCheckDependencies(
     // code generally.
     if (required.has(checkId)) return
 
-    const check = checks[checkId]
+    // Own ids only: an id such as "toString" is unknown, never Object.prototype's method.
+    const check = Object.hasOwn(checks, checkId) ? checks[checkId] : undefined
     if (!check) {
       throw new UnknownCheckIdError(checkId)
     }
@@ -233,6 +264,8 @@ export async function runChecks(
 
   // Set once a check that is not `expensive` has failed; read only when failFast is on.
   let cheapCheckFailed = false
+  // One pending run per sharing key; a later identical check awaits it instead of spawning.
+  const shared = new Map<string, { readonly owner: string; readonly run: Promise<CheckEvidence> }>()
 
   const worker = async ([checkId, check]: readonly [
     string,
@@ -240,7 +273,28 @@ export async function runChecks(
   ]): Promise<CheckExecutionEntry> => {
     const expensive = check.expensive === true
     const skip = options?.failFast === true && expensive && cheapCheckFailed
-    const evidence = await spawnCheck(checkId, check, runSignal, activeHandles, execution, skip)
+    const start = (): Promise<CheckEvidence> =>
+      spawnCheck(checkId, check, runSignal, activeHandles, execution, skip)
+    const key = execution.dedupe === true ? sharingKey(check) : undefined
+    let evidence: CheckEvidence
+    if (key === undefined) {
+      evidence = await start()
+    } else {
+      const existing = shared.get(key)
+      if (existing === undefined) {
+        const own = { owner: checkId, run: start() }
+        shared.set(key, own)
+        evidence = await own.run
+      } else {
+        // The copy says whose spawn it reuses and how long that spared this check.
+        const original = await existing.run
+        evidence = {
+          ...original,
+          reusedFrom: existing.owner,
+          savedMs: original.durationMs,
+        } satisfies ReusedEvidence
+      }
+    }
     if (!expensive && (evidence.status !== "completed" || evidence.exitCode !== 0)) {
       cheapCheckFailed = true
     }
@@ -293,7 +347,7 @@ export async function runChecks(
     // Declaration order in `entries` doubles as the required scheduling order. See
     // CheckDefinitionConfig.isolated and CheckDefinition.dependsOn's doc comments, and
     // specs/architecture.md. validate-config.ts's backward-reference validation runs before this
-    // function. It guarantees every declared `dependsOn` id resolves to an index strictly less
+    // function. It ensures every declared `dependsOn` id resolves to an index strictly less
     // than this check's. A check runs concurrently with whatever's declared around it, launched
     // in declaration order and bounded by `concurrency`. There are two exceptions. First, an
     // explicit `dependsOn` id must have already reached a terminal status. Second, an `isolated`

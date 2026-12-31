@@ -34,7 +34,7 @@ function hits(pattern: RegExp): string[] {
   return sources.flatMap((file) =>
     codeLines(file)
       .filter((line) => pattern.test(line))
-      .map((line) => `${path.relative(root, file)}: ${line.trim()}`),
+      .map((line) => `${path.relative(root, file).replaceAll("\\", "/")}: ${line.trim()}`),
   )
 }
 

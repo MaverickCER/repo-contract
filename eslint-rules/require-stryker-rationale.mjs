@@ -10,8 +10,8 @@
 // than depending on a reviewer noticing it.
 //
 // "Real" is judged, not merely "a comment exists": every disable/restore
-// directive and every bare `v8 ignore start|stop|next` marker is stripped
-// out of the candidate text first (both appear routinely paired with
+// directive and every bare v8 coverage-ignore marker (its start, stop and
+// next forms) is stripped out of the candidate text first (both appear routinely paired with
 // Stryker directives in this codebase: see spawn-check.ts), and what
 // remains must still clear a minimum length. This is a deliberately loose
 // heuristic, not a prose-quality check: it only needs to distinguish "an
@@ -38,8 +38,9 @@ function hasSubstantiveText(commentValue) {
 // consecutive lines (no blank line or code line breaking the chain).
 // Directive-only comments (further Stryker/v8-ignore markers) are skipped
 // over rather than treated as rationale or as chain-breakers, since real
-// rationale routinely sits one line above a `/* v8 ignore start */` marker
-// rather than directly above the `Stryker disable` line itself.
+// rationale routinely sits one line above a v8 coverage-ignore start marker
+// rather than directly above the `Stryker disable` line itself. (The marker
+// is not quoted here: the coverage tool obeys one anywhere in a comment.)
 function hasAdjacentRationale(comments, disableIndex) {
   let expectedLine = comments[disableIndex].loc.start.line - 1
 

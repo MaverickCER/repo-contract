@@ -4,14 +4,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { distBuilt } from "../../helpers/dist-built.js"
+import { requireBuilt } from "../../helpers/dist-built.js"
 
 // The runner `init` writes, run for real in a scratch project. It imports "repo-contract", which
 // resolves to dist/ through a symlink, so these cases need a build.
 const root = path.resolve(__dirname, "../../..")
 const bin = path.join(root, "bin", "repo-contract.mjs")
 const tsx = path.join(root, "node_modules", "tsx", "dist", "cli.mjs")
-const built = distBuilt(["index.js"])
 
 const scratch: string[] = []
 afterEach(() => {
@@ -55,21 +54,49 @@ function project(): string {
 }
 
 /** Runs the generated runner the way `scripts.contract` does: through tsx. */
-const runner = (cwd: string, args: string[]) =>
-  spawnSync("node", [tsx, "scripts/contract.mjs", ...args], { cwd, encoding: "utf8" })
+// GITHUB_ACTIONS is cleared so CI prints what a terminal does; one test sets it on purpose.
+const runner = (cwd: string, args: string[], extra: Record<string, string> = {}) =>
+  spawnSync("node", [tsx, "scripts/contract.mjs", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_ACTIONS: undefined, ...extra },
+  })
 
 function validator(name: string) {
   const schema = JSON.parse(readFileSync(path.join(root, "schemas", name), "utf8")) as object
   return new Ajv({ strict: false }).compile(schema)
 }
 
-describe.skipIf(!built)("the runner init writes (scripts/contract.mjs)", () => {
+describe("the runner init writes (scripts/contract.mjs)", () => {
+  requireBuilt(["index.js"])
   it("prints one [OUTCOME] line per check without --json, and exits 1 on a fail", () => {
     const result = runner(project(), [])
     expect(result.stderr).toBe("")
     expect(result.stdout.trimEnd().split("\n")).toEqual([
       "[PASS] ok: ok exited 0.",
       "[FAIL] broken: broken exited 3.",
+    ])
+    expect(result.status).toBe(1)
+  })
+
+  it("prints [SKIP] for a check that is turned off", () => {
+    const dir = project()
+    const off = 'policy: () => ({ outcome: "pass", skipped: true, rationale: "ok is off." })'
+    const on = 'policy: () => ({ outcome: "pass", rationale: "ok exited 0." })'
+    writeFileSync(path.join(dir, "repo-contract.config.mts"), CONFIG.replace(on, off))
+    expect(runner(dir, []).stdout).toContain("[SKIP] ok: ok is off.\n")
+  })
+
+  it("folds each check into a ::group:: titled with its outcome in GitHub Actions", () => {
+    const result = runner(project(), [], { GITHUB_ACTIONS: "true" })
+    expect(result.stderr).toBe("")
+    expect(result.stdout.trimEnd().split("\n")).toEqual([
+      "::group::[PASS] ok",
+      "ok exited 0.",
+      "::endgroup::",
+      "::group::[FAIL] broken",
+      "broken exited 3.",
+      "::endgroup::",
     ])
     expect(result.status).toBe(1)
   })
@@ -109,6 +136,41 @@ describe.skipIf(!built)("the runner init writes (scripts/contract.mjs)", () => {
     expect(result.status).toBe(0)
     expect((JSON.parse(result.stdout) as { verdict: { passed: boolean } }).verdict.passed).toBe(
       true,
+    )
+  })
+
+  it("prints only the chosen report with --format, so a redirect captures it", () => {
+    const result = runner(project(), ["--format=badge"])
+    expect(result.stderr).toBe("")
+    expect(result.status).toBe(1)
+    expect(JSON.parse(result.stdout)).toEqual({
+      schemaVersion: 1,
+      label: "contract",
+      message: "failing",
+      color: "red",
+    })
+  })
+
+  it("writes the report to --output and still prints the usual lines", () => {
+    const dir = project()
+    const result = runner(dir, ["--format=sarif", "--output=contract.sarif"])
+    expect(result.stderr).toBe("")
+    expect(result.status).toBe(1)
+    expect(result.stdout.trimEnd().split("\n")).toEqual([
+      "[PASS] ok: ok exited 0.",
+      "[FAIL] broken: broken exited 3.",
+    ])
+    const log = JSON.parse(readFileSync(path.join(dir, "contract.sarif"), "utf8")) as {
+      runs: { results: { ruleId: string }[] }[]
+    }
+    expect(log.runs[0]?.results.map((r) => r.ruleId)).toEqual(["broken"])
+  })
+
+  it("fails with the list of formats for an unknown --format", () => {
+    const result = runner(project(), ["--format=html"])
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain(
+      "renderReport: format must be one of json, markdown, sarif, junit, ctrf, annotations or badge",
     )
   })
 })

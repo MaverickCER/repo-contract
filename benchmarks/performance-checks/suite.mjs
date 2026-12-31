@@ -1,11 +1,11 @@
-// repo-contract benchmark suite 1 of 3: running checks (`runChecks`, the scheduler and process
+// repo-contract benchmark suite: running checks (`runChecks`, the scheduler and process
 // orchestration). How to read and write one: ../READING-BENCHMARKS.md and ../WRITING-BENCHMARKS.md.
 //
 // This benchmarks the package's OWN source (`src/`) through tsx, the same way a unit test reaches into
 // its repository: it is not a model for how an external consumer imports repo-contract.
 
 import { spawn } from "node:child_process"
-import { defineSuite } from "internal-package-contract/benchmark"
+import { defineSuite } from "@maverickcer/internal-package-contract/benchmark"
 import { runChecks } from "../../src/execution/run-checks.ts"
 import { runRepoContract } from "../../src/run-repo-contract.ts"
 import { generateCheckGraph } from "./fixtures.mjs"
@@ -14,10 +14,10 @@ const CONCURRENCY = 8
 // Every check really spawns a process, so one sample of the larger sizes takes seconds to minutes;
 // a handful of samples is the honest budget.
 const SPAWN_BOUND = { warmupIterations: 0, minIterations: 3, maxIterations: 3, targetDurationMs: 0 }
-const execution = () => ({ spawn, env: process.env, shell: false })
+const createExecution = () => ({ spawn, env: process.env, shell: false })
 
 /** The bare minimum without repo-contract: spawn the same trivial process `n` times, `CONCURRENCY` at a time. */
-async function bareSpawns(n) {
+async function runBareSpawns(n) {
   let next = 0
   const worker = async () => {
     while (next < n) {
@@ -77,14 +77,14 @@ export default defineSuite({
       description: "Spawn n trivial processes directly, eight at a time, with no repo-contract.",
       sampling: SPAWN_BOUND,
       setup: (n) => n,
-      run: (n) => bareSpawns(n),
+      run: (n) => runBareSpawns(n),
     },
     withPackage: {
       description:
         "`runChecks` runs n trivial checks (every fifth depends on the one before it) through the real scheduler, spawning the same processes at the same concurrency.",
       sampling: SPAWN_BOUND,
       setup: (n) => generateCheckGraph(n).checks,
-      run: (checks) => runChecks(checks, CONCURRENCY, execution()),
+      run: (checks) => runChecks(checks, CONCURRENCY, createExecution()),
     },
     variables: [
       CHECKS,
@@ -103,13 +103,13 @@ export default defineSuite({
 
   notBenchmarked: {
     commitlint:
-      "It only assembles one check definition from two short strings, a constant amount of work done once; the commit-message tool it runs is a process the contract itself spawns and times.",
-    distNoUrls:
-      "It only assembles one check definition from two short options, a constant amount of work done once; the scan the check performs is a process the contract itself spawns and times.",
-    onEvidenceSaveToRepoContractLogs:
-      "A thin wrapper that returns the `saveEvidence` hook of `repoContractLogs`, which `save-evidence-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for.",
-    onVerdictPrependRepoContractLogs:
-      "A thin wrapper that returns the `prependVerdict` hook of `repoContractLogs`, which `prepend-verdict-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for.",
+      "It only assembles one check definition from two short strings, a constant amount of work done once. The commit-message tool it runs is a process the contract itself spawns and times.",
+    createDistNoUrlsCheck:
+      "It only assembles one check definition from two short options, a constant amount of work done once. The scan the check performs is a process the contract itself spawns and times.",
+    createEvidenceLogHandler:
+      "A thin wrapper that returns the `saveEvidence` hook of `createRepoContractLogs`, which `save-evidence-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for.",
+    createVerdictLogHandler:
+      "A thin wrapper that returns the `insertVerdict` hook of `createRepoContractLogs`, which `prepend-verdict-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for.",
   },
 
   functions: [
@@ -118,10 +118,10 @@ export default defineSuite({
       name: "runChecks (scheduler and process orchestration)",
       why: "It is the engine of every contract run: every check in every repository passes through it. Its overhead is paid on every pre-push, every pull request and every CI job.",
       poorPerformanceMeans:
-        "Slower pre-push hooks and CI jobs in direct proportion to how many checks a repository configures; developers start skipping hooks that feel slow, and a super-linear scheduler would punish exactly the repositories that adopt the most checks.",
+        "Slower pre-push hooks and CI jobs in direct proportion to how many checks a repository configures. Developers start skipping hooks that feel slow, and a super-linear scheduler would punish exactly the repositories that adopt the most checks.",
       expectedComplexity: "linear",
       complexityReason:
-        "Each check is scheduled once, spawned once and its output captured once, with a bounded number running at a time; dependency edges are looked up in a map. So total time is proportional to the number of checks (divided by the concurrency).",
+        "Each check is scheduled once, spawned once and its output captured once, with a bounded number running at a time. Dependency edges are looked up in a map. So total time is proportional to the number of checks (divided by the concurrency).",
       variables: [
         CHECKS,
         PROCESS,
@@ -163,7 +163,7 @@ export default defineSuite({
         {
           name: "with-reporting-hook",
           description:
-            "The shape of a real contract (few dependencies) with an `onEvidence` hook that reads each check's evidence, as a progress printer or a log writer does.",
+            "The shape of a real contract (few dependencies). It has an `onEvidence` hook that reads each check's evidence, as a progress printer or a log writer does.",
           options: { dependencies: true, hook: true },
         },
       ],
@@ -192,19 +192,19 @@ export default defineSuite({
         runChecks(
           checks,
           CONCURRENCY,
-          execution(),
+          createExecution(),
           hook ? { onEvidence: (_id, evidence) => evidence.durationMs } : undefined,
         ),
     },
     {
       id: "run-repo-contract",
       name: "runRepoContract",
-      why: "It is the public entry point of every contract run: it validates the configuration, schedules and spawns the checks, assembles the evidence and judges it, so it is what every pre-push and every CI job calls.",
+      why: "It is the public entry point of every contract run. It validates the configuration, schedules and spawns the checks, assembles the evidence and judges it. So it is what every pre-push and every CI job calls.",
       poorPerformanceMeans:
-        "Slower pre-push hooks and CI jobs in proportion to how many checks a repository configures, and a concurrency setting that no longer shortens a run would waste every extra core.",
+        "Slower pre-push hooks and CI jobs in proportion to how many checks a repository configures. A concurrency setting that no longer shortens a run would waste every extra core.",
       expectedComplexity: "linear",
       complexityReason:
-        "Each check is scheduled, spawned and judged once, with a bounded number running at a time, so total time is proportional to the number of checks.",
+        "Each check is scheduled, spawned and judged once, with a bounded number running at a time. So total time is proportional to the number of checks.",
       variables: [
         CHECKS,
         PROCESS,
@@ -242,12 +242,12 @@ export default defineSuite({
           tiers: [1, 2, 4, 8, 16],
           expectedComplexity: "constant",
           complexityReason:
-            "More checks running at once never makes a run take longer; it shortens it until the machine's cores are busy, so the cost does not grow with it.",
+            "More checks running at once never makes a run take longer. It shortens it until the machine's cores are busy, so the cost does not grow with it.",
         },
       ],
       tiers: [20, 40, 80, 160],
       tiersReason:
-        "Every check spawns a real process and the whole run is measured, so sizes beyond a few hundred take minutes per sample; `run-checks` already measures the scheduler to 2,560.",
+        "Every check spawns a real process and the whole run is measured, so sizes beyond a few hundred take minutes per sample. `run-checks` already measures the scheduler to 2,560.",
       covers: {
         runRepoContract: {
           "config.checks": "swept",

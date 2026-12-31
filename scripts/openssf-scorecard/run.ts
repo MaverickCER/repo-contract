@@ -4,8 +4,7 @@
 // `dependsOn` (see checks/openssf-scorecard.ts). This prints its result as
 // JSON for that policy function to parse, merge with Vulnerabilities, and
 // render into docs/OpenSSF-Scorecard.md.
-import { pathToFileURL } from "node:url"
-import { ghApiJson, repoSlug } from "./gh-api.js"
+import { fetchGhApiJson, readRepoSlug } from "./gh-api.js"
 import {
   evaluateBranchProtection,
   evaluateCodeReview,
@@ -23,6 +22,7 @@ import {
   evaluateTokenPermissions,
 } from "./local-checks.js"
 import type { ScorecardCheckResult } from "./types.js"
+import { getIsMain } from "../is-main.mjs"
 
 interface RepoMeta {
   readonly default_branch: string
@@ -31,9 +31,9 @@ interface RepoMeta {
 }
 
 /** Computes every non-Vulnerabilities sub-check and prints the JSON result to stdout. Synchronous throughout: every gh-API/local-file call this makes is itself synchronous (`gh-api.ts` uses `spawnSync`). */
-function main(): void {
+function runMain(): void {
   const root = process.cwd()
-  const slug = repoSlug(root)
+  const slug = readRepoSlug(root)
 
   const localResults: ScorecardCheckResult[] = [
     evaluateLicense(root, undefined),
@@ -45,7 +45,7 @@ function main(): void {
     evaluatePackaging(root),
   ]
 
-  const repoMetaResult = ghApiJson<RepoMeta>(`repos/${slug}`)
+  const repoMetaResult = fetchGhApiJson<RepoMeta>(`repos/${slug}`)
   const githubResults: ScorecardCheckResult[] = []
 
   if (repoMetaResult.ok) {
@@ -82,6 +82,6 @@ function main(): void {
 
 // Mirrors scripts/security-socket/scan.ts's "only run when invoked directly, not when
 // imported by a test" guard.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main()
+if (getIsMain(import.meta.url)) {
+  runMain()
 }

@@ -18,44 +18,97 @@ import type {
 } from "../../../scripts/security-network/evidence-types.js"
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url))
-const runningInsideMutationSandbox = REPO_ROOT.split(path.sep).includes(".stryker-tmp")
+
+/** The only reason text the owner's ruling of 2026-12-29 allows on a security-network record. */
+const OWNER_ACCEPTED = "owner accepted 2026-12-29"
+
+/**
+ * @param records - security-network exception records.
+ * @returns one line per reason field that holds anything but {@link OWNER_ACCEPTED}.
+ */
+function notOwnerAccepted(
+  records: readonly Pick<
+    NetworkExceptionRecord,
+    "id" | "justification" | "alternatives" | "remediation"
+  >[],
+): string[] {
+  return records.flatMap((record) =>
+    (["justification", "alternatives", "remediation"] as const)
+      .filter((field) => record[field] !== OWNER_ACCEPTED)
+      .map((field) => `${record.id} ${field}: ${JSON.stringify(record[field])}`),
+  )
+}
 
 describe("security-network scan: full real path", () => {
-  it.runIf(!runningInsideMutationSandbox)(
-    "this repository's own src/ is network-free, bin/ has only the recorded findings, and the registry reconciles clean (read-only composition, no write)",
-    async () => {
-      const { filesScanned, findings } = await scanForNetworkCapability(REPO_ROOT)
-      expect(filesScanned).toBeGreaterThan(0)
-      // src/ is network-free. The scan also covers the shipped bin/, where each finding loads a
-      // module the project itself owns: its TypeScript for `affected`, its tsx for `explain`, and
-      // its Stryker config and instrumenter for `mutation run`. The registry records each one.
-      expect(findings.map((finding) => finding.id).sort()).toEqual([
-        "security-network:dynamic-import-non-literal-specifier:bin/explain-cli.mjs:79:30",
-        "security-network:dynamic-import-non-literal-specifier:bin/mutation-adopt.mjs:80:34",
-        "security-network:dynamic-import-non-literal-specifier:bin/mutation-plan.mjs:51:15",
-        "security-network:restricted-named-import:bin/mutation-adopt.mjs:6:10",
-        "security-network:restricted-named-import:bin/repo-contract.mjs:22:10",
-      ])
+  it("this repository's own src/ is network-free, bin/ has only the recorded findings, and the registry reconciles clean (read-only composition, no write)", async () => {
+    const { filesScanned, findings } = await scanForNetworkCapability(REPO_ROOT)
+    expect(filesScanned).toBeGreaterThan(0)
+    // src/ is network-free. The scan also covers the shipped bin/, where each finding loads a
+    // module the project itself owns: its TypeScript for `affected`, its tsx for `explain`, and
+    // its Stryker config, instrumenter and Stryker itself for `mutation run`. The registry records each one.
+    const recorded = [
+      "security-network:dynamic-import-non-literal-specifier:bin/explain-cli.mjs:79:30",
+      "security-network:dynamic-import-non-literal-specifier:bin/mutation-adopt.mjs:80:34",
+      "security-network:dynamic-import-non-literal-specifier:bin/mutation-plan.mjs:52:15",
+      "security-network:restricted-named-import:bin/mutation-adopt.mjs:6:10",
+      "security-network:restricted-named-import:bin/mutation-cli.mjs:29:10",
+      "security-network:restricted-named-import:bin/repo-contract.mjs:24:10",
+      "security-network:restricted-named-import:bin/scans/editorconfig.mjs:9:10",
+    ]
+    const found = findings.map((finding) => finding.id).sort()
+    const differences: string[] = []
+    for (const id of found)
+      if (!recorded.includes(id)) differences.push(`found, not recorded: ${id}`)
+    for (const id of recorded)
+      if (!found.includes(id)) differences.push(`recorded, not found: ${id}`)
+    expect(differences, differences.join("\n")).toEqual([])
+    expect(found).toEqual(recorded)
 
-      const registry = JSON.parse(
-        await readFile(
-          path.join(REPO_ROOT, ".repo-contract/exceptions/security-network.json"),
-          "utf8",
-        ),
-      ) as { exceptions: NetworkExceptionRecord[] }
-      const reconciled = reconcileExceptions<NetworkCapabilityFinding, NetworkExceptionRecord>({
-        existing: registry.exceptions,
-        findings: [...findings],
-        deriveId: (finding) => finding.id,
-        createStub: createNetworkStub,
-      })
-      expect(reconciled.ok).toBe(true)
-      if (reconciled.ok) {
-        expect(reconciled.reconciliation.staleRecords).toEqual([])
-        expect(reconciled.reconciliation.newStubIds).toEqual([])
-      }
-    },
-  )
+    const registry = JSON.parse(
+      await readFile(
+        path.join(REPO_ROOT, ".repo-contract/exceptions/security-network.json"),
+        "utf8",
+      ),
+    ) as { exceptions: NetworkExceptionRecord[] }
+    const reconciled = reconcileExceptions<NetworkCapabilityFinding, NetworkExceptionRecord>({
+      existing: registry.exceptions,
+      findings: [...findings],
+      deriveId: (finding) => finding.id,
+      createStub: createNetworkStub,
+    })
+    expect(reconciled.ok).toBe(true)
+    if (reconciled.ok) {
+      expect(reconciled.reconciliation.staleRecords).toEqual([])
+      expect(reconciled.reconciliation.newStubIds).toEqual([])
+    }
+    // Scans every file under src/ and bin/. Measured 2026-12-29 under load: over 20 s (timed out at load ~35), 17.0 s
+    // (load 35) and 14.3 s (load 212). The limit leaves room for a loaded batch.
+  }, 60_000)
+
+  it("carries the owner's acceptance, and no other reason text, on every record", async () => {
+    const { exceptions } = JSON.parse(
+      await readFile(
+        path.join(REPO_ROOT, ".repo-contract/exceptions/security-network.json"),
+        "utf8",
+      ),
+    ) as { exceptions: NetworkExceptionRecord[] }
+    const wrong = notOwnerAccepted(exceptions)
+    expect(exceptions).toHaveLength(7)
+    expect(wrong, wrong.join("\n")).toEqual([])
+  })
+
+  it("names each field of a planted record that carries other reason text", () => {
+    const planted = {
+      id: "security-network:restricted-named-import:bin/planted.mjs:1:1",
+      justification: "owner accepted 2026-12-29",
+      alternatives: "None found.",
+      remediation: "",
+    }
+    expect(notOwnerAccepted([planted])).toEqual([
+      `${planted.id} alternatives: "None found."`,
+      `${planted.id} remediation: ""`,
+    ])
+  })
 
   let scratch: string
   beforeEach(async () => {

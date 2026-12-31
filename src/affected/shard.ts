@@ -21,18 +21,31 @@ export interface ShardPlan {
 export interface ShardPlanInput {
   /** The files to split, in any order. */
   readonly targets: readonly string[]
-  /** Recorded cost per file in milliseconds; files without one weigh the mean of those with one. */
+  /**
+   * Recorded cost per file in milliseconds; files without one weigh the mean of those with one.
+   * @defaultValue `undefined`: every file weighs 30000 ms
+   */
   readonly timingsMs?: Readonly<Record<string, number>>
-  /** A fixed shard count. Wins over `targetMinutes`. */
+  /**
+   * A fixed shard count. Wins over `targetMinutes`.
+   * @defaultValue `undefined`: the count comes from `targetMinutes`, or is 1 if that is absent too
+   */
   readonly shards?: number
-  /** Size the count so that no shard is expected to take much longer than this many minutes. */
+  /**
+   * Size the count so that no shard is expected to take much longer than this many minutes.
+   * @defaultValue `undefined`: with no `shards`, one shard
+   */
   readonly targetMinutes?: number
-  /** The most shards `targetMinutes` may ask for. */
+  /**
+   * The most shards `targetMinutes` may ask for.
+   * @defaultValue `undefined`: no cap on the count
+   */
   readonly max?: number
 }
 
 /** A GitHub Actions matrix with one entry per shard. */
 export interface ShardMatrix {
+  /** One entry per shard: its number, the total and the `<shard>/<total>` text. */
   readonly include: readonly {
     readonly shard: number
     readonly total: number
@@ -44,6 +57,7 @@ export interface ShardMatrix {
 export interface ShardReport {
   /** One-based shard number. */
   readonly shard: number
+  /** The parsed mutation report JSON for that shard. */
   readonly report: unknown
 }
 
@@ -51,7 +65,13 @@ export interface ShardReport {
 export type MergeResult =
   { readonly ok: true; readonly report: unknown } | { readonly ok: false; readonly error: string }
 
-const sum = (numbers: readonly number[]): number => numbers.reduce((total, n) => total + n, 0)
+/**
+ * @param numbers - the numbers to add.
+ * @returns their sum; 0 for none.
+ */
+function sum(numbers: readonly number[]): number {
+  return numbers.reduce((total, n) => total + n, 0)
+}
 
 /**
  * Reads a shard written `<index>/<total>`, such as `2/3`, and refuses an index past the total.
@@ -64,6 +84,8 @@ const sum = (numbers: readonly number[]): number => numbers.reduce((total, n) =>
  * const spec = parseShardSpec("2/3")
  * if (!spec.ok) throw new Error(spec.error)
  * ```
+ * @remarks
+ * Never throws. Text that is not `<index>/<total>` comes back as `{ ok: false, error }`.
  */
 export function parseShardSpec(text: string): ShardSpec {
   const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(text)
@@ -126,7 +148,10 @@ export function planShards(input: ShardPlanInput): ShardPlan {
       : Math.min(Math.ceil(total / (input.targetMinutes * MINUTE_MS)), input.max ?? Infinity))
   const count = Math.max(1, Math.min(wanted, targets.length))
 
-  const bins = Array.from({ length: count }, () => ({ files: [] as string[], weight: 0 }))
+  const bins: { files: string[]; weight: number }[] = Array.from({ length: count }, () => ({
+    files: [],
+    weight: 0,
+  }))
   // `targets` is already in name order and a sort is stable, so equal weights keep that order.
   const heaviestFirst = [...targets].sort((a, b) => weightOf(b) - weightOf(a))
   for (const target of heaviestFirst) {
@@ -154,13 +179,13 @@ export function planShards(input: ShardPlanInput): ShardPlan {
  * @returns A matrix for `strategy.matrix: ${{ fromJSON(...) }}`.
  * @example
  * ```ts
- * import { shardMatrix } from "repo-contract/affected"
+ * import { createShardMatrix } from "repo-contract/affected"
  *
- * console.log(JSON.stringify(shardMatrix(3)))
+ * console.log(JSON.stringify(createShardMatrix(3)))
  * // {"include":[{"shard":1,"total":3,"spec":"1/3"},...]}
  * ```
  */
-export function shardMatrix(count: number): ShardMatrix {
+export function createShardMatrix(count: number): ShardMatrix {
   return {
     include: Array.from({ length: count }, (_, index) => ({
       shard: index + 1,
@@ -170,8 +195,13 @@ export function shardMatrix(count: number): ShardMatrix {
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+/**
+ * @param value - a parsed JSON value.
+ * @returns whether it is an object that is not a list.
+ */
+function getIsRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
 /**
  * Combines per-shard Stryker reports into the report an unsharded run would have produced. It never
@@ -201,6 +231,14 @@ export function mergeMutationReports(reports: readonly ShardReport[], total: num
     return { ok: false, error: "The shard total must be a positive whole number." }
   }
   const seen = new Set<number>()
+  // Shard 1's top-level fields head the merged report. Every shard from 1 to total must be present
+  // (checked below), so by then this is shard 1's report.
+  let top: Readonly<Record<string, unknown>> = {}
+  const checked: {
+    readonly shard: number
+    readonly body: Readonly<Record<string, unknown>>
+    readonly files: Readonly<Record<string, unknown>>
+  }[] = []
   for (const { shard, report } of reports) {
     if (!Number.isInteger(shard) || shard < 1 || shard > total) {
       return { ok: false, error: `Shard ${String(shard)} is outside 1..${String(total)}.` }
@@ -209,12 +247,14 @@ export function mergeMutationReports(reports: readonly ShardReport[], total: num
       return { ok: false, error: `Shard ${String(shard)} was reported more than once.` }
     }
     seen.add(shard)
-    if (!isRecord(report) || !isRecord(report.files)) {
+    if (!getIsRecord(report) || !getIsRecord(report.files)) {
       return {
         ok: false,
         error: `Shard ${String(shard)} is not a mutation report (no files object).`,
       }
     }
+    if (shard === 1) top = report
+    checked.push({ shard, body: report, files: report.files })
   }
   if (reports.length !== total) {
     const missing = Array.from({ length: total }, (_, index) => index + 1).find((n) => !seen.has(n))
@@ -224,21 +264,20 @@ export function mergeMutationReports(reports: readonly ShardReport[], total: num
     }
   }
 
-  const ordered = [...reports].sort((a, b) => a.shard - b.shard)
-  const first = ordered[0] as { shard: number; report: Record<string, unknown> }
+  const ordered = checked.sort((a, b) => a.shard - b.shard)
   const owners = new Map<string, number>()
   const values = new Map<string, unknown>()
   const testFiles: Record<string, unknown> = {}
   let hasTestFiles = false
-  for (const { shard, report } of ordered) {
-    const body = report as Record<string, unknown>
-    if (body.schemaVersion !== first.report.schemaVersion) {
+  for (const entry of ordered) {
+    const { shard, body, files } = entry
+    if (body.schemaVersion !== top.schemaVersion) {
       return {
         ok: false,
-        error: `Shard ${String(shard)} uses schema version ${JSON.stringify(body.schemaVersion)} but shard ${String(first.shard)} uses ${JSON.stringify(first.report.schemaVersion)}.`,
+        error: `Shard ${String(shard)} uses schema version ${JSON.stringify(body.schemaVersion)} but shard 1 uses ${JSON.stringify(top.schemaVersion)}.`,
       }
     }
-    for (const [name, value] of Object.entries(body.files as Record<string, unknown>)) {
+    for (const [name, value] of Object.entries(files)) {
       const previous = owners.get(name)
       if (previous !== undefined) {
         return {
@@ -249,7 +288,7 @@ export function mergeMutationReports(reports: readonly ShardReport[], total: num
       owners.set(name, shard)
       values.set(name, value)
     }
-    if (isRecord(body.testFiles)) {
+    if (getIsRecord(body.testFiles)) {
       hasTestFiles = true
       for (const [name, value] of Object.entries(body.testFiles)) {
         if (!Object.hasOwn(testFiles, name)) testFiles[name] = value
@@ -257,7 +296,7 @@ export function mergeMutationReports(reports: readonly ShardReport[], total: num
     }
   }
   const merged: Record<string, unknown> = {
-    ...first.report,
+    ...top,
     files: Object.fromEntries([...values.keys()].sort().map((name) => [name, values.get(name)])),
   }
   if (hasTestFiles) merged.testFiles = testFiles

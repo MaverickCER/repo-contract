@@ -103,7 +103,7 @@ async function buildVariant(tierDir, variant, source, repoRoot) {
   const { runApiExtractor } = await import(
     path.join(
       repoRoot,
-      "node_modules/internal-package-contract/scripts/api-contract/extractor-adapter.ts",
+      "node_modules/@maverickcer/internal-package-contract/scripts/api-contract/extractor-adapter.ts",
     )
   )
 

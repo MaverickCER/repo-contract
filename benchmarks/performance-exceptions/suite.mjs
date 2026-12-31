@@ -7,7 +7,7 @@
 // Every helper here takes more than one input that can grow, so each one lists what it does with every
 // parameter and key under `covers`, and sweeps the second variable that scales (see WRITING-BENCHMARKS.md).
 
-import { defineSuite } from "internal-package-contract/benchmark"
+import { defineSuite } from "@maverickcer/internal-package-contract/benchmark"
 import {
   evaluateExceptionRecord,
   hashRequirementFields,
@@ -49,31 +49,31 @@ const record = (index) => ({
   residualRisk: "A risk",
   revisitWhen: "A condition",
 })
-const finding = (index) => ({ index })
-const idOf = (finding) => `rule:${String(finding.index).padStart(6, "0")}`
-const records = (count) => Array.from({ length: count }, (_, index) => record(index))
+const createFinding = (index) => ({ index })
+const getIdOf = (finding) => `rule:${String(finding.index).padStart(6, "0")}`
+const createRecords = (count) => Array.from({ length: count }, (_, index) => record(index))
 
 /** The fields a policy can require of a record, in the order they are listed, `justification` last. */
-const requirementNames = (count) =>
+const listRequirementNames = (count) =>
   Array.from({ length: count }, (_, index) =>
     index === count - 1 ? "justification" : `field-${String(index)}`,
   )
 /** A policy config with one group of `count` glob rules, half of them requiring `required` fields. */
-const policyConfig = (count, required = 1) => ({
+const createPolicyConfig = (count, required = 1) => ({
   group: {
     default: { mode: "allowed" },
     rules: Object.fromEntries(
       Array.from({ length: count }, (_, index) => [
         `category-${String(index)}/*`,
         index % 2 === 0
-          ? { mode: "exception", requirements: requirementNames(required) }
+          ? { mode: "exception", requirements: listRequirementNames(required) }
           : { mode: "allowed" },
       ]),
     ),
   },
 })
 const GLOBAL_DEFAULT = { mode: "forbidden" }
-const fieldValue = (record, requirement) => String(record[requirement] ?? "")
+const readFieldValue = (record, requirement) => String(record[requirement] ?? "")
 
 /** A valid Standard Schema that accepts every array, so the benchmark measures the reader, not a validator. */
 const acceptAll = {
@@ -87,17 +87,20 @@ export default defineSuite({
   workload: {
     unit: "entry",
     description:
-      "One entry of the main input a helper reads, writes or judges: an exception record, a finding, a rule of a policy config, a requirement field or a classification. Each function says which. 640 is a very large registry.",
+      "One entry of the main input a helper reads, writes or judges. An exception record, a finding, a rule of a policy config, a requirement field or a classification. Each function says which. 640 is a very large registry.",
     typicalN: 640,
   },
 
   endToEnd: {
     purpose:
-      "Shows what a check pays, once per run, to read an exception registry, reconcile it with what the check found and write it back, compared with the bare minimum of parsing the file and matching ids by hand. It is pure in-memory work, paid by every check that keeps a registry.",
+      "Shows what a check pays, once per run, to read an exception registry, reconcile it with what the check found and write it back. It is compared with the bare minimum of parsing the file and matching ids by hand. It is pure in-memory work, paid by every check that keeps a registry.",
     baseline: {
       description:
         "Parse the registry JSON and match each finding to a record by id with a Map -- the least anyone would do.",
-      setup: (n) => ({ text: JSON.stringify({ exceptions: records(n) }), findings: records(n) }),
+      setup: (n) => ({
+        text: JSON.stringify({ exceptions: createRecords(n) }),
+        findings: createRecords(n),
+      }),
       run: ({ text, findings }) => {
         const existing = new Map(JSON.parse(text).exceptions.map((entry) => [entry.id, entry]))
         let matched = 0
@@ -108,7 +111,10 @@ export default defineSuite({
     withPackage: {
       description:
         "`loadExceptionRegistry` reads the registry, `reconcileExceptions` matches the findings and `writeExceptionRegistry` serializes it back.",
-      setup: (n) => ({ text: JSON.stringify({ exceptions: records(n) }), findings: records(n) }),
+      setup: (n) => ({
+        text: JSON.stringify({ exceptions: createRecords(n) }),
+        findings: createRecords(n),
+      }),
       run: async ({ text, findings }) => {
         const loaded = await loadExceptionRegistry({
           path: "registry.json",
@@ -127,7 +133,7 @@ export default defineSuite({
           readFile: () => Promise.resolve(text),
           writeFile: () => Promise.resolve(),
           rename: () => Promise.resolve(),
-          isSymlink: () => Promise.resolve(false),
+          getIsSymlink: () => Promise.resolve(false),
         })
       },
     },
@@ -148,12 +154,12 @@ export default defineSuite({
     {
       id: "reconcile-exceptions",
       name: "reconcileExceptions",
-      why: "Every check that keeps an exception registry reconciles it with what it found on every run, so its cost is paid by every contract run that has exceptions.",
+      why: "Every check that keeps an exception registry reconciles it with what it found on every run. So its cost is paid by every contract run that has exceptions.",
       poorPerformanceMeans:
         "Slower runs in proportion to the registry and the findings, and a quadratic match would punish the repositories with the most exceptions.",
       expectedComplexity: "linear",
       complexityReason:
-        "It indexes the existing records by id in a Map and looks each finding up once, so cost is proportional to the findings plus the records.",
+        "It indexes the existing records by id in a Map and looks each finding up once. So cost is proportional to the findings plus the records.",
       variables: [
         { ...ENTRIES, name: "findings", description: "The tier axis: findings to match." },
         {
@@ -167,7 +173,7 @@ export default defineSuite({
           value:
             "findings carry the even ids 0, 2, 4 ...; each one below the registry's size matches a record",
           description:
-            "Matched findings reuse a record; the rest create a stub. With the registry at its base size of 640 records at most 320 findings match (half of them at 640 findings); on the registry sweep, every finding matches once the registry holds twice as many records.",
+            "Matched findings reuse a record; the rest create a stub. With the registry at its base size of 640 records at most 320 findings match (half of them at 640 findings). On the registry sweep, every finding matches once the registry holds twice as many records.",
         },
         RUNTIME,
       ],
@@ -193,21 +199,21 @@ export default defineSuite({
       inEndToEnd: {
         callsPerOperation: 0,
         description:
-          "Called once per run, between reading and writing the registry, but not attributed: the end-to-end run reconciles a registry in which every finding matches, while this benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.",
+          "Called once per run, between reading and writing the registry, but not attributed. The end-to-end run reconciles a registry in which every finding matches. This benchmark holds the registry at 640 records with only some findings matching, so its time would misstate that share.",
       },
       setup: (n, _options, context) => {
         const findingCount = context.values.entry
         const existingCount = context.values["existing-records"]
         return {
-          existing: records(existingCount),
-          findings: Array.from({ length: findingCount }, (_, index) => finding(index * 2)),
+          existing: createRecords(existingCount),
+          findings: Array.from({ length: findingCount }, (_, index) => createFinding(index * 2)),
         }
       },
       run: ({ existing, findings }) =>
         reconcileExceptions({
           existing,
           findings,
-          deriveId: idOf,
+          deriveId: getIdOf,
           createStub: (found, id) => ({ ...record(found.index), id }),
         }),
     },
@@ -244,7 +250,7 @@ export default defineSuite({
         callsPerOperation: 1,
         description: "Once per run, before reconciling.",
       },
-      setup: (n) => JSON.stringify({ exceptions: records(n) }),
+      setup: (n) => JSON.stringify({ exceptions: createRecords(n) }),
       run: (text) =>
         loadExceptionRegistry({
           path: "registry.json",
@@ -259,7 +265,7 @@ export default defineSuite({
       poorPerformanceMeans: "Slower runs whenever a registry changes, in proportion to its size.",
       expectedComplexity: "linearithmic",
       complexityReason:
-        "Each record's keys are put in canonical order and the whole registry is serialized once, so cost grows a little faster than the number of records.",
+        "Each record's keys are put in canonical order and the whole registry is serialized once. So cost grows a little faster than the number of records.",
       variables: [
         { ...ENTRIES, name: "records", description: "The tier axis: records written." },
         MEMORY,
@@ -274,14 +280,14 @@ export default defineSuite({
             "fixed: an in-memory stand-in that returns the old text, so every run rewrites",
           "input.writeFile": "fixed: an in-memory stand-in, as the standard asks (no real I/O)",
           "input.rename": "fixed: an in-memory stand-in, as the standard asks (no real I/O)",
-          "input.isSymlink": "fixed: an in-memory stand-in that says the path is a regular file",
+          "input.getIsSymlink": "fixed: an in-memory stand-in that says the path is a regular file",
         },
       },
       inEndToEnd: {
         callsPerOperation: 1,
         description: "Once per run, after reconciling, when the registry changed.",
       },
-      setup: (n) => records(n),
+      setup: (n) => createRecords(n),
       run: (list) =>
         writeExceptionRegistry({
           path: "registry.json",
@@ -289,7 +295,7 @@ export default defineSuite({
           readFile: () => Promise.resolve("{}"),
           writeFile: () => Promise.resolve(),
           rename: () => Promise.resolve(),
-          isSymlink: () => Promise.resolve(false),
+          getIsSymlink: () => Promise.resolve(false),
         }),
     },
     {
@@ -340,7 +346,7 @@ export default defineSuite({
         description: "Not part of the end-to-end operation, which reads and writes a registry.",
       },
       setup: (n, options) => ({
-        config: policyConfig(n),
+        config: createPolicyConfig(n),
         classification: { group: "group", category: options?.category ?? "category-0/a" },
       }),
       run: ({ config, classification }) =>
@@ -385,7 +391,7 @@ export default defineSuite({
         evaluateExceptionRecord: {
           "input.classifications": "swept",
           "input.config": "sweep:rules",
-          "input.fieldValue": "fixed: reads one field of the record",
+          "input.getFieldValue": "fixed: reads one field of the record",
           "input.globalDefault":
             "fixed: `forbidden`, which only applies to a group the config does not name, and the benchmark's group is named",
           "input.record":
@@ -397,16 +403,16 @@ export default defineSuite({
         description: "Not part of the end-to-end operation, which reads and writes a registry.",
       },
       setup: (_n, _options, context) => {
-        const required = requirementNames(4)
+        const required = listRequirementNames(4)
         return {
           record: { ...record(0), ...Object.fromEntries(required.map((name) => [name, "filled"])) },
           classifications: Array.from({ length: context.values.entry }, () => ({
             group: "group",
             category: "category-0/a",
           })),
-          config: policyConfig(context.values.rules, 4),
+          config: createPolicyConfig(context.values.rules, 4),
           globalDefault: GLOBAL_DEFAULT,
-          fieldValue,
+          getFieldValue: readFieldValue,
         }
       },
       run: (input) => evaluateExceptionRecord(input),
@@ -450,15 +456,15 @@ export default defineSuite({
         description: "Not part of the end-to-end operation, which reads and writes a registry.",
       },
       setup: (_n, _options, context) => ({
-        config: policyConfig(context.values.entry),
-        valid: requirementNames(context.values["valid-requirements"]),
+        config: createPolicyConfig(context.values.entry),
+        valid: listRequirementNames(context.values["valid-requirements"]),
       }),
       run: ({ config, valid }) => validateExceptionPolicyConfig(config, valid),
     },
     {
       id: "hash-requirement-fields",
       name: "hashRequirementFields",
-      why: "It fingerprints the fields of a record that a policy requires, so a record that changed after review can be told from one that did not.",
+      why: "It fingerprints the fields of a record that a policy requires. So a record that changed after review can be told from one that did not.",
       poorPerformanceMeans:
         "Slower review checks for every record in proportion to how many fields a policy requires.",
       expectedComplexity: "linear",
@@ -472,7 +478,7 @@ export default defineSuite({
         hashRequirementFields: {
           record: "fixed: one record with every field filled",
           fields: "swept",
-          fieldValue: "fixed: reads one field of the record",
+          getFieldValue: "fixed: reads one field of the record",
         },
       },
       inEndToEnd: {
@@ -485,7 +491,7 @@ export default defineSuite({
           index % 2 === 0 ? "justification" : "ruleBroken",
         ),
       }),
-      run: ({ record: target, fields }) => hashRequirementFields(target, fields, fieldValue),
+      run: ({ record: target, fields }) => hashRequirementFields(target, fields, readFieldValue),
     },
   ],
 })

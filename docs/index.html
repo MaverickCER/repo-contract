@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'sha256-5qyEsaNH7HMRZljGXHWKrpWl3xYtiYAFkiZJquilXaI='; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
     <script>
       ;(function () {
         var KEY = "repo-contract-theme"
@@ -19,29 +24,42 @@
         } catch (error) {}
       })()
     </script>
-    <title>repo-contract: one typed contract for the tools your CI runs</title>
+    <title>repo-contract: a typed quality gate for the CI checks you already run</title>
     <meta
       name="description"
-      content="One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record. It runs the tools you install and replaces none of them."
+      content="Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. A policy-as-code quality gate for the CI checks you already run."
     />
     <link rel="canonical" href="https://maverickcer.github.io/repo-contract/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "repo-contract",
+        "description": "Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. A policy-as-code quality gate for the CI checks you already run.",
+        "url": "https://maverickcer.github.io/repo-contract/",
+        "codeRepository": "https://github.com/maverickcer/repo-contract",
+        "programmingLanguage": "TypeScript",
+        "license": "https://spdx.org/licenses/MIT.html",
+        "version": "0.16.0"
+      }
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://maverickcer.github.io/repo-contract/" />
     <meta
       property="og:title"
-      content="repo-contract: one typed contract for the tools your CI runs"
+      content="repo-contract: a typed quality gate for the CI checks you already run"
     />
     <meta
       property="og:description"
-      content="One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record. It runs the tools you install and replaces none of them."
+      content="Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. A policy-as-code quality gate for the CI checks you already run."
     />
     <meta
       name="twitter:title"
-      content="repo-contract: one typed contract for the tools your CI runs"
+      content="repo-contract: a typed quality gate for the CI checks you already run"
     />
     <meta
       name="twitter:description"
-      content="One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record. It runs the tools you install and replaces none of them."
+      content="Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. A policy-as-code quality gate for the CI checks you already run."
     />
     <meta
       property="og:image"
@@ -92,8 +110,8 @@
         <div class="container">
           <p class="section-eyebrow">Your tools, your policies, one contract</p>
           <h1 id="hero-heading">
-            One typed contract for the tools your CI runs: each check says pass, warn or fail and
-            why; every governed exception is a reviewable record.
+            Know why each CI check passed, warned or failed, and review every exception in a pull
+            request, the same way in every repository.
           </h1>
           <p class="hero-lede">
             Your linters, test runners and security scanners can tell you what happened. They
@@ -128,8 +146,8 @@ npx repo-contract explain</code></pre>
           <div class="hero-actions">
             <a
               class="button button--primary"
-              href="https://github.com/maverickcer/repo-contract#readme"
-              >Read the README</a
+              href="https://github.com/maverickcer/repo-contract/blob/main/README.md#install-and-verify"
+              >Install and verify</a
             ><a
               class="button button--secondary button--on-dark"
               href="https://github.com/maverickcer/repo-contract/tree/main/examples"
@@ -271,7 +289,7 @@ npx repo-contract explain</code></pre>
       </section>
       <section class="section section--muted" id="guarantees" aria-labelledby="guarantees-heading">
         <div class="container">
-          <p class="section-eyebrow">Guarantees</p>
+          <p class="section-eyebrow">What it checks</p>
           <h2 id="guarantees-heading">What it checks, and where it stops.</h2>
           <p class="section-lede">
             Each claim states its scope and links to the document that defines it, so you can check
@@ -310,8 +328,8 @@ npx repo-contract explain</code></pre>
               ><span class="adoption-card-desc"
                 ><strong>Scope:</strong> The consumer supplies the process and environment
                 capabilities. The bin/ CLI is the exception: it reads process.env and spawns, as the
-                mutation and npmScript presets use. repo-contract cannot vouch for what the commands
-                you configure do once they run.</span
+                mutation and createNpmScriptCheck() presets use. repo-contract cannot vouch for what
+                the commands you configure do once they run.</span
               ><a
                 class="external-link-note"
                 href="https://github.com/maverickcer/repo-contract/blob/main/SECURITY.md"
@@ -497,8 +515,8 @@ npx repo-contract explain</code></pre>
           <p class="section-eyebrow">Try it</p>
           <h2 id="fit-heading">Trial it on one repository.</h2>
           <p class="section-lede">
-            Read the README for a first contract, or run an example to see a verdict. Either way,
-            the same contract runs locally and in CI.
+            Install and verify a first contract, or run an example to see a verdict. Either way, the
+            same contract runs locally and in CI.
           </p>
           <p class="maturity">
             repo-contract is pre-1.0. A <code>0.x</code> minor may carry a breaking change to the
@@ -508,8 +526,8 @@ npx repo-contract explain</code></pre>
           <div class="hero-actions">
             <a
               class="button button--primary"
-              href="https://github.com/maverickcer/repo-contract#readme"
-              >Read the README</a
+              href="https://github.com/maverickcer/repo-contract/blob/main/README.md#install-and-verify"
+              >Install and verify</a
             ><a
               class="button button--secondary"
               href="https://github.com/maverickcer/repo-contract/tree/main/examples"

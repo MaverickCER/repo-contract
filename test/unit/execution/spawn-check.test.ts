@@ -1,5 +1,8 @@
+import { createReportFolderStep } from "../../../src/helpers/create-report-folder-step.js"
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { InvalidCheckConfigError } from "../../../src/errors.js"
 import type { ActiveCheckHandle, ExecutionCapability } from "../../../src/execution/spawn-check.js"
 import { spawnCheck } from "../../../src/execution/spawn-check.js"
@@ -39,6 +42,92 @@ describe("spawnCheck: the check's directory", () => {
     const check: CheckDefinition = { run: [process.execPath, "-e", ""], policy: okPolicy }
     const evidence = await spawnCheck("id", check, undefined, new Set(), execution)
     expect(Object.hasOwn(evidence, "cwd")).toBe(false)
+  })
+})
+
+describe("spawnCheck: prepare", () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "rc-report-file-"))
+  })
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const write = "require('node:fs').writeFileSync('reports/deep/a.json', '[]')"
+  const spawnIn = (cwd: string, reportFile?: string, signal?: AbortSignal) =>
+    spawnCheck(
+      "id",
+      {
+        run: [process.execPath, "-e", write],
+        cwd,
+        ...(reportFile === undefined ? {} : { prepare: createReportFolderStep(reportFile) }),
+        policy: okPolicy,
+      },
+      signal,
+      new Set(),
+      execution,
+    )
+
+  it("exists before the command starts, on a clone that has none", async () => {
+    expect((await spawnIn(dir)).exitCode).toBe(1)
+    expect((await spawnIn(dir, "reports/deep/a.json")).exitCode).toBe(0)
+    expect(readdirSync(path.join(dir, "reports/deep"))).toEqual(["a.json"])
+    expect((await spawnIn(dir, "reports/deep/a.json")).exitCode).toBe(0)
+  })
+
+  it("is created when the check names no cwd", async () => {
+    await createReportFolderStep(path.join(dir, "deep/a.json"))({ cwd: undefined })
+    expect(readdirSync(dir)).toEqual(["deep"])
+  })
+
+  it("is not created for a check that never starts", async () => {
+    expect((await spawnIn(dir, "reports/a.json", AbortSignal.abort())).status).toBe("aborted")
+    expect(readdirSync(dir)).toEqual([])
+  })
+
+  it("is left to the command when a file is in the way", async () => {
+    writeFileSync(path.join(dir, "reports"), "")
+    const evidence = await spawnIn(dir, "reports/deep/a.json")
+    expect(evidence).toMatchObject({ status: "completed", exitCode: 1 })
+  })
+
+  it.each([
+    [() => Promise.reject(new Error("disk is full")), "prepare failed: disk is full"],
+    [
+      // An abort throws its reason as it was given, here a string.
+      () => {
+        AbortSignal.abort("no disk").throwIfAborted()
+      },
+      "prepare failed: no disk",
+    ],
+  ])("that fails keeps the command from starting, and says why", async (prepare, spawnError) => {
+    const run = [process.execPath, "-e", "require('node:fs').writeFileSync('ran', '')"]
+    const check = { run, cwd: dir, prepare, policy: okPolicy }
+    const evidence = await spawnCheck("id", check, undefined, new Set(), execution)
+    expect(evidence).toMatchObject({ status: "spawn_error", exitCode: null, spawnError })
+    expect(readdirSync(dir)).toEqual([])
+  })
+
+  it("stops the command when the run is aborted while it works", async () => {
+    const controller = new AbortController()
+    const seen: unknown[] = []
+    const prepare = (context: unknown) => {
+      seen.push(context)
+      controller.abort()
+    }
+    const check = { run: [process.execPath, "-e", ""], prepare, policy: okPolicy }
+    const evidence = await spawnCheck("id", check, controller.signal, new Set(), execution)
+    expect([evidence.status, evidence.startedAt === "", seen]).toEqual([
+      "aborted",
+      false,
+      [{ cwd: undefined }],
+    ])
+  })
+
+  it("does not create a missing cwd", async () => {
+    const missing = path.join(dir, "missing")
+    expect((await spawnIn(missing, "reports/a.json")).status).toBe("spawn_error")
+    expect(existsSync(missing)).toBe(false)
   })
 })
 
@@ -544,21 +633,32 @@ describe("spawnCheck: cleanup clears the pending timeout", () => {
     vi.restoreAllMocks()
   })
 
+  /**
+   * What `clearTimeout` was given from this check's own timeout on. A child that another test left running may
+   * settle during this one and clear its own handles, so calls before this check's are not counted.
+   */
+  async function clearedBy(check: CheckDefinition): Promise<unknown[]> {
+    const set = vi.spyOn(global, "setTimeout")
+    const cleared = vi.spyOn(global, "clearTimeout")
+    await spawnCheck("id", check, undefined, new Set(), execution)
+    const own = set.mock.calls.findIndex(([, delay]) => delay === check.timeoutMs)
+    const handle: unknown = set.mock.results[own]?.value
+    expect(handle).toBeDefined()
+    const handles: unknown[] = cleared.mock.calls.map(([given]) => given)
+    const first = handles.indexOf(handle)
+    return first === -1 ? [] : ["own timeout", ...handles.slice(first + 1, first + 2)]
+  }
+
   it("on normal completion", async () => {
-    const clearTimeoutSpy = vi.spyOn(global, "clearTimeout")
     const check: CheckDefinition = {
       run: [process.execPath, "-e", "process.stdout.write('ok')"],
-      timeoutMs: 30000,
+      timeoutMs: 30_017,
       policy: okPolicy,
     }
-    await spawnCheck("id", check, undefined, new Set(), execution)
-    // Exactly twice, not merely "at least once": cleanup() clears both
-    // `timeoutHandle` (real, since timeoutMs is set) and `escalationHandle`
-    // (undefined here, since no kill was ever issued) independently. A
-    // weaker "was called" assertion can't tell either individual clearTimeout
-    // call apart from the other: removing just one still leaves the other
-    // satisfying "was called at least once".
-    expect(clearTimeoutSpy).toHaveBeenCalledTimes(2)
+    // Both handles, one after the other: `timeoutHandle` (real, since timeoutMs is set) and `escalationHandle`
+    // (undefined here, since no kill was ever issued). Checking only that `clearTimeout` ran would pass with
+    // either call removed.
+    expect(await clearedBy(check)).toEqual(["own timeout", undefined])
   })
 
   // POSIX-only: on Windows, cross-spawn's non-existent-command emulation drives
@@ -568,15 +668,13 @@ describe("spawnCheck: cleanup clears the pending timeout", () => {
   // already-cleared handle and the resolved evidence is unchanged) but the
   // exact call count this test pins is a POSIX single-event-path property.
   it.skipIf(process.platform === "win32")("on a spawn error", async () => {
-    const clearTimeoutSpy = vi.spyOn(global, "clearTimeout")
     const check: CheckDefinition = {
       run: ["definitely-not-a-real-binary-xyz-spawn-check"],
-      timeoutMs: 30000,
+      timeoutMs: 30_017,
       policy: okPolicy,
     }
-    await spawnCheck("id", check, undefined, new Set(), execution)
     // Same reasoning as "on normal completion" above: see that test.
-    expect(clearTimeoutSpy).toHaveBeenCalledTimes(2)
+    expect(await clearedBy(check)).toEqual(["own timeout", undefined])
   })
 })
 
@@ -594,8 +692,8 @@ describe("spawnCheck: disposes its composed abort signal", () => {
     // composeSignals(...) call, and restored in `finally`.
     // composeSignals(...) runs before spawnCheck's first await. This
     // matches the helper in abort-signals.test.ts.
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- reads and later restores a reference to a static function (not a `this`-using instance method); never called detached from AbortSignal.
-    const originalAny = AbortSignal.any
+    const originalAny = Object.getOwnPropertyDescriptor(AbortSignal, "any")
+    if (originalAny === undefined) throw new Error("AbortSignal.any is missing")
     const mutableAbortSignal = AbortSignal as unknown as Record<string, unknown>
     delete mutableAbortSignal.any
     try {
@@ -612,7 +710,7 @@ describe("spawnCheck: disposes its composed abort signal", () => {
       // would never be removed and this assertion would fail.
       expect(removeEventListenerSpy).toHaveBeenCalledWith("abort", expect.any(Function))
     } finally {
-      AbortSignal.any = originalAny
+      Object.defineProperty(AbortSignal, "any", originalAny)
     }
   })
 })

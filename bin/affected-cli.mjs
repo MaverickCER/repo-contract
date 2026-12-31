@@ -114,6 +114,10 @@ export function parseAffectedArgs(argv) {
       continue
     }
     if (arg === "--") {
+      // `--` ends the options: with nothing after it the command reads as if it were absent.
+      if (argv[index + 1] === undefined) {
+        break
+      }
       return unexpected(argv[index + 1])
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1
@@ -420,7 +424,7 @@ export async function runAffected(input) {
       max: options.maxShards,
     })
     input.stdout(
-      `${JSON.stringify({ count: plan.count, ...input.engine.shardMatrix(plan.count) }, null, 2)}\n`,
+      `${JSON.stringify({ count: plan.count, ...input.engine.createShardMatrix(plan.count) }, null, 2)}\n`,
     )
     return 0
   }

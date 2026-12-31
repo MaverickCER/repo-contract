@@ -7,7 +7,7 @@ the answer toward a full run; it never narrows on a guess.
 
 Pure: file contents, the diff and the TypeScript compiler API come in as data and capabilities.
 This barrel reads no file and runs no process (see
-specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md).
+specs/capabilities.md).
 
 Experimental, and published under its `./affected` subpath; never re-exported from the
 package root.
@@ -120,6 +120,8 @@ Internal provenance for [explainAffected](#explainaffected).
 readonly changedFiles: readonly string[];
 ```
 
+Repo-relative paths of every changed file, module or not.
+
 ##### changedSymbols
 
 ```ts
@@ -136,6 +138,10 @@ readonly fullBecause?: Widening;
 
 Present when `scope` is `"full"`: the first reason the narrow path was abandoned.
 
+###### Default Value
+
+`undefined`: set only when `scope` is `"full"`.
+
 ##### mutateTargets
 
 ```ts
@@ -150,11 +156,39 @@ Source files whose mutants are worth re-evaluating: changed sources and their di
 readonly scope: AffectedScope;
 ```
 
+Whether to run only the `affected` part or the `full` project.
+
 ##### widened
 
 ```ts
 readonly widened: readonly Widening[];
 ```
+
+Every reason the analysis widened; empty when it stayed narrow.
+
+***
+
+### AffectedWorkspaces
+
+The workspaces a change reaches.
+
+#### Properties
+
+##### all
+
+```ts
+readonly all: boolean;
+```
+
+`true` when a changed file lies outside every workspace, so every workspace is listed.
+
+##### names
+
+```ts
+readonly names: readonly string[];
+```
+
+The workspaces to run, in layout order.
 
 ***
 
@@ -170,11 +204,15 @@ A file to keep: a safe relative path and its content.
 readonly content: Uint8Array;
 ```
 
+The file's bytes.
+
 ##### path
 
 ```ts
 readonly path: string;
 ```
+
+A safe relative path, forward-slash separated.
 
 ***
 
@@ -190,6 +228,8 @@ A content-addressed computation cache over a `CacheStore`.
 readonly mode: CacheMode;
 ```
 
+Whether this cache reads and writes, as it was created.
+
 #### Methods
 
 ##### clear()
@@ -204,13 +244,34 @@ Removes every entry; resolves to how many.
 
 `Promise`\<`number`\>
 
-##### lookup()
+##### explainEntry()
 
 ```ts
-lookup<TValue>(check, key): Promise<CacheLookup<TValue>>;
+explainEntry(check, inputs): Promise<MissExplanation>;
+```
+
+Compares inputs with the check's latest entry, to explain a miss.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `check` | `string` |
+| `inputs` | `Readonly`\<`Record`\<`string`, `string`\>\> |
+
+###### Returns
+
+`Promise`\<[`MissExplanation`](#missexplanation)\>
+
+##### findEntry()
+
+```ts
+findEntry<TValue>(check, key): Promise<CacheLookup<TValue>>;
 ```
 
 Finds the entry for a key; anything unreadable or inconsistent is a miss, never a replay.
+`TValue` is the caller's word for what it stored: the cache checks the entry's shape, not the
+value's, so check the value before relying on it when the store can be written by others.
 
 ###### Type Parameters
 
@@ -227,7 +288,19 @@ Finds the entry for a key; anything unreadable or inconsistent is a miss, never 
 
 ###### Returns
 
-`Promise`\<[`CacheLookup`](#cachelookup-1)\<`TValue`\>\>
+`Promise`\<[`CacheLookup`](#cachelookup)\<`TValue`\>\>
+
+##### getStats()
+
+```ts
+getStats(): Promise<CacheStats>;
+```
+
+Counts what is stored.
+
+###### Returns
+
+`Promise`\<[`CacheStats`](#cachestats)\>
 
 ##### prune()
 
@@ -247,18 +320,6 @@ Removes entries beyond the limits, and every unreadable one; resolves to how man
 
 `Promise`\<`number`\>
 
-##### stats()
-
-```ts
-stats(): Promise<CacheStats>;
-```
-
-Counts what is stored.
-
-###### Returns
-
-`Promise`\<[`CacheStats`](#cachestats-1)\>
-
 ##### store()
 
 ```ts
@@ -276,25 +337,6 @@ Stores a result; resolves to whether it was written (never in `off` or `read-onl
 ###### Returns
 
 `Promise`\<`boolean`\>
-
-##### why()
-
-```ts
-why(check, inputs): Promise<MissExplanation>;
-```
-
-Compares inputs with the check's latest entry, to explain a miss.
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `check` | `string` |
-| `inputs` | `Readonly`\<`Record`\<`string`, `string`\>\> |
-
-###### Returns
-
-`Promise`\<[`MissExplanation`](#missexplanation)\>
 
 ***
 
@@ -316,11 +358,15 @@ What a check's result was computed from and what it was.
 readonly check: string;
 ```
 
+The id of the check the result belongs to.
+
 ##### createdAt
 
 ```ts
 readonly createdAt: string;
 ```
+
+When the entry was written, as an ISO 8601 timestamp.
 
 ##### durationMs
 
@@ -328,11 +374,15 @@ readonly createdAt: string;
 readonly durationMs: number;
 ```
 
+How long the computation took, in milliseconds.
+
 ##### formatVersion
 
 ```ts
 readonly formatVersion: 1;
 ```
+
+The `CACHE_FORMAT` the entry was written under.
 
 ##### inputs
 
@@ -348,11 +398,47 @@ Every input's name and a digest of its content, so a miss can say what changed.
 readonly key: string;
 ```
 
+The 64-character hex key from `computeCacheKey`.
+
 ##### value
 
 ```ts
 readonly value: TValue;
 ```
+
+The stored result; it round-trips through JSON.
+
+***
+
+### CacheEnvironment
+
+What a result was computed under besides its inputs; a change in any field is a different key.
+
+#### Properties
+
+##### configHash
+
+```ts
+readonly configHash: string;
+```
+
+A digest of the contract config, so a changed check definition never replays an old verdict.
+
+##### nodeMajor
+
+```ts
+readonly nodeMajor: string;
+```
+
+The Node major version, such as `"22"`; the consumer reads it, this package never does.
+
+##### platform
+
+```ts
+readonly platform: string;
+```
+
+The platform, such as `"linux"`; the consumer reads it, this package never does.
 
 ***
 
@@ -368,11 +454,15 @@ What is in the cache.
 readonly bytes: number;
 ```
 
+The total size of the readable entries' files, in bytes.
+
 ##### checks
 
 ```ts
 readonly checks: Readonly<Record<string, number>>;
 ```
+
+The number of entries for each check id.
 
 ##### corrupt
 
@@ -380,11 +470,15 @@ readonly checks: Readonly<Record<string, number>>;
 readonly corrupt: number;
 ```
 
+The number of stored files that could not be read as entries.
+
 ##### entries
 
 ```ts
 readonly entries: number;
 ```
+
+The number of readable entries.
 
 ***
 
@@ -483,11 +577,15 @@ What to store for a computed result.
 readonly check: string;
 ```
 
+The id of the check the result belongs to; letters, digits, `.`, `_` and `-`, starting with a letter or digit.
+
 ##### durationMs
 
 ```ts
 readonly durationMs: number;
 ```
+
+How long the computation took, in milliseconds.
 
 ##### inputs
 
@@ -495,11 +593,15 @@ readonly durationMs: number;
 readonly inputs: Readonly<Record<string, string>>;
 ```
 
+Each input's name and a digest of its content.
+
 ##### key
 
 ```ts
 readonly key: string;
 ```
+
+The key from `computeCacheKey`: 64 lowercase hex characters.
 
 ##### value
 
@@ -587,6 +689,8 @@ One changed path, as reported by the caller (typically from `git diff --name-sta
 readonly kind: ChangeKind;
 ```
 
+How the path differs from the base.
+
 ##### path
 
 ```ts
@@ -619,11 +723,17 @@ readonly base?: string;
 
 The ref to compare against. Defaults to the upstream branch, then `origin/main`, then `origin/master`.
 
+###### Default Value
+
+`undefined`: compares against the merge-base with the upstream branch, then `origin/main`, then `origin/master`.
+
 ##### capabilities
 
 ```ts
 readonly capabilities: GitCapabilities;
 ```
+
+The git and file-read functions the caller supplies.
 
 ##### compilerOptions?
 
@@ -633,17 +743,29 @@ readonly compilerOptions?: CompilerOptions;
 
 Compiler options for module resolution. When absent they are read from the tsconfig.
 
+###### Default Value
+
+`undefined`: read from the tsconfig named by `tsconfig`.
+
 ##### options?
 
 ```ts
 readonly options?: AffectedOptions;
 ```
 
+Tuning for the analysis; see `AffectedOptions`.
+
+###### Default Value
+
+`undefined`: every `AffectedOptions` default applies.
+
 ##### ts
 
 ```ts
 readonly ts: __module;
 ```
+
+The TypeScript compiler API, passed in by the caller.
 
 ##### tsconfig?
 
@@ -652,6 +774,10 @@ readonly tsconfig?: string;
 ```
 
 The tsconfig to read the options from (default `tsconfig.json`, which may be absent).
+
+###### Default Value
+
+`"tsconfig.json"`
 
 ***
 
@@ -685,6 +811,10 @@ readonly compilerOptions?: CompilerOptions;
 
 `compilerOptions` for module resolution (`paths`, `baseUrl`, ...). Defaults to bundler resolution.
 
+###### Default Value
+
+`{ module: ESNext, moduleResolution: Bundler }`
+
 ##### files
 
 ```ts
@@ -701,17 +831,29 @@ readonly fullBecause?: Widening;
 
 When set, the analysis is skipped and everything is reported affected for this reason.
 
+###### Default Value
+
+`undefined`: the analysis runs.
+
 ##### options?
 
 ```ts
 readonly options?: AffectedOptions;
 ```
 
+Tuning for the analysis; see `AffectedOptions`.
+
+###### Default Value
+
+`undefined`: every `AffectedOptions` default applies.
+
 ##### ts
 
 ```ts
 readonly ts: __module;
 ```
+
+The TypeScript compiler API, passed in by the caller.
 
 ***
 
@@ -726,6 +868,8 @@ The settings repo-contract reads from package.json. Other keys under `"contract"
 ```ts
 readonly affected: AffectedOptions;
 ```
+
+The `affected` settings read from package.json, as `parseAffectedConfig` parsed them.
 
 ##### source
 
@@ -757,11 +901,15 @@ Present only when the repair is safe to apply without a human deciding anything.
 readonly hint: string;
 ```
 
+What to change.
+
 ##### id
 
 ```ts
 readonly id: string;
 ```
+
+A stable identifier for the rule that raised the finding.
 
 ##### message
 
@@ -769,11 +917,15 @@ readonly id: string;
 readonly message: string;
 ```
 
+What is wrong, in one sentence.
+
 ##### severity
 
 ```ts
 readonly severity: FindingSeverity;
 ```
+
+How much the finding matters.
 
 ***
 
@@ -789,11 +941,15 @@ A mechanical change a finding can be repaired with: text appended to a file.
 readonly append: string;
 ```
 
+The text to add to the end of the file.
+
 ##### file
 
 ```ts
 readonly file: string;
 ```
+
+The repo-relative path of the file to append to.
 
 ***
 
@@ -817,6 +973,8 @@ True when there is nothing to report.
 readonly findings: readonly DoctorFinding[];
 ```
 
+The findings, warnings first, then by id.
+
 ***
 
 ### DoctorSnapshot
@@ -833,6 +991,10 @@ readonly gitignore?: string;
 
 The root `.gitignore`'s content, or `undefined` if there is none.
 
+###### Default Value
+
+`undefined`: there is no `.gitignore`, so the cache rule is reported as missing
+
 ##### hooksInstalled
 
 ```ts
@@ -848,6 +1010,10 @@ readonly manifest?: unknown;
 ```
 
 The root package.json, parsed; `undefined` when it is missing or not valid JSON.
+
+###### Default Value
+
+`undefined`: the manifest is missing or not valid JSON, so no manifest rule applies
 
 ##### starExportFiles
 
@@ -887,10 +1053,30 @@ The two things the collector needs from the machine, supplied by the caller.
 
 #### Methods
 
-##### git()
+##### readFile()
 
 ```ts
-git(args): Promise<string | undefined>;
+readFile(path): Promise<string | undefined>;
+```
+
+Reads a repo-relative file from the working tree. Resolves to `undefined` only when the file does not exist;
+rejects when it exists but cannot be read, which widens the result to `"full"` (`read-failed`).
+`readTextIfPresent` from `repo-contract/helpers` has this contract.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `path` | `string` |
+
+###### Returns
+
+`Promise`\<`string` \| `undefined`\>
+
+##### runGit()
+
+```ts
+runGit(args): Promise<string | undefined>;
 ```
 
 Runs `git <args>` in the repository; resolves to stdout, or `undefined` if git exits non-zero.
@@ -900,24 +1086,6 @@ Runs `git <args>` in the repository; resolves to stdout, or `undefined` if git e
 | Parameter | Type |
 | ------ | ------ |
 | `args` | readonly `string`[] |
-
-###### Returns
-
-`Promise`\<`string` \| `undefined`\>
-
-##### readFile()
-
-```ts
-readFile(path): Promise<string | undefined>;
-```
-
-Reads a repo-relative file from the working tree; resolves to `undefined` if it cannot be read.
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `path` | `string` |
 
 ###### Returns
 
@@ -937,11 +1105,15 @@ A coupling the import graph cannot see: a changed file matching `when` affects e
 readonly run: readonly string[];
 ```
 
+Globs of the tests to mark affected when `when` matches.
+
 ##### when
 
 ```ts
 readonly when: string;
 ```
+
+A glob; a changed file that matches it triggers the rule.
 
 ***
 
@@ -969,7 +1141,8 @@ The config to read. Defaults to `tsconfig.json`, which may be absent; a named on
 readonly readFile: (path) => Promise<string | undefined>;
 ```
 
-Reads a repo-relative file; resolves to `undefined` if it cannot be read.
+Reads a repo-relative file. Resolves to `undefined` only when the file does not exist; a rejection widens the
+answer (`read-failed`). `readTextIfPresent` from `repo-contract/helpers` has this contract.
 
 ###### Parameters
 
@@ -987,6 +1160,8 @@ Reads a repo-relative file; resolves to `undefined` if it cannot be read.
 readonly ts: __module;
 ```
 
+The TypeScript compiler API, passed in by the caller.
+
 ***
 
 ### MutatedFile
@@ -1001,11 +1176,15 @@ One file the Stryker config mutates, and its size.
 readonly bytes: number;
 ```
 
+The file's size in bytes; a whole number of at least 0.
+
 ##### path
 
 ```ts
 readonly path: string;
 ```
+
+The file's path relative to the repository root.
 
 ***
 
@@ -1021,6 +1200,8 @@ What [planMutationShards](#planmutationshards) returns, and the core of `repo-co
 readonly bytes: number;
 ```
 
+The total size of those files, in bytes.
+
 ##### count
 
 ```ts
@@ -1035,11 +1216,15 @@ readonly count: number;
 readonly files: number;
 ```
 
+How many files were planned.
+
 ##### matrix
 
 ```ts
 readonly matrix: ShardMatrix;
 ```
+
+The GitHub Actions matrix with one entry per shard.
 
 ##### plan
 
@@ -1047,7 +1232,7 @@ readonly matrix: ShardMatrix;
 readonly plan: ShardPlan;
 ```
 
-The files of each shard. `weightsMs` holds each shard's bytes here, not milliseconds.
+The files of each shard. `weightsMs` holds each shard's bytes, or its measured cost when `costs` were given, not milliseconds.
 
 ***
 
@@ -1063,17 +1248,23 @@ A packed file: content as base64, with the checksum it must still have when unpa
 readonly data: string;
 ```
 
+The file's bytes, base64 encoded.
+
 ##### path
 
 ```ts
 readonly path: string;
 ```
 
+The file's safe relative path.
+
 ##### sha256
 
 ```ts
 readonly sha256: string;
 ```
+
+The SHA-256 digest of the bytes, as hex.
 
 ***
 
@@ -1089,11 +1280,15 @@ A set of files that survives `JSON.stringify`, so it can be a cache value.
 readonly files: readonly PackedArtifact[];
 ```
 
+The packed files, sorted by path.
+
 ##### format
 
 ```ts
 readonly format: 1;
 ```
+
+The packing format number; always `1`.
 
 ***
 
@@ -1109,17 +1304,23 @@ One file a set of fixes would change.
 readonly after: string;
 ```
 
+The content after the fixes are appended.
+
 ##### before
 
 ```ts
 readonly before: string | undefined;
 ```
 
+The current content, or `undefined` if the file does not exist.
+
 ##### file
 
 ```ts
 readonly file: string;
 ```
+
+The repo-relative path of the file.
 
 ***
 
@@ -1169,11 +1370,15 @@ One mutant of a Stryker JSON report, with the source text it replaces.
 readonly column: number;
 ```
 
+The start column from the report; `0` when the report has no location.
+
 ##### file
 
 ```ts
 readonly file: string;
 ```
+
+The path of the mutated file, as the report names it.
 
 ##### line
 
@@ -1189,6 +1394,8 @@ readonly line: number;
 readonly mutator: string;
 ```
 
+The name of the Stryker mutator that made the change.
+
 ##### original
 
 ```ts
@@ -1203,17 +1410,23 @@ The exact source span the mutant replaces, read from the report's `source`.
 readonly replacement: string;
 ```
 
+The text that replaces `original`.
+
 ##### status
 
 ```ts
 readonly status: string;
 ```
 
+The Stryker status, such as `Killed` or `Survived`.
+
 ##### statusReason
 
 ```ts
 readonly statusReason: string | undefined;
 ```
+
+The report's explanation of the status, or `undefined` when it gives none.
 
 ##### testsCompleted
 
@@ -1247,6 +1460,56 @@ readonly requested?: RequestedScope;
 
 What the caller asked for; `"auto"` or absent leaves it to the environment.
 
+###### Default Value
+
+`undefined`: the environment decides, as for `"auto"`
+
+***
+
+### RunWorkspaceContractsInput
+
+The inputs of [runWorkspaceContracts](#runworkspacecontracts).
+
+#### Properties
+
+##### changedFiles?
+
+```ts
+readonly changedFiles?: readonly string[];
+```
+
+Changed paths. Leave out to run every workspace.
+
+###### Default Value
+
+`undefined`: every workspace runs
+
+##### layout
+
+```ts
+readonly layout: WorkspaceLayout;
+```
+
+The workspaces from [readWorkspaces](#readworkspaces).
+
+##### run
+
+```ts
+readonly run: (workspace) => Promise<WorkspaceVerdict>;
+```
+
+Runs one workspace's contract, such as `runRepoContract` on that directory's config.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `workspace` | [`Workspace`](#workspace) |
+
+###### Returns
+
+`Promise`\<[`WorkspaceVerdict`](#workspaceverdict)\>
+
 ***
 
 ### ScopeDecision
@@ -1261,17 +1524,23 @@ The scope a run uses and the reason, for the run's output.
 readonly reason: string;
 ```
 
+A short sentence saying why, for the run's output.
+
 ##### scope
 
 ```ts
 readonly scope: RunScope;
 ```
 
+The scope the run uses.
+
 ##### source
 
 ```ts
 readonly source: ScopeSource;
 ```
+
+Which input decided the scope.
 
 ***
 
@@ -1290,6 +1559,8 @@ readonly include: readonly {
   total: number;
 }[];
 ```
+
+One entry per shard: its number, the total and the `<shard>/<total>` text.
 
 ***
 
@@ -1339,6 +1610,10 @@ readonly max?: number;
 
 The most shards `targetMinutes` may ask for.
 
+###### Default Value
+
+`undefined`: no cap on the count
+
 ##### shards?
 
 ```ts
@@ -1347,6 +1622,10 @@ readonly shards?: number;
 
 A fixed shard count. Wins over `targetMinutes`.
 
+###### Default Value
+
+`undefined`: the count comes from `targetMinutes`, or is 1 if that is absent too
+
 ##### targetMinutes?
 
 ```ts
@@ -1354,6 +1633,10 @@ readonly targetMinutes?: number;
 ```
 
 Size the count so that no shard is expected to take much longer than this many minutes.
+
+###### Default Value
+
+`undefined`: with no `shards`, one shard
 
 ##### targets
 
@@ -1371,6 +1654,10 @@ readonly timingsMs?: Readonly<Record<string, number>>;
 
 Recorded cost per file in milliseconds; files without one weigh the mean of those with one.
 
+###### Default Value
+
+`undefined`: every file weighs 30000 ms
+
 ***
 
 ### ShardReport
@@ -1384,6 +1671,8 @@ One shard's mutation report, as parsed JSON.
 ```ts
 readonly report: unknown;
 ```
+
+The parsed mutation report JSON for that shard.
 
 ##### shard
 
@@ -1407,6 +1696,8 @@ Why a run left the narrow path.
 readonly detail?: string;
 ```
 
+Extra detail about the cause; absent when there is none.
+
 ##### file
 
 ```ts
@@ -1421,6 +1712,8 @@ The file (or glob) that caused it.
 readonly reason: WideningReason;
 ```
 
+The category of cause.
+
 ##### to
 
 ```ts
@@ -1428,6 +1721,176 @@ readonly to: "full" | "all-exports" | "always-run";
 ```
 
 What got wider: `"full"` for the whole project, otherwise what the file now drags in.
+
+***
+
+### Workspace
+
+One workspace package of a monorepo.
+
+#### Properties
+
+##### dependsOn
+
+```ts
+readonly dependsOn: readonly string[];
+```
+
+The names of the other workspaces it depends on, in any dependency field.
+
+##### dir
+
+```ts
+readonly dir: string;
+```
+
+Its directory, relative to the repository root, slash-separated.
+
+##### name
+
+```ts
+readonly name: string;
+```
+
+The `name` in its `package.json`.
+
+***
+
+### WorkspaceLayout
+
+The workspaces of a monorepo, in directory order.
+
+#### Properties
+
+##### manager
+
+```ts
+readonly manager: PackageManager;
+```
+
+Which package manager's rules the layout follows.
+
+##### patterns
+
+```ts
+readonly patterns: readonly string[];
+```
+
+The workspace globs the root declares, as written, exclusions included.
+
+##### workspaces
+
+```ts
+readonly workspaces: readonly Workspace[];
+```
+
+Every workspace, sorted by directory.
+
+***
+
+### WorkspaceResult
+
+One workspace's line in the combined summary.
+
+#### Properties
+
+##### error?
+
+```ts
+readonly error?: string;
+```
+
+Why the contract could not run, when it threw.
+
+##### failedChecks
+
+```ts
+readonly failedChecks: readonly string[];
+```
+
+The ids of the checks whose outcome was `fail`.
+
+##### passed
+
+```ts
+readonly passed: boolean;
+```
+
+Whether this workspace's contract passed.
+
+##### unfinished?
+
+```ts
+readonly unfinished?: readonly string[];
+```
+
+The checks an interruption stopped.
+
+***
+
+### WorkspaceRunSummary
+
+The combined summary of a monorepo run.
+
+#### Properties
+
+##### passed
+
+```ts
+readonly passed: boolean;
+```
+
+`true` only when every workspace that ran passed.
+
+##### skipped
+
+```ts
+readonly skipped: readonly string[];
+```
+
+The workspaces the change did not reach.
+
+##### workspaces
+
+```ts
+readonly workspaces: Readonly<Record<string, WorkspaceResult>>;
+```
+
+The workspaces that ran, by name.
+
+***
+
+### WorkspaceVerdict
+
+What a workspace's run gives back; a `runRepoContract` verdict fits.
+
+#### Properties
+
+##### checks
+
+```ts
+readonly checks: Readonly<Record<string, {
+  outcome: "pass" | "fail" | "warn";
+}>>;
+```
+
+Each check's outcome, by id.
+
+##### passed
+
+```ts
+readonly passed: boolean;
+```
+
+Whether the contract passed.
+
+##### unfinished?
+
+```ts
+readonly unfinished?: readonly string[];
+```
+
+The checks an interruption stopped, when it did.
 
 ## Type Aliases
 
@@ -1556,6 +2019,16 @@ The fields a mutation exception id is derived from. Never the line: a record sur
 
 ***
 
+### PackageManager
+
+```ts
+type PackageManager = "npm" | "pnpm" | "yarn";
+```
+
+The package managers whose workspace layouts are read.
+
+***
+
 ### ParsedScopeArgs
 
 ```ts
@@ -1666,10 +2139,29 @@ type WideningReason =
   | "dynamic-import"
   | "module-side-effect"
   | "git-failed"
+  | "read-failed"
   | "tsconfig";
 ```
 
-Why an affected run widened. A trigger file changed, or a changed file is not a module and no rule covers it. A file failed to parse, or a dynamic import or side effect hid a dependency. Git failed, or the tsconfig could not be read.
+Why an affected run widened. A trigger file changed, or a changed file is not a module and no rule covers it. A file failed to parse, or a dynamic import or side effect hid a dependency. Git failed, the tsconfig could not be read, or a module exists but the `readFile` capability failed on it (`read-failed`).
+
+***
+
+### WorkspaceRead
+
+```ts
+type WorkspaceRead = 
+  | {
+  layout: WorkspaceLayout;
+  ok: true;
+}
+  | {
+  error: string;
+  ok: false;
+};
+```
+
+The result of [readWorkspaces](#readworkspaces).
 
 ## Variables
 
@@ -1681,6 +2173,15 @@ const CACHE_FORMAT: 1 = 1;
 
 Bumped whenever an entry's shape or the way a key is built changes; an old entry is then never replayed.
 
+#### Example
+
+```ts
+import { CACHE_FORMAT } from "repo-contract/affected"
+
+// Entries written under another format number are never replayed.
+const current: number = CACHE_FORMAT
+```
+
 ***
 
 ### DEFAULT\_IGNORE
@@ -1690,6 +2191,14 @@ const DEFAULT_IGNORE: readonly string[];
 ```
 
 Files that cannot influence a test and so are not worth a full run.
+
+#### Example
+
+```ts
+import { DEFAULT_IGNORE } from "repo-contract/affected"
+
+const ignore = [...DEFAULT_IGNORE, "docs/**"]
+```
 
 ***
 
@@ -1701,6 +2210,14 @@ const DEFAULT_NOT_MUTATED: readonly string[];
 
 Files that are not mutation targets.
 
+#### Example
+
+```ts
+import { DEFAULT_NOT_MUTATED } from "repo-contract/affected"
+
+const notMutated = [...DEFAULT_NOT_MUTATED, "src/generated/**"]
+```
+
 ***
 
 ### DEFAULT\_TESTS
@@ -1710,6 +2227,14 @@ const DEFAULT_TESTS: readonly string[];
 ```
 
 Test entry points: the files a runner is asked to execute.
+
+#### Example
+
+```ts
+import { DEFAULT_TESTS } from "repo-contract/affected"
+
+const tests = [...DEFAULT_TESTS, "e2e/*.ts"]
+```
 
 ***
 
@@ -1721,6 +2246,15 @@ const DEFAULT_TRIGGERS: readonly string[];
 
 Files whose change can alter how every test behaves, so nothing narrower than a full run is sound.
 
+#### Example
+
+```ts
+import { DEFAULT_TRIGGERS } from "repo-contract/affected"
+
+// Add a repository file that should force a full run.
+const triggers = [...DEFAULT_TRIGGERS, "scripts/build.mjs"]
+```
+
 ***
 
 ### MAX\_MUTATION\_SHARDS
@@ -1730,6 +2264,14 @@ const MAX_MUTATION_SHARDS: 256 = 256;
 ```
 
 The most shards a plan asks for.
+
+#### Example
+
+```ts
+import { MAX_MUTATION_SHARDS } from "repo-contract/affected"
+
+const shards = Math.min(12, MAX_MUTATION_SHARDS)
+```
 
 ***
 
@@ -1741,46 +2283,15 @@ const MUTATION_SHARD_BYTES: 65536 = 65_536;
 
 Bytes of mutated source one shard is sized for.
 
-## Functions
-
-### cacheKey()
-
-```ts
-function cacheKey(input): string;
-```
-
-Builds the key a result is stored under. It digests the check, every input's name and content
-digest, the tool versions, and the cache format. Anything that can change the result belongs in
-`inputs` or `tools`; the key says nothing about what is left out.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `input` | \{ `check`: `string`; `inputs`: `Readonly`\<`Record`\<`string`, `string`\>\>; `tools`: `Readonly`\<`Record`\<`string`, `string`\>\>; \} | The check id, its inputs (name to content digest) and the tools' versions. |
-| `input.check` | `string` | The check id. |
-| `input.inputs` | `Readonly`\<`Record`\<`string`, `string`\>\> | Each input's name and a digest of its content. |
-| `input.tools` | `Readonly`\<`Record`\<`string`, `string`\>\> | Each tool's name and version. |
-
-#### Returns
-
-`string`
-
-A 64-character hex digest.
-
 #### Example
 
 ```ts
-import { cacheKey } from "repo-contract/affected"
+import { MUTATION_SHARD_BYTES } from "repo-contract/affected"
 
-const key = cacheKey({
-  check: "lint",
-  inputs: { "src/index.ts": "<content digest>" },
-  tools: { eslint: "9.39.1" },
-})
+const shards = Math.ceil(200_000 / MUTATION_SHARD_BYTES)
 ```
 
-***
+## Functions
 
 ### computeAffected()
 
@@ -1852,19 +2363,65 @@ The affected sets, as from `computeAffected`.
 
 ```ts
 import { execFile } from "node:child_process"
-import { readFile } from "node:fs/promises"
 import { promisify } from "node:util"
 import ts from "typescript"
 import { computeAffectedFromGit, explainAffected } from "repo-contract/affected"
+import { readTextIfPresent } from "repo-contract/helpers"
 
 const run = promisify(execFile)
 const capabilities = {
-  git: (args: readonly string[]) =>
+  runGit: (args: readonly string[]) =>
     run("git", [...args], { maxBuffer: 64 * 1024 * 1024 }).then(({ stdout }) => stdout, () => undefined),
-  readFile: (path: string) => readFile(path, "utf8").catch(() => undefined),
+  readFile: readTextIfPresent,
 }
 const result = await computeAffectedFromGit({ ts, capabilities, base: "origin/main" })
 for (const line of explainAffected(result)) console.log(line)
+```
+
+#### Throws
+
+(as a rejection) when `capabilities` has a `git` key; the git runner is `runGit`.
+
+***
+
+### computeCacheKey()
+
+```ts
+function computeCacheKey(input): string;
+```
+
+Builds the key a result is stored under. It digests the check, every input's name and content
+digest, the tool versions, the run environment when given, and the cache format. Anything that
+can change the result belongs in `inputs`, `tools` or `environment`; the key says nothing about
+what is left out.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `input` | \{ `check`: `string`; `environment?`: [`CacheEnvironment`](#cacheenvironment); `inputs`: `Readonly`\<`Record`\<`string`, `string`\>\>; `tools`: `Readonly`\<`Record`\<`string`, `string`\>\>; \} | The check id, its inputs (name to content digest), the tools' versions and the run environment. |
+| `input.check` | `string` | The check id. |
+| `input.environment?` | [`CacheEnvironment`](#cacheenvironment) | The config hash, the Node major version and the platform the result was computed under. Omit it only for a result none of them can change. |
+| `input.inputs` | `Readonly`\<`Record`\<`string`, `string`\>\> | Each input's name and a digest of its content. |
+| `input.tools` | `Readonly`\<`Record`\<`string`, `string`\>\> | Each tool's name and version. |
+
+#### Returns
+
+`string`
+
+A 64-character hex digest.
+
+#### Example
+
+```ts
+import { computeCacheKey } from "repo-contract/affected"
+
+const key = computeCacheKey({
+  check: "lint",
+  inputs: { "src/index.ts": "<content digest>" },
+  tools: { eslint: "9.39.1" },
+  environment: { configHash: "<config digest>", nodeMajor: "22", platform: "linux" },
+})
 ```
 
 ***
@@ -1881,9 +2438,9 @@ Creates a cache over a store.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `options` | \{ `mode`: [`CacheMode`](#cachemode-1); `now?`: () => `Date`; `store`: [`CacheStore`](#cachestore-1); \} | The store, the mode and (for tests) a clock. |
+| `options` | \{ `getNow?`: () => `number`; `mode`: [`CacheMode`](#cachemode-1); `store`: [`CacheStore`](#cachestore-1); \} | The store, the mode and (for tests) a clock. |
+| `options.getNow?` | () => `number` | The clock, in epoch milliseconds, for an entry's creation time and for pruning by age. Defaults to `Date.now`. |
 | `options.mode` | [`CacheMode`](#cachemode-1) | Whether to read and write. |
-| `options.now?` | () => `Date` | The clock, for an entry's creation time and for pruning by age. |
 | `options.store` | [`CacheStore`](#cachestore-1) | Where entries live. |
 
 #### Returns
@@ -1895,14 +2452,54 @@ The cache.
 #### Example
 
 ```ts
-import { cacheKey, createCache } from "repo-contract/affected"
+import { computeCacheKey, createCache } from "repo-contract/affected"
 import { createFileCacheStore } from "repo-contract/helpers"
 
 const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"), mode: "read-write" })
 const inputs = { "src/index.ts": "<content digest>" }
-const key = cacheKey({ check: "lint", inputs, tools: { eslint: "9.39.1" } })
-const found = await cache.lookup("lint", key)
+const key = computeCacheKey({ check: "lint", inputs, tools: { eslint: "9.39.1" } })
+const found = await cache.findEntry("lint", key)
 console.log(found)
+```
+
+#### Remarks
+
+It throws only for the 0.16 option name `now`, with a `TypeError` naming `getNow`. The `findEntry`, `store` and
+`explainEntry` methods reject with a `TypeError` if the check id or key is not valid.
+
+#### Throws
+
+when `options` has a `now` key; the clock is `getNow`, in epoch milliseconds.
+
+***
+
+### createShardMatrix()
+
+```ts
+function createShardMatrix(count): ShardMatrix;
+```
+
+Builds the GitHub Actions `strategy.matrix` that runs `count` shards, one job each.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `count` | `number` | The number of shards. |
+
+#### Returns
+
+[`ShardMatrix`](#shardmatrix)
+
+A matrix for `strategy.matrix: ${{ fromJSON(...) }}`.
+
+#### Example
+
+```ts
+import { createShardMatrix } from "repo-contract/affected"
+
+console.log(JSON.stringify(createShardMatrix(3)))
+// {"include":[{"shard":1,"total":3,"spec":"1/3"},...]}
 ```
 
 ***
@@ -1943,6 +2540,10 @@ const report = diagnose({
 })
 for (const finding of report.findings) console.log(`${finding.severity} ${finding.id}: ${finding.hint}`)
 ```
+
+#### Remarks
+
+Never throws; it only reads the snapshot it is given.
 
 ***
 
@@ -2014,6 +2615,10 @@ const { clean, escapes } = findEscapes({
 if (!clean) console.log(`The affected run missed: ${escapes.join(", ")}`)
 ```
 
+#### Remarks
+
+Never throws; it only compares the three lists.
+
 ***
 
 ### findMutantById()
@@ -2046,6 +2651,179 @@ import { findMutantById, resolveMutants } from "repo-contract/affected"
 const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
 const mutant = resolved.ok ? findMutantById(resolved.mutants, process.argv[2] ?? "") : undefined
 if (mutant !== undefined) console.log(`${mutant.file}:${mutant.line}`)
+```
+
+#### Remarks
+
+Never throws. An id that matches no mutant gives `undefined`.
+
+***
+
+### getAffectedWorkspaces()
+
+```ts
+function getAffectedWorkspaces(layout, changedFiles): AffectedWorkspaces;
+```
+
+Lists the workspaces a change reaches: each one holding a changed file, then every workspace
+that depends on one of those, directly or through others. A changed file outside every
+workspace (a lock file, the root config) can alter any of them, so it lists them all.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `layout` | [`WorkspaceLayout`](#workspacelayout) | The workspaces from [readWorkspaces](#readworkspaces). |
+| `changedFiles` | readonly `string`[] | Changed paths relative to the repository root, slash-separated. |
+
+#### Returns
+
+[`AffectedWorkspaces`](#affectedworkspaces)
+
+The workspaces to run.
+
+#### Example
+
+```ts
+import { getAffectedWorkspaces, readWorkspaces } from "repo-contract/affected"
+
+const read = readWorkspaces({
+  "package.json": JSON.stringify({ workspaces: ["packages/*"] }),
+  "packages/a/package.json": JSON.stringify({ name: "a" }),
+})
+if (read.ok) console.log(getAffectedWorkspaces(read.layout, ["packages/a/index.ts"]).names)
+```
+
+#### Remarks
+
+Never throws; it only reads the layout and the changed paths.
+
+***
+
+### getMeasuredFileCosts()
+
+```ts
+function getMeasuredFileCosts(report): 
+  | {
+  costs: Readonly<Record<string, number>>;
+  ok: true;
+}
+  | {
+  error: string;
+  ok: false;
+};
+```
+
+What each file cost in the last mutation run: the tests its mutants ran, counting one test for a
+mutant whose count the report omits. Stryker runs every mutant against the tests that cover it,
+so this follows the time a file takes far better than its size does.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `report` | `unknown` | the parsed Stryker JSON report of an earlier run. |
+
+#### Returns
+
+  \| \{
+  `costs`: `Readonly`\<`Record`\<`string`, `number`\>\>;
+  `ok`: `true`;
+\}
+  \| \{
+  `error`: `string`;
+  `ok`: `false`;
+\}
+
+the cost per file path, or why the report cannot be read.
+
+#### Example
+
+```ts
+import { readFileSync } from "node:fs"
+import { getMeasuredFileCosts, planMutationShards } from "repo-contract/affected"
+
+const last = getMeasuredFileCosts(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
+const costs = last.ok ? last.costs : undefined
+const plan = planMutationShards([{ path: "src/a.ts", bytes: 1200 }], { costs })
+```
+
+#### Remarks
+
+Never throws. A report it cannot read comes back as `{ ok: false, error }`.
+
+***
+
+### getMutationExceptionId()
+
+```ts
+function getMutationExceptionId(mutant): string;
+```
+
+`mutation:<file>:<mutator>:<first 12 hex of the hash of original and replacement>`. The format
+matches internal-package-contract's, so existing `mutation.json` records keep their ids.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `mutant` | [`MutantIdentity`](#mutantidentity) | the identity fields. |
+
+#### Returns
+
+`string`
+
+the id.
+
+#### Example
+
+```ts
+import { getMutationExceptionId } from "repo-contract/affected"
+
+const id = getMutationExceptionId({
+  file: "src/math.ts",
+  mutator: "ArithmeticOperator",
+  original: "a + b",
+  replacement: "a - b",
+}) // "mutation:src/math.ts:ArithmeticOperator:<12 hex digits>"
+```
+
+***
+
+### getMutationShardCount()
+
+```ts
+function getMutationShardCount(input): number;
+```
+
+The shard count with no knobs: one shard per 64 KiB of mutated source, at least one, never more
+shards than files, and never more than [MAX\_MUTATION\_SHARDS](#max_mutation_shards). Bytes stand in for Stryker's
+cost because every repository has them; recorded timings exist only after a run.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `input` | \{ `bytes`: `number`; `files`: `number`; \} | the mutated source. |
+| `input.bytes` | `number` | its total size. |
+| `input.files` | `number` | how many files it spans. |
+
+#### Returns
+
+`number`
+
+the count; `0` only when there are no files.
+
+#### Throws
+
+If either input is not a whole number of at least 0, or bytes come with no files.
+
+#### Example
+
+```ts
+import { getMutationShardCount } from "repo-contract/affected"
+
+const shards = getMutationShardCount({ bytes: 480_000, files: 60 })
 ```
 
 ***
@@ -2088,13 +2866,13 @@ The options (absent when there is no default `tsconfig.json`), or the reason to 
 #### Example
 
 ```ts
-import { readFile } from "node:fs/promises"
 import ts from "typescript"
 import { loadCompilerOptions } from "repo-contract/affected"
+import { readTextIfPresent } from "repo-contract/helpers"
 
 const loaded = await loadCompilerOptions({
   ts,
-  readFile: (path) => readFile(path, "utf8").catch(() => undefined),
+  readFile: readTextIfPresent,
 })
 if ("because" in loaded) console.log(`Running everything: ${loaded.because.reason}`)
 ```
@@ -2139,80 +2917,6 @@ const merged = mergeMutationReports(
   2,
 )
 if (!merged.ok) throw new Error(merged.error)
-```
-
-***
-
-### mutationExceptionId()
-
-```ts
-function mutationExceptionId(mutant): string;
-```
-
-`mutation:<file>:<mutator>:<first 12 hex of the hash of original and replacement>`. The format
-matches internal-package-contract's, so existing `mutation.json` records keep their ids.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `mutant` | [`MutantIdentity`](#mutantidentity) | the identity fields. |
-
-#### Returns
-
-`string`
-
-the id.
-
-#### Example
-
-```ts
-import { mutationExceptionId } from "repo-contract/affected"
-
-const id = mutationExceptionId({
-  file: "src/math.ts",
-  mutator: "ArithmeticOperator",
-  original: "a + b",
-  replacement: "a - b",
-}) // "mutation:src/math.ts:ArithmeticOperator:<12 hex digits>"
-```
-
-***
-
-### mutationShardCount()
-
-```ts
-function mutationShardCount(input): number;
-```
-
-The shard count with no knobs: one shard per 64 KiB of mutated source, at least one, never more
-shards than files, and never more than [MAX\_MUTATION\_SHARDS](#max_mutation_shards). Bytes stand in for Stryker's
-cost because every repository has them; recorded timings exist only after a run.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `input` | \{ `bytes`: `number`; `files`: `number`; \} | the mutated source. |
-| `input.bytes` | `number` | its total size. |
-| `input.files` | `number` | how many files it spans. |
-
-#### Returns
-
-`number`
-
-the count; `0` only when there are no files.
-
-#### Throws
-
-If either input is not a whole number of at least 0, or bytes come with no files.
-
-#### Example
-
-```ts
-import { mutationShardCount } from "repo-contract/affected"
-
-const shards = mutationShardCount({ bytes: 480_000, files: 60 })
 ```
 
 ***
@@ -2378,6 +3082,10 @@ import { parseNameStatus } from "repo-contract/affected"
 const changed = parseNameStatus("M\0src/a.ts\0R100\0src/old.ts\0src/new.ts\0")
 ```
 
+#### Remarks
+
+Never throws. Output it does not understand gives `undefined`, not a partial list.
+
 ***
 
 ### parseScopeArgs()
@@ -2409,6 +3117,10 @@ const args = parseScopeArgs(["--scope", "affected", "--base=origin/main"])
 if (!args.ok) throw new Error(args.error)
 ```
 
+#### Remarks
+
+Never throws. A missing value, a repeated flag or an unknown scope comes back as `{ ok: false, error }`.
+
 ***
 
 ### parseShardSpec()
@@ -2439,6 +3151,10 @@ import { parseShardSpec } from "repo-contract/affected"
 const spec = parseShardSpec("2/3")
 if (!spec.ok) throw new Error(spec.error)
 ```
+
+#### Remarks
+
+Never throws. Text that is not `<index>/<total>` comes back as `{ ok: false, error }`.
 
 ***
 
@@ -2475,23 +3191,33 @@ const report = diagnose({ gitignore, vitestConfigs: [], workflows: [], hooksInst
 for (const change of planFixes(report.findings, { ".gitignore": gitignore })) console.log(change.file)
 ```
 
+#### Remarks
+
+Never throws; it reads the findings and the file contents it is given and writes nothing.
+
 ***
 
 ### planMutationShards()
 
 ```ts
-function planMutationShards(files): MutationPlan;
+function planMutationShards(files, options?): MutationPlan;
 ```
 
 Plans a sharded mutation run of every file the Stryker config mutates. Files are split
-heaviest first onto the lightest shard, by bytes, so the shards finish at about the same time.
-The same files give the same plan in any order.
+heaviest first onto the lightest shard, so the shards finish at about the same time. By default
+the weight is the file's bytes. With `options.costs` from the last report it is the measured
+cost, and a file the report does not know, such as one added since, weighs its bytes at the
+measured files' cost per byte. When the measured files hold no bytes, it weighs the mean of
+their costs. The shard count still comes from bytes. The same files give the same plan in any
+order.
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `files` | readonly [`MutatedFile`](#mutatedfile)[] | the mutated files and their sizes; each path once. |
+| `options?` | \{ `costs?`: `Readonly`\<`Record`\<`string`, `number`\>\>; \} | how to weigh the files. |
+| `options.costs?` | `Readonly`\<`Record`\<`string`, `number`\>\> | each file's cost in the last run, from [getMeasuredFileCosts](#getmeasuredfilecosts). |
 
 #### Returns
 
@@ -2603,6 +3329,79 @@ const { affected } = read.config
 
 ***
 
+### readWorkspaces()
+
+```ts
+function readWorkspaces(files): WorkspaceRead;
+```
+
+Reads a monorepo's workspaces from its files. It is pure: the caller lists and reads the files,
+so the library touches neither the disk nor the environment. Give it the text of the root
+`package.json`, of `pnpm-workspace.yaml` when there is one, and of every other `package.json`,
+under their paths relative to the root. Any lock file may be listed with any text, to show which
+package manager the repository uses.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `files` | `Readonly`\<`Record`\<`string`, `string`\>\> | Relative path to file text. |
+
+#### Returns
+
+[`WorkspaceRead`](#workspaceread)
+
+The layout, or what is wrong with the files and how to fix it.
+
+#### Example
+
+```ts
+import { readWorkspaces } from "repo-contract/affected"
+
+const read = readWorkspaces({
+  "package.json": JSON.stringify({ name: "root", workspaces: ["packages/*"] }),
+  "packages/a/package.json": JSON.stringify({ name: "a" }),
+})
+if (!read.ok) throw new Error(read.error)
+console.log(read.layout.workspaces.map((workspace) => workspace.name))
+```
+
+***
+
+### renderWorkspaceSummary()
+
+```ts
+function renderWorkspaceSummary(summary): string;
+```
+
+Renders the combined summary as one line per workspace, then a total.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `summary` | [`WorkspaceRunSummary`](#workspacerunsummary) | The result of [runWorkspaceContracts](#runworkspacecontracts). |
+
+#### Returns
+
+`string`
+
+The text, without a trailing newline.
+
+#### Example
+
+```ts
+import { renderWorkspaceSummary } from "repo-contract/affected"
+
+console.log(renderWorkspaceSummary({ passed: true, workspaces: {}, skipped: [] }))
+```
+
+#### Remarks
+
+Never throws; it only formats the summary it is given.
+
+***
+
 ### resolveCacheMode()
 
 ```ts
@@ -2614,7 +3413,10 @@ function resolveCacheMode(input): {
 
 Decides the cache mode of a run. A full run is always cold (the cache is neither read nor
 written), so a release can never be satisfied by an earlier result. Otherwise the command line
-wins over `REPO_CONTRACT_CACHE` (`off`, `ro` or `rw`), which wins over the default of read-write.
+wins over `REPO_CONTRACT_CACHE` (`off`, `ro` or `rw`), which wins over the default: off when `CI`
+is set, read-write otherwise. A cache restored in CI (one shared across branches, say) can hold a
+planted entry at the right key, and replaying it would pass a check that never ran; opt in only
+with a cache scoped to trusted branches.
 
 #### Parameters
 
@@ -2696,6 +3498,10 @@ const { failFast: flag } = parseFailFastArgs(process.argv.slice(2))
 const failFast = resolveFailFast({ flag, env: process.env })
 ```
 
+#### Remarks
+
+Never throws; it only reads the flag and the environment it is given.
+
 ***
 
 ### resolveMutants()
@@ -2737,13 +3543,17 @@ the mutants in file then report order, or why the report cannot be read.
 
 ```ts
 import { readFileSync } from "node:fs"
-import { mutationExceptionId, resolveMutants } from "repo-contract/affected"
+import { getMutationExceptionId, resolveMutants } from "repo-contract/affected"
 
 const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
 if (!resolved.ok) throw new Error(resolved.error)
 const survivors = resolved.mutants.filter((mutant) => mutant.status === "Survived")
-for (const mutant of survivors) console.log(mutationExceptionId(mutant))
+for (const mutant of survivors) console.log(getMutationExceptionId(mutant))
 ```
+
+#### Remarks
+
+Never throws. A report that is not an object with a `files` object, or has a malformed file entry, comes back as `{ ok: false, error }`.
 
 ***
 
@@ -2786,33 +3596,43 @@ console.log(`Running the ${scope} scope: ${reason}`)
 
 ***
 
-### shardMatrix()
+### runWorkspaceContracts()
 
 ```ts
-function shardMatrix(count): ShardMatrix;
+function runWorkspaceContracts(input): Promise<WorkspaceRunSummary>;
 ```
 
-Builds the GitHub Actions `strategy.matrix` that runs `count` shards, one job each.
+Runs one contract per workspace, one after another in layout order, and combines the verdicts
+into one summary. A workspace whose contract throws is recorded as failed and the rest still
+run. With `changedFiles`, only the affected workspaces run.
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `count` | `number` | The number of shards. |
+| `input` | [`RunWorkspaceContractsInput`](#runworkspacecontractsinput) | The layout, the changed files and the function that runs one workspace. |
 
 #### Returns
 
-[`ShardMatrix`](#shardmatrix)
+`Promise`\<[`WorkspaceRunSummary`](#workspacerunsummary)\>
 
-A matrix for `strategy.matrix: ${{ fromJSON(...) }}`.
+The combined summary.
 
 #### Example
 
 ```ts
-import { shardMatrix } from "repo-contract/affected"
+import { readWorkspaces, renderWorkspaceSummary, runWorkspaceContracts } from "repo-contract/affected"
 
-console.log(JSON.stringify(shardMatrix(3)))
-// {"include":[{"shard":1,"total":3,"spec":"1/3"},...]}
+const read = readWorkspaces({
+  "package.json": JSON.stringify({ workspaces: ["packages/*"] }),
+  "packages/a/package.json": JSON.stringify({ name: "a" }),
+})
+if (!read.ok) throw new Error(read.error)
+const summary = await runWorkspaceContracts({
+  layout: read.layout,
+  run: () => Promise.resolve({ passed: true, checks: {} }),
+})
+console.log(renderWorkspaceSummary(summary))
 ```
 
 ***
@@ -2848,3 +3668,7 @@ const unpacked = unpackArtifacts(JSON.parse(readFileSync("artifacts.json", "utf8
 if (!unpacked.ok) throw new Error(unpacked.error)
 for (const file of unpacked.files) console.log(file.path, file.content.byteLength)
 ```
+
+#### Remarks
+
+Never throws. A set that fails any check comes back as `{ ok: false, error }`.

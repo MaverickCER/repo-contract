@@ -4,8 +4,8 @@
  * repo-contract-owned model. Only when a review ran, it reconciles
  * `.repo-contract/exceptions/coderabbit.json` against the findings that review produced.
  * `checks/coderabbitai.ts`'s policy reads (never re-derives) the result. See
- * specs/decisions/0014-coderabbit-as-a-surfaced-check.md and
- * specs/decisions/0013-reusable-exception-policy-helper.md's "review surface" amendment.
+ * specs/exceptions.md#reviewing-with-coderabbit and
+ * specs/exceptions.md#the-registry-is-the-review-surface.
  *
  * Observed `finding` event shape: `{severity, fileName, codegenInstructions, suggestions}`;
  * **no** `line`, **no** `category`, **no** native finding-id. `codegenInstructions` is a free-text

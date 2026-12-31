@@ -3086,10 +3086,10 @@
         }
       ],
       "notBenchmarked": {
-        "commitlint": "It only assembles one check definition from two short strings, a constant amount of work done once; the commit-message tool it runs is a process the contract itself spawns and times.",
-        "distNoUrls": "It only assembles one check definition from two short options, a constant amount of work done once; the scan the check performs is a process the contract itself spawns and times.",
-        "onEvidenceSaveToRepoContractLogs": "A thin wrapper that returns the `saveEvidence` hook of `repoContractLogs`, which `save-evidence-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for.",
-        "onVerdictPrependRepoContractLogs": "A thin wrapper that returns the `prependVerdict` hook of `repoContractLogs`, which `prepend-verdict-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for."
+        "commitlint": "It only assembles one check definition from two short strings, a constant amount of work done once. The commit-message tool it runs is a process the contract itself spawns and times.",
+        "createDistNoUrlsCheck": "It only assembles one check definition from two short options, a constant amount of work done once. The scan the check performs is a process the contract itself spawns and times.",
+        "createEvidenceLogHandler": "A thin wrapper that returns the `saveEvidence` hook of `createRepoContractLogs`, which `save-evidence-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for.",
+        "createVerdictLogHandler": "A thin wrapper that returns the `insertVerdict` hook of `createRepoContractLogs`, which `prepend-verdict-to-logs` in the policy-evidence suite benchmarks with every one of its options accounted for."
       }
     }
   }

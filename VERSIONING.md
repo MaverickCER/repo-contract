@@ -44,11 +44,11 @@ the package reaches 1.0 (see [Pre-1.0 status](#pre-10-status) below):
   primitives. These are `loadExceptionRegistry`, `reconcileExceptions`, `writeExceptionRegistry`,
   `evaluateExceptionRecord`, `hashRequirementFields`, `validateExceptionPolicyConfig`, the
   exception record types and the v2 record fields. The v2 record's validator
-  (`validateExceptionRegistry`, `exceptionRegistryStandardSchema`), its vocabulary
+  (`validateExceptionRegistry`, `createExceptionRegistryStandardSchema`), its vocabulary
   (`EXCEPTION_TYPES`, `EXCEPTION_METHODS`), its persistence (`loadAndReconcileExceptionRegistry`,
   `reconcileAndPersistExceptionRegistry`) and the inventory (`readExceptionRegistries`,
   `summarizeExceptionRegistries`, `renderExceptionInventory`) are Stable too.
-  - [ADR 0019](specs/decisions/0019-helpers-promoted-presets-stay-experimental.md) promoted them
+  - [Stability tiers](specs/surface.md#stability-tiers) promoted them
     from Experimental after a real feedback cycle. `internal-package-contract` builds its whole
     exceptions system on them and needed additive changes only.
   - A new export is a minor from `1.0` on. While the package is `0.x`, the release tooling
@@ -68,7 +68,7 @@ below.
   uses `~0.15.0`.
 - It is a new pre-1.0 surface shipped before a real feedback cycle, per this section's own stated
   convention (see
-  [ADR 0004](specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md)).
+  [The command line](specs/surface.md#the-command-line)).
 - The `api-contract` check leaves `@beta` exports out of the bump it requires. Every preset, the
   five tier functions and the five `config/*` helpers are `@beta`, so no gate holds a breaking
   change to them to a minor.
@@ -84,7 +84,7 @@ or not it would be a semver violation while Experimental:
 - a new configurable option → minor;
 - a changed default behavior (e.g. a different default scanned path, a different default
   severity threshold) → potentially major;
-- a changed policy interpretation (e.g. a finding that used to fail now warns) → potentially
+- a changed policy interpretation (e.g. a failing finding becomes a warning) → potentially
   major;
 - a bug fix that restores documented behavior → patch or minor depending on impact.
 
@@ -92,14 +92,14 @@ or not it would be a semver violation while Experimental:
 them. A tier's checks, order and defaults may change in a minor release while `0.x`. A planned
 check joining a tier is such a change: it can fail a repository that passed before, and its
 changeset says so. The classification rules above apply, and
-[ADR 0025](specs/decisions/0025-four-tiers-each-a-general-rule.md) records why each check sits in
+[Tiers](specs/surface.md#tiers) records why each check sits in
 its tier.
 
 **`repo-contract/config`** and its five tool subpaths (`./config/tsup`, `./config/typedoc`,
 `./config/knip`, `./config/vitest`, `./config/stryker`) are Experimental. Each returns a plain
 object shaped by the tool's current options, and a tool's next major can reshape it.
 
-The `mutation` and `npm-script` commands are Experimental with the presets that run them.
+The `createMutationCheck()` and `npm-script` commands are Experimental with the presets that run them.
 
 The `explain`, `except` and `exceptions` commands and `init --preset` are Experimental like `init`. `except` writes records in the Stable v2 format that `repo-contract/helpers` validates.
 
@@ -115,16 +115,14 @@ cache and the shard tools.
   change needed.
 
 **`repo-contract/metrics`** (the whole subpath) and the `metrics` command (0.12.0): run records,
-their log format, `summarizeRuns`, `pillarCoverage`, `maturityLevel` and the evidence manifest.
+their log format, `summarizeRuns`, `getPillarCoverage`, `getMaturityLevel` and the evidence manifest.
 Experimental for the same reason, with the same promotion rule.
 
 The CLI that scaffolds a contract, `bin/repo-contract.mjs`, is classified Experimental in its own
 right below.
 
 **`bin/repo-contract.mjs`** (the `repo-contract init` command) is a further Experimental surface.
-It was added per
-[ADR 0004](specs/decisions/0004-public-surface-stays-narrow-no-cli-experimental-presets.md)'s
-2026-09-09 amendment.
+[The command line](specs/surface.md#the-command-line) defines it.
 
 - Its detection table (which preset maps to which npm dependency) and its generated file content
   may both change in a minor or patch release.
@@ -163,7 +161,7 @@ version is separate from this package's own semver and from the other schema's v
 - `Evidence.version` is currently `1`.
 - `Verdict.version` is currently `2`. It bumped from `1` when `checks[id]` changed from
   `{ passed, reason? }` to a structured `PolicyResult` (see
-  [ADR 0001](specs/decisions/0001-execution-and-policy-are-a-strict-sequential-contract.md)).
+  [Phasing](specs/execution.md#phasing)).
 
 This matters once repo-contract's output is used as a CI-interoperability artifact. Its consumer
 (a dashboard, a stored baseline, a separate tool) may outlive the package version that produced it:
@@ -180,13 +178,28 @@ This matters once repo-contract's output is used as a CI-interoperability artifa
   requires bumping that schema's `version`. No gate enforces this part. The schema-version pass
   compares direct members only, and `checks` keeps the same type text when `CheckEvidence` or
   `PolicyResult` changes. Review is the control. The `api-contract` and `surface-contract`
-  checks still require a changeset at the right package level for the type and schema diff.
+  checks require a changeset at the right package level for the type and schema diff.
 - Each schema's `version` bump is independent of the other schema's. It is also independent of
   whether the change coincides with a `repo-contract` major version bump.
 - The published `./schema` JSON Schema files (`schemas/evidence.schema.json`,
   `schemas/verdict.schema.json`) are generated directly from `src/types.ts`'s `Evidence`/
   `Verdict` interfaces (see `scripts/generate-json-schema.mjs`). They cannot drift from the
   TypeScript types they describe.
+- Each schema also has a copy pinned to its `version`: `schemas/evidence.v1.schema.json` and
+  `schemas/verdict.v2.schema.json`, imported as `repo-contract/schema/evidence.v1` and
+  `repo-contract/schema/verdict.v2`. Each has its own `$id`. The pinned copies start at these versions, so
+  `Verdict` version `1` has none. The unversioned file always describes the latest
+  version. A bump writes a new pinned copy and leaves the older one as it is, so a consumer that pins
+  `evidence.v1` keeps validating the documents it already has. `test/unit/schema/schema-versions.test.ts`
+  validates documents written by published releases (`test/fixtures/documents/`) against them. The schemas are
+  JSON Schema draft-07, which the generator writes and most validators read by default.
+- Each current schema also has a JSON Schema 2020-12 copy: `schemas/evidence.2020-12.schema.json` and
+  `schemas/verdict.2020-12.schema.json`, imported as `repo-contract/schema/evidence.2020-12` and
+  `repo-contract/schema/verdict.2020-12`, each with its own `$id`. Only the dialect differs: `$defs` in place of
+  `definitions`, and `prefixItems` for a tuple. Use the draft-07 file with Ajv's default `Ajv` class and with most
+  other validators. Use the 2020-12 copy with `Ajv2020` from `ajv/dist/2020`, or with a validator that reads
+  only 2020-12. Ajv keeps the two dialects in separate classes, and each class refuses the other's schemas. The
+  same test validates every published document against both copies.
 
 ## Pre-1.0 status
 
@@ -197,7 +210,7 @@ locked in at `0.x`.
 
 How a `0.x` bump is chosen is **this repository's release tooling, not [Changesets](https://github.com/changesets/changesets)**.
 Changesets applies exactly the bump a changeset declares: a `major` changeset on `0.8.8` produces
-`1.0.0`. The shared release workflow from `internal-package-contract` deflates one level while the
+`1.0.0`. The shared release workflow from `@maverickcer/internal-package-contract` deflates one level while the
 package is `0.x`:
 
 - a `feat!:` / `BREAKING CHANGE:` commit generates a `minor` changeset;
@@ -224,6 +237,6 @@ Experimental at that cut. That way `1.x` does not promise less than the ecosyste
 
 Until then, `internal-package-contract` depends on `repo-contract` with a **tilde range** (`~0.x.y`).
 It therefore receives patch releases only and takes each `0.x` minor deliberately (see
-[ADR 0018](specs/decisions/0018-ecosystem-bootstrap-cycle-and-package-names.md)). The Experimental and
+[The ecosystem](specs/tooling.md#the-ecosystem)). The Experimental and
 Private tiers behave the same before and after 1.0. Experimental surfaces may change at any version;
 Private internals always may.

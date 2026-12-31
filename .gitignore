@@ -67,6 +67,8 @@ examples/**/*.tsbuildinfo
 # MAX_HISTORY_ENTRIES in that script). A local audit trail for a developer's
 # own machine, not committed source.
 history.json
+history.json.lock
+history.json.*.tmp
 
 # performance-api-contract's own fixtures.mjs regenerates these on every benchmark run (a real,
 # freshly compiled + API-Extractor'd scratch TypeScript package per tier, per variant) -- never
@@ -88,6 +90,8 @@ history.json
 # internal-package-contract's shared benchmark engine builds this history chart page from the
 # committed benchmarks/history/*.json files (see .github/workflows/ci.yml's `pages-content` job).
 /docs/benchmarks/
+# The error pages: generated fresh on every deploy by scripts/render-error-catalog.mjs --pages docs.
+/docs/errors/
 
 # Vitest 5 writes its JSON report here when --outputFile is not given.
 /.vitest/
@@ -102,3 +106,7 @@ history.json
 /docs/*-badge.json
 .repo-contract/cache/
 .repo-contract/metrics/
+
+# A maintainer's local notes: never committed, and excluded from `files` in package.json.
+/TODO.md
+/BACKLOG.md

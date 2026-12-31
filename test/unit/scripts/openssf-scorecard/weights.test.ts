@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ScorecardCheckResult } from "../../../../scripts/openssf-scorecard/types.js"
 
-const { ghApiRaw } = vi.hoisted(() => ({ ghApiRaw: vi.fn() }))
-vi.mock("../../../../scripts/openssf-scorecard/gh-api.js", () => ({ ghApiRaw }))
+const { fetchGhApiRaw } = vi.hoisted(() => ({ fetchGhApiRaw: vi.fn() }))
+vi.mock("../../../../scripts/openssf-scorecard/gh-api.js", () => ({ fetchGhApiRaw }))
 
 const { computeWeightedAverage, fetchScorecardWeights } =
   await import("../../../../scripts/openssf-scorecard/weights.js")
@@ -33,12 +33,12 @@ function scored(name: string, score: number): ScorecardCheckResult & { score: nu
 
 describe("fetchScorecardWeights", () => {
   beforeEach(() => {
-    ghApiRaw.mockReset()
+    fetchGhApiRaw.mockReset()
   })
 
   it("combines checks.yaml's risk tiers with scorecard_result.go's numeric weights", () => {
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: VALID_CHECKS_YAML })
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: VALID_AGGREGATION_SOURCE })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: VALID_CHECKS_YAML })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: VALID_AGGREGATION_SOURCE })
 
     const result = fetchScorecardWeights()
 
@@ -58,7 +58,7 @@ describe("fetchScorecardWeights", () => {
   })
 
   it("propagates a checks.yaml fetch failure directly, without calling the second fetch", () => {
-    ghApiRaw.mockReturnValueOnce({
+    fetchGhApiRaw.mockReturnValueOnce({
       ok: false,
       reason: "unavailable",
       message: "gh CLI is not installed.",
@@ -71,11 +71,11 @@ describe("fetchScorecardWeights", () => {
       reason: "unavailable",
       message: "gh CLI is not installed.",
     })
-    expect(ghApiRaw).toHaveBeenCalledTimes(1)
+    expect(fetchGhApiRaw).toHaveBeenCalledTimes(1)
   })
 
   it("reports a classified error when checks.yaml doesn't parse into the expected shape", () => {
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: "not: [valid, {shape" })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: "not: [valid, {shape" })
 
     const result = fetchScorecardWeights()
 
@@ -86,7 +86,7 @@ describe("fetchScorecardWeights", () => {
   })
 
   it("reports a classified error when checks.yaml parses but has no top-level checks map", () => {
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: "not_checks: true" })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: "not_checks: true" })
 
     const result = fetchScorecardWeights()
 
@@ -96,8 +96,8 @@ describe("fetchScorecardWeights", () => {
   })
 
   it("propagates an aggregation-source fetch failure directly", () => {
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: VALID_CHECKS_YAML })
-    ghApiRaw.mockReturnValueOnce({ ok: false, reason: "not-found", message: "404" })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: VALID_CHECKS_YAML })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: false, reason: "not-found", message: "404" })
 
     const result = fetchScorecardWeights()
 
@@ -105,8 +105,8 @@ describe("fetchScorecardWeights", () => {
   })
 
   it("reports a classified error when scorecard_result.go carries no recognizable weight-table literal", () => {
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: VALID_CHECKS_YAML })
-    ghApiRaw.mockReturnValueOnce({ ok: true, value: "package scorecard\n// no weights here" })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: VALID_CHECKS_YAML })
+    fetchGhApiRaw.mockReturnValueOnce({ ok: true, value: "package scorecard\n// no weights here" })
 
     const result = fetchScorecardWeights()
 

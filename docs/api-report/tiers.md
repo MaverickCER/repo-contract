@@ -67,11 +67,15 @@ A name for the rendered output, such as `"strict"`.
 readonly planned: readonly PlannedCheck[];
 ```
 
+The checks the baseline will turn on later.
+
 ##### settings
 
 ```ts
 readonly settings: TierSettings;
 ```
+
+The numeric settings the baseline holds.
 
 ***
 
@@ -95,11 +99,24 @@ readonly enabled: boolean;
 readonly id: string;
 ```
 
+The check's id in the config.
+
 ##### loosened
 
 ```ts
 readonly loosened: readonly Loosening[];
 ```
+
+The settings of this check that are looser than the baseline's.
+
+##### setBy?
+
+```ts
+readonly setBy?: "tier" | "standard" | "repository";
+```
+
+For a config built by a `defineTier` standard, the layer that set this check: `"tier"`,
+`"standard"` or `"repository"`. Absent for a config built by a tier alone.
 
 ##### settings
 
@@ -131,11 +148,15 @@ One setting looser than the baseline, or a baseline check turned off (`setting: 
 readonly baseline: number | boolean | undefined;
 ```
 
+The baseline's value.
+
 ##### check
 
 ```ts
 readonly check: string;
 ```
+
+The id of the check.
 
 ##### setting
 
@@ -143,11 +164,15 @@ readonly check: string;
 readonly setting: string;
 ```
 
+The setting that is looser, or `"enabled"` when the check was turned off.
+
 ##### value
 
 ```ts
 readonly value: number | boolean | undefined;
 ```
+
+The config's value.
 
 ***
 
@@ -160,8 +185,10 @@ One numeric setting `explain` compares, and which way it gets stricter.
 ##### check
 
 ```ts
-readonly check: "Duplication" | "Coverage" | "Mutation" | "Crap";
+readonly check: "Duplication" | "DocsLinks" | "Coverage" | "Mutation" | "Crap";
 ```
+
+The check the setting belongs to.
 
 ##### direction
 
@@ -169,11 +196,15 @@ readonly check: "Duplication" | "Coverage" | "Mutation" | "Crap";
 readonly direction: LooseningDirection;
 ```
 
+Which way the setting gets stricter.
+
 ##### setting
 
 ```ts
 readonly setting: string;
 ```
+
+The setting's name in that check's options, such as `lines`.
 
 ***
 
@@ -189,17 +220,23 @@ A check a tier will turn on later, with the tier it belongs to and why it waits.
 readonly id: PlannedCheckId;
 ```
 
+The planned check's id.
+
 ##### reason
 
 ```ts
 readonly reason: string;
 ```
 
+Why the check is not on yet.
+
 ##### tier
 
 ```ts
 readonly tier: TierName;
 ```
+
+The tier the check will join.
 
 ***
 
@@ -235,6 +272,233 @@ The heading over the loosened settings. Defaults to `"Loosened"`.
 
 ***
 
+### StandardConfig
+
+What a standard's function returns. Spread it into `defineRepoContract`, as a tier is.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-id"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) |
+| <a id="type-parameter-extra"></a> `Extra` *extends* `string` |
+
+#### Properties
+
+##### checks
+
+```ts
+readonly checks: TierChecks<Id> & Readonly<Record<Extra, CheckDefinitionConfig>>;
+```
+
+The tier's checks plus the standard's added checks, keyed by id.
+
+##### tier
+
+```ts
+readonly tier: StandardMetadata;
+```
+
+The standard's metadata, which `explain` reads.
+
+***
+
+### StandardDefinition
+
+What a standard declares: the tier it extends, its own overrides, and the checks it adds.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-base"></a> `Base` *extends* [`TierName`](#tiername) |
+| <a id="type-parameter-extra-1"></a> `Extra` *extends* `string` |
+
+#### Properties
+
+##### checks?
+
+```ts
+readonly checks?: Readonly<Record<Extra, CheckDefinitionConfig>>;
+```
+
+Checks the standard adds after the tier's, keyed by an id the tier does not use.
+
+###### Default Value
+
+`{}`
+
+##### extends
+
+```ts
+readonly extends: Base;
+```
+
+The tier the standard builds on.
+
+##### name
+
+```ts
+readonly name: string;
+```
+
+The standard's name, shown by `explain`, such as `"acme"`.
+
+##### overrides?
+
+```ts
+readonly overrides?: TierOverrides<TierCheckIds[Base]>;
+```
+
+The standard's overrides of the tier, in the tier's own shape. A repository's override of
+the same check is merged over these, key by key.
+
+###### Default Value
+
+`{}`
+
+***
+
+### StandardMetadata
+
+What a standard records about itself, on top of the tier's metadata.
+
+#### Extends
+
+- [`TierMetadata`](#tiermetadata)
+
+#### Properties
+
+##### checks
+
+```ts
+readonly checks: readonly StrictCheckId[];
+```
+
+The ids the tier put in `checks`, in schedule order, turned-off ones included.
+
+###### Inherited from
+
+[`TierMetadata`](#tiermetadata).[`checks`](#checks-7)
+
+##### name
+
+```ts
+readonly name: TierName;
+```
+
+The tier the config was built from.
+
+###### Inherited from
+
+[`TierMetadata`](#tiermetadata).[`name`](#name-4)
+
+##### off
+
+```ts
+readonly off: readonly StrictCheckId[];
+```
+
+The ids the overrides turned off.
+
+###### Inherited from
+
+[`TierMetadata`](#tiermetadata).[`off`](#off-1)
+
+##### overrides
+
+```ts
+readonly overrides: TierOverrides;
+```
+
+The overrides object exactly as passed.
+
+###### Inherited from
+
+[`TierMetadata`](#tiermetadata).[`overrides`](#overrides-2)
+
+##### planned
+
+```ts
+readonly planned: readonly PlannedCheck[];
+```
+
+Planned checks at this tier and below.
+
+###### Inherited from
+
+[`TierMetadata`](#tiermetadata).[`planned`](#planned-4)
+
+##### setBy
+
+```ts
+readonly setBy: Readonly<Record<string, TierLayer>>;
+```
+
+For each check id, the layer that last set its options or turned it off.
+
+##### settings
+
+```ts
+readonly settings: TierSettings;
+```
+
+The settings in force: the tier's defaults with the overrides applied.
+
+###### Inherited from
+
+[`TierMetadata`](#tiermetadata).[`settings`](#settings-4)
+
+##### standard
+
+```ts
+readonly standard: string;
+```
+
+The standard's name. `name` stays the tier it extends.
+
+***
+
+### TierCheckIds
+
+The check ids each tier builds, so a standard's overrides are typed by the tier it extends.
+
+#### Properties
+
+##### app
+
+```ts
+readonly app: AppCheckId;
+```
+
+The check ids the `app` tier builds.
+
+##### basic
+
+```ts
+readonly basic: BasicCheckId;
+```
+
+The check ids the `basic` tier builds.
+
+##### library
+
+```ts
+readonly library: LibraryCheckId;
+```
+
+The check ids the `library` tier builds.
+
+##### strict
+
+```ts
+readonly strict: StrictCheckId;
+```
+
+The check ids the `strict` tier builds.
+
+***
+
 ### TierCheckOptions
 
 What each check accepts in a tier's overrides object. `never` means the check takes no options,
@@ -248,11 +512,15 @@ so the only override is `false`.
 readonly Build: Partial<NpmScriptOptions>;
 ```
 
+What an override of the `Build` check accepts, besides `false`; `never` means it takes no options.
+
 ##### BundledDependencies
 
 ```ts
 readonly BundledDependencies: never;
 ```
+
+What an override of the `BundledDependencies` check accepts, besides `false`; `never` means it takes no options.
 
 ##### Commits
 
@@ -260,11 +528,15 @@ readonly BundledDependencies: never;
 readonly Commits: CommitlintOptions;
 ```
 
+What an override of the `Commits` check accepts, besides `false`; `never` means it takes no options.
+
 ##### Coverage
 
 ```ts
 readonly Coverage: CoverageOptions;
 ```
+
+What an override of the `Coverage` check accepts, besides `false`; `never` means it takes no options.
 
 ##### Crap
 
@@ -272,11 +544,15 @@ readonly Coverage: CoverageOptions;
 readonly Crap: CrapOptions;
 ```
 
+What an override of the `Crap` check accepts, besides `false`; `never` means it takes no options.
+
 ##### DeadCode
 
 ```ts
 readonly DeadCode: DeadCodeOptions;
 ```
+
+What an override of the `DeadCode` check accepts, besides `false`; `never` means it takes no options.
 
 ##### DistNoUrls
 
@@ -284,11 +560,15 @@ readonly DeadCode: DeadCodeOptions;
 readonly DistNoUrls: DistNoUrlsOptions;
 ```
 
+What an override of the `DistNoUrls` check accepts, besides `false`; `never` means it takes no options.
+
 ##### DocsLinks
 
 ```ts
 readonly DocsLinks: BrokenLinksOptions;
 ```
+
+What an override of the `DocsLinks` check accepts, besides `false`; `never` means it takes no options.
 
 ##### DocsMarkdown
 
@@ -296,11 +576,15 @@ readonly DocsLinks: BrokenLinksOptions;
 readonly DocsMarkdown: MarkdownlintOptions;
 ```
 
+What an override of the `DocsMarkdown` check accepts, besides `false`; `never` means it takes no options.
+
 ##### Duplication
 
 ```ts
 readonly Duplication: DuplicationOptions;
 ```
+
+What an override of the `Duplication` check accepts, besides `false`; `never` means it takes no options.
 
 ##### Format
 
@@ -308,11 +592,15 @@ readonly Duplication: DuplicationOptions;
 readonly Format: never;
 ```
 
+What an override of the `Format` check accepts, besides `false`; `never` means it takes no options.
+
 ##### Licenses
 
 ```ts
 readonly Licenses: never;
 ```
+
+What an override of the `Licenses` check accepts, besides `false`; `never` means it takes no options.
 
 ##### Lint
 
@@ -320,11 +608,15 @@ readonly Licenses: never;
 readonly Lint: LintOptions;
 ```
 
+What an override of the `Lint` check accepts, besides `false`; `never` means it takes no options.
+
 ##### Mutation
 
 ```ts
 readonly Mutation: MutationOptions;
 ```
+
+What an override of the `Mutation` check accepts, besides `false`; `never` means it takes no options.
 
 ##### Packaging
 
@@ -332,11 +624,15 @@ readonly Mutation: MutationOptions;
 readonly Packaging: never;
 ```
 
+What an override of the `Packaging` check accepts, besides `false`; `never` means it takes no options.
+
 ##### QuickStart
 
 ```ts
 readonly QuickStart: QuickStartOptions;
 ```
+
+What an override of the `QuickStart` check accepts, besides `false`; `never` means it takes no options.
 
 ##### SecurityDeps
 
@@ -344,11 +640,15 @@ readonly QuickStart: QuickStartOptions;
 readonly SecurityDeps: SecurityDepsOptions;
 ```
 
+What an override of the `SecurityDeps` check accepts, besides `false`; `never` means it takes no options.
+
 ##### SecuritySecrets
 
 ```ts
 readonly SecuritySecrets: never;
 ```
+
+What an override of the `SecuritySecrets` check accepts, besides `false`; `never` means it takes no options.
 
 ##### Tests
 
@@ -356,17 +656,23 @@ readonly SecuritySecrets: never;
 readonly Tests: never;
 ```
 
+What an override of the `Tests` check accepts, besides `false`; `never` means it takes no options.
+
 ##### Typecheck
 
 ```ts
 readonly Typecheck: never;
 ```
 
+What an override of the `Typecheck` check accepts, besides `false`; `never` means it takes no options.
+
 ##### TypeResolution
 
 ```ts
 readonly TypeResolution: ArethetypeswrongOptions;
 ```
+
+What an override of the `TypeResolution` check accepts, besides `false`; `never` means it takes no options.
 
 ***
 
@@ -378,7 +684,7 @@ What a tier function returns. Spread it into `defineRepoContract` next to `spawn
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-id"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) |
+| <a id="type-parameter-id-1"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) |
 
 #### Properties
 
@@ -388,11 +694,15 @@ What a tier function returns. Spread it into `defineRepoContract` next to `spawn
 readonly checks: TierChecks<Id>;
 ```
 
+The tier's checks, keyed by id, in schedule order.
+
 ##### tier
 
 ```ts
 readonly tier: TierMetadata;
 ```
+
+The tier's metadata, which `explain` reads.
 
 ***
 
@@ -423,6 +733,8 @@ The tier this one builds on; `undefined` for `basic`.
 ```ts
 readonly name: TierName;
 ```
+
+The tier's name.
 
 ##### planned
 
@@ -462,6 +774,8 @@ The baseline's name, or `undefined` when there was nothing to compare against.
 readonly checks: readonly ExplainedCheck[];
 ```
 
+Every check in the config, in config order.
+
 ##### loosened
 
 ```ts
@@ -484,11 +798,27 @@ Baseline checks the config does not contain at all.
 readonly planned: readonly PlannedCheck[];
 ```
 
+Checks the tier will turn on in a later release.
+
 ##### schemaVersion
 
 ```ts
 readonly schemaVersion: 1;
 ```
+
+The shape of this report; always `1`.
+
+##### standard?
+
+```ts
+readonly standard?: string;
+```
+
+The `defineTier` standard the config was built from, when it was.
+
+###### Default Value
+
+`undefined`: the config was not built by `defineTier`
 
 ##### tier
 
@@ -505,6 +835,10 @@ The tier the config was built from, or `undefined` when it carries no tier metad
 What a tier records about itself. It rides along on the config as `tier`, which
 `validateRepoContractConfig` ignores, so `explain` can read it back.
 
+#### Extended by
+
+- [`StandardMetadata`](#standardmetadata)
+
 #### Properties
 
 ##### checks
@@ -520,6 +854,8 @@ The ids the tier put in `checks`, in schedule order, turned-off ones included.
 ```ts
 readonly name: TierName;
 ```
+
+The tier the config was built from.
 
 ##### off
 
@@ -619,6 +955,23 @@ readonly maxComplexity: number;
 
 ```ts
 readonly threshold: number;
+```
+
+##### DocsLinks
+
+```ts
+readonly DocsLinks: {
+  maxRateLimited?: number;
+};
+```
+
+The most links DocsLinks lets stay unverified for answering HTTP 429 before it fails. Left out,
+they warn and the check never fails for them.
+
+###### maxRateLimited?
+
+```ts
+readonly maxRateLimited?: number;
 ```
 
 ##### Duplication
@@ -741,6 +1094,23 @@ How a configured value compares with its baseline.
 
 ***
 
+### StandardOverrides
+
+```ts
+type StandardOverrides<Id, Extra> = TierOverrides<Id> & Readonly<Partial<Record<Extra, false>>>;
+```
+
+A repository's overrides of a standard: the tier's checks as usual, and `false` for an added one.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-id-2"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) |
+| <a id="type-parameter-extra-2"></a> `Extra` *extends* `string` |
+
+***
+
 ### StrictCheckId
 
 ```ts
@@ -806,7 +1176,18 @@ Every check of a tier, keyed by id, in schedule order.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-id-1"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) |
+| <a id="type-parameter-id-3"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) |
+
+***
+
+### TierLayer
+
+```ts
+type TierLayer = "tier" | "standard" | "repository";
+```
+
+Which layer set a check's options: the tier's own defaults, the standard's overrides or added
+checks, or the repository's overrides.
 
 ***
 
@@ -834,7 +1215,7 @@ names the override, so the run still shows it.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-id-2"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) | [`TierCheckId`](#tiercheckid) |
+| <a id="type-parameter-id-4"></a> `Id` *extends* [`TierCheckId`](#tiercheckid) | [`TierCheckId`](#tiercheckid) |
 
 ## Variables
 
@@ -846,6 +1227,14 @@ const LIBRARY_ONLY_CHECKS: readonly TierCheckId[];
 
 The checks that only matter to a package someone installs. On a `private: true` package they pass as not applicable.
 
+#### Example
+
+```ts
+import { LIBRARY_ONLY_CHECKS } from "repo-contract/tiers"
+
+const onlyForLibraries = LIBRARY_ONLY_CHECKS.includes("Packaging")
+```
+
 ***
 
 ### LOOSENING\_RULES
@@ -855,8 +1244,17 @@ const LOOSENING_RULES: readonly LooseningRule[];
 ```
 
 Every numeric setting `explain` compares. Coverage and the mutation score are stricter higher.
-The duplication budget and the CRAP and complexity ceilings are stricter lower. A check turned
+The duplication budget, the CRAP and complexity ceilings and the rate-limited link allowance are
+stricter lower. A check turned
 off is always looser, and needs no rule.
+
+#### Example
+
+```ts
+import { LOOSENING_RULES } from "repo-contract/tiers"
+
+const coverageRules = LOOSENING_RULES.filter((rule) => rule.check === "Coverage")
+```
 
 ***
 
@@ -868,96 +1266,15 @@ const TIER_NAMES: readonly TierName[];
 
 The tier names, loosest first.
 
+#### Example
+
+```ts
+import { TIER_NAMES } from "repo-contract/tiers"
+
+for (const name of TIER_NAMES) console.log(name)
+```
+
 ## Functions
-
-### app()
-
-```ts
-function app(overrides?): TierConfig<AppCheckId>;
-```
-
-**`Beta`**
-
-`basic` plus Build, DeadCode, Duplication (2%), Licenses, DocsLinks and Coverage (80% of lines
-and statements): what built, shipped and maintained code needs. Tests also writes the coverage
-reports Coverage reads.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `overrides?` | [`TierOverrides`](#tieroverrides)\<[`AppCheckId`](#appcheckid)\> | options per check id, or `false` to turn a check off. |
-
-#### Returns
-
-[`TierConfig`](#tierconfig)\<[`AppCheckId`](#appcheckid)\>
-
-the checks and the tier's metadata, to spread into `defineRepoContract`.
-
-#### Throws
-
-on overrides that are not an object, an override for a check the tier
-lacks, or one that is neither `false` nor an options object the check accepts.
-
-#### Example
-
-```ts
-import { spawn } from "node:child_process"
-import { defineRepoContract } from "repo-contract"
-import { app } from "repo-contract/tiers"
-
-export default defineRepoContract({
-  spawn,
-  env: process.env,
-  ...app({ Coverage: { thresholds: { branches: 70 } } }),
-})
-```
-
-***
-
-### basic()
-
-```ts
-function basic(overrides?): TierConfig<BasicCheckId>;
-```
-
-**`Beta`**
-
-Format, Lint, Typecheck, Tests, SecuritySecrets and SecurityDeps: what every codebase with
-source code needs.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `overrides?` | [`TierOverrides`](#tieroverrides)\<[`BasicCheckId`](#basiccheckid)\> | options per check id, or `false` to turn a check off. |
-
-#### Returns
-
-[`TierConfig`](#tierconfig)\<[`BasicCheckId`](#basiccheckid)\>
-
-the checks and the tier's metadata, to spread into `defineRepoContract`.
-
-#### Throws
-
-on overrides that are not an object, an override for a check the tier
-lacks, or one that is neither `false` nor an options object the check accepts.
-
-#### Example
-
-```ts
-import { spawn } from "node:child_process"
-import { defineRepoContract } from "repo-contract"
-import { basic } from "repo-contract/tiers"
-
-export default defineRepoContract({
-  spawn,
-  env: process.env,
-  ...basic({ Lint: false }),
-})
-```
-
-***
 
 ### compareSetting()
 
@@ -994,6 +1311,291 @@ import { compareSetting } from "repo-contract/tiers"
 const comparison = compareSetting("higher-is-stricter", 80, 60) // the coverage floor went down
 ```
 
+#### Remarks
+
+Never throws; it only compares the two numbers.
+
+***
+
+### createAppTier()
+
+```ts
+function createAppTier(overrides?): TierConfig<AppCheckId>;
+```
+
+**`Beta`**
+
+`basic` plus Build, DeadCode, Duplication (2%), Licenses, DocsLinks and Coverage (80% of lines
+and statements): what built, shipped and maintained code needs. Tests also writes the coverage
+reports Coverage reads.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `overrides?` | [`TierOverrides`](#tieroverrides)\<[`AppCheckId`](#appcheckid)\> | options per check id, or `false` to turn a check off. |
+
+#### Returns
+
+[`TierConfig`](#tierconfig)\<[`AppCheckId`](#appcheckid)\>
+
+the checks and the tier's metadata, to spread into `defineRepoContract`.
+
+#### Throws
+
+on overrides that are not an object, an override for a check the tier
+lacks, or one that is neither `false` nor an options object the check accepts.
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { createAppTier } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...createAppTier({ Coverage: { thresholds: { branches: 70 } } }),
+})
+```
+
+***
+
+### createBasicTier()
+
+```ts
+function createBasicTier(overrides?): TierConfig<BasicCheckId>;
+```
+
+**`Beta`**
+
+Format, Lint, Typecheck, Tests, SecuritySecrets and SecurityDeps: what every codebase with
+source code needs.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `overrides?` | [`TierOverrides`](#tieroverrides)\<[`BasicCheckId`](#basiccheckid)\> | options per check id, or `false` to turn a check off. |
+
+#### Returns
+
+[`TierConfig`](#tierconfig)\<[`BasicCheckId`](#basiccheckid)\>
+
+the checks and the tier's metadata, to spread into `defineRepoContract`.
+
+#### Throws
+
+on overrides that are not an object, an override for a check the tier
+lacks, or one that is neither `false` nor an options object the check accepts.
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { createBasicTier } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...createBasicTier({ Lint: false }),
+})
+```
+
+***
+
+### createLibraryTier()
+
+```ts
+function createLibraryTier(overrides?): TierConfig<LibraryCheckId>;
+```
+
+**`Beta`**
+
+`app` plus Packaging, TypeResolution, BundledDependencies and QuickStart: what keeps a package
+working for the people who install it. On a `private: true` package these four pass as not
+applicable.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `overrides?` | [`TierOverrides`](#tieroverrides)\<[`LibraryCheckId`](#librarycheckid)\> | options per check id, or `false` to turn a check off. |
+
+#### Returns
+
+[`TierConfig`](#tierconfig)\<[`LibraryCheckId`](#librarycheckid)\>
+
+the checks and the tier's metadata, to spread into `defineRepoContract`.
+
+#### Throws
+
+on overrides that are not an object, an override for a check the tier
+lacks, or one that is neither `false` nor an options object the check accepts.
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { createLibraryTier } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...createLibraryTier({ Duplication: { path: "src" } }),
+})
+```
+
+***
+
+### createStrictTier()
+
+```ts
+function createStrictTier(overrides?): TierConfig<StrictCheckId>;
+```
+
+**`Beta`**
+
+`library` plus Crap (30, complexity 20), DistNoUrls, DocsMarkdown, Commits and Mutation (score
+80, no unconfirmed Timeout). Coverage rises to 80% on all four metrics and Duplication falls to
+0.75%. DocsLinks fails on any link left rate-limited (`maxRateLimited: 0`), after linkinator's
+retries.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `overrides?` | [`TierOverrides`](#tieroverrides) | options per check id, or `false` to turn a check off. |
+
+#### Returns
+
+[`TierConfig`](#tierconfig)\<[`StrictCheckId`](#strictcheckid)\>
+
+the checks and the tier's metadata, to spread into `defineRepoContract`.
+
+#### Throws
+
+on overrides that are not an object, or an override that is neither
+`false` nor an options object the check accepts.
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { createStrictTier } from "repo-contract/tiers"
+
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...createStrictTier({ Mutation: { minScore: 90 } }),
+})
+```
+
+***
+
+### createTier()
+
+```ts
+function createTier(name, overrides?): TierConfig<StrictCheckId>;
+```
+
+**`Beta`**
+
+Builds a tier chosen at run time, as `init --preset <tier>` and `explain` do.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | [`TierName`](#tiername) | the tier. |
+| `overrides?` | [`TierOverrides`](#tieroverrides) | options per check id, or `false` to turn a check off. |
+
+#### Returns
+
+[`TierConfig`](#tierconfig)\<[`StrictCheckId`](#strictcheckid)\>
+
+the checks and the tier's metadata.
+
+#### Throws
+
+on an unknown tier, overrides that are not an object, an override for a
+check the tier lacks, or one that is neither `false` nor an options object the check accepts.
+
+#### Example
+
+```ts
+import { createTier } from "repo-contract/tiers"
+
+const name = process.env.CONTRACT_TIER === "strict" ? "strict" : "library"
+export const contract = createTier(name, { Commits: false })
+```
+
+***
+
+### defineTier()
+
+```ts
+function defineTier<Base, Extra>(definition): (overrides?) => StandardConfig<TierCheckIds[Base], Extra>;
+```
+
+**`Beta`**
+
+Defines an organization's standard on top of a tier. The result is a function like `createLibraryTier()`:
+a repository spreads it into `defineRepoContract` and passes its own overrides, which are
+merged over the standard's, key by key. `explainTier` then compares the config with the tier,
+names the standard, and says which layer set each check.
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-base-1"></a> `Base` *extends* [`TierName`](#tiername) | - |
+| <a id="type-parameter-extra-3"></a> `Extra` *extends* `string` | `never` |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `definition` | [`StandardDefinition`](#standarddefinition)\<`Base`, `Extra`\> | the standard's name, the tier it extends, its overrides and added checks. |
+
+#### Returns
+
+the standard's function, which takes the repository's overrides.
+
+(`overrides?`) => [`StandardConfig`](#standardconfig)\<[`TierCheckIds`](#tiercheckids)\[`Base`\], `Extra`\>
+
+#### Throws
+
+when the name is empty, the tier is unknown, or an added check reuses one of
+the tier's ids; the returned function throws as the tier does for a bad override, and for an
+override of an added check that is not `false`.
+
+#### Example
+
+```ts
+import { spawn } from "node:child_process"
+import { defineRepoContract } from "repo-contract"
+import { defineTier } from "repo-contract/tiers"
+
+// Published by the organization, for example as @acme/contract.
+export const acme = defineTier({
+  name: "acme",
+  extends: "library",
+  overrides: { Coverage: { thresholds: { lines: 90 } } },
+})
+
+// In one repository:
+export default defineRepoContract({
+  spawn,
+  env: process.env,
+  ...acme({ Duplication: { path: "src" } }),
+})
+```
+
 ***
 
 ### explainTier()
@@ -1025,63 +1627,22 @@ the explanation.
 #### Example
 
 ```ts
-import { explainTier, library, renderExplain } from "repo-contract/tiers"
+import { explainTier, createLibraryTier, renderExplain } from "repo-contract/tiers"
 
-// Prints the checks library() runs, with the lowered line floor listed as loosened.
-console.log(renderExplain(explainTier(library({ Coverage: { thresholds: { lines: 60 } } }))))
+// Prints the checks createLibraryTier() runs, with the lowered line floor listed as loosened.
+console.log(renderExplain(explainTier(createLibraryTier({ Coverage: { thresholds: { lines: 60 } } }))))
 ```
+
+#### Remarks
+
+Never throws. A config with no tier metadata is compared with the baseline you give it, or not at all.
 
 ***
 
-### library()
+### getPlannedChecks()
 
 ```ts
-function library(overrides?): TierConfig<LibraryCheckId>;
-```
-
-**`Beta`**
-
-`app` plus Packaging, TypeResolution, BundledDependencies and QuickStart: what keeps a package
-working for the people who install it. On a `private: true` package these four pass as not
-applicable.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `overrides?` | [`TierOverrides`](#tieroverrides)\<[`LibraryCheckId`](#librarycheckid)\> | options per check id, or `false` to turn a check off. |
-
-#### Returns
-
-[`TierConfig`](#tierconfig)\<[`LibraryCheckId`](#librarycheckid)\>
-
-the checks and the tier's metadata, to spread into `defineRepoContract`.
-
-#### Throws
-
-on overrides that are not an object, an override for a check the tier
-lacks, or one that is neither `false` nor an options object the check accepts.
-
-#### Example
-
-```ts
-import { spawn } from "node:child_process"
-import { defineRepoContract } from "repo-contract"
-import { library } from "repo-contract/tiers"
-
-export default defineRepoContract({
-  spawn,
-  env: process.env,
-  ...library({ Duplication: { path: "src" } }),
-})
-```
-
-***
-
-### plannedChecks()
-
-```ts
-function plannedChecks(name): readonly PlannedCheck[];
+function getPlannedChecks(name): readonly PlannedCheck[];
 ```
 
 Lists the checks a tier keeps on paper, its own and every tier's below it, none of which runs yet.
@@ -1105,9 +1666,150 @@ when `name` is not one of [TIER\_NAMES](#tier_names).
 #### Example
 
 ```ts
-import { plannedChecks } from "repo-contract/tiers"
+import { getPlannedChecks } from "repo-contract/tiers"
 
-for (const check of plannedChecks("strict")) console.log(check.id)
+for (const check of getPlannedChecks("strict")) console.log(check.id)
+```
+
+***
+
+### getTierBaseline()
+
+```ts
+function getTierBaseline(name): ExplainBaseline;
+```
+
+**`Beta`**
+
+Builds the baseline `explainTier` compares a config against: the named tier's checks and settings as shipped.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | [`TierName`](#tiername) | a tier. |
+
+#### Returns
+
+[`ExplainBaseline`](#explainbaseline)
+
+that tier's defaults as a baseline.
+
+#### Example
+
+```ts
+import { explainTier, createLibraryTier, getTierBaseline } from "repo-contract/tiers"
+
+// What a library-tier config lacks before it can move up to strict.
+const explanation = explainTier(createLibraryTier(), getTierBaseline("strict"))
+```
+
+#### Remarks
+
+Never throws for a valid `TierName`.
+
+***
+
+### getTierChecks()
+
+```ts
+function getTierChecks(name): readonly StrictCheckId[];
+```
+
+Lists the check ids a tier runs, the tiers below it first, in schedule order.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | [`TierName`](#tiername) | the tier. |
+
+#### Returns
+
+readonly [`StrictCheckId`](#strictcheckid)[]
+
+every check the tier turns on, the checks of the tiers below it first, in schedule order.
+
+#### Throws
+
+when `name` is not one of [TIER\_NAMES](#tier_names).
+
+#### Example
+
+```ts
+import { getTierChecks } from "repo-contract/tiers"
+
+getTierChecks("basic") // ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
+```
+
+***
+
+### getTierDefinition()
+
+```ts
+function getTierDefinition(name): TierDefinition;
+```
+
+Each tier's own definition. A tier's full check list is its `adds` after every tier it extends.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | [`TierName`](#tiername) | the tier. |
+
+#### Returns
+
+[`TierDefinition`](#tierdefinition)
+
+its definition.
+
+#### Throws
+
+when `name` is not one of [TIER\_NAMES](#tier_names).
+
+#### Example
+
+```ts
+import { getTierDefinition } from "repo-contract/tiers"
+
+const { extends: below } = getTierDefinition("app") // "basic"
+```
+
+***
+
+### getTierSettings()
+
+```ts
+function getTierSettings(name): TierSettings;
+```
+
+A tier's setting for a check it does not run is that preset's own default: what the preset
+judges when added by hand with no options.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | [`TierName`](#tiername) | the tier. |
+
+#### Returns
+
+[`TierSettings`](#tiersettings)
+
+the tier's default settings.
+
+#### Throws
+
+when `name` is not one of [TIER\_NAMES](#tier_names).
+
+#### Example
+
+```ts
+import { getTierSettings } from "repo-contract/tiers"
+
+const settings = getTierSettings("library")
+console.log(settings)
 ```
 
 ***
@@ -1139,228 +1841,11 @@ the text, ending in a newline.
 #### Example
 
 ```ts
-import { app, explainTier, renderExplain } from "repo-contract/tiers"
+import { createAppTier, explainTier, renderExplain } from "repo-contract/tiers"
 
-const text = renderExplain(explainTier(app({ Coverage: false })), { format: "markdown" })
+const text = renderExplain(explainTier(createAppTier({ Coverage: false })), { format: "markdown" })
 ```
 
-***
+#### Remarks
 
-### strict()
-
-```ts
-function strict(overrides?): TierConfig<StrictCheckId>;
-```
-
-**`Beta`**
-
-`library` plus Crap (30, complexity 20), DistNoUrls, DocsMarkdown, Commits and Mutation (score
-80, no unconfirmed Timeout). Coverage rises to 80% on all four metrics and Duplication falls to
-0.75%.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `overrides?` | [`TierOverrides`](#tieroverrides) | options per check id, or `false` to turn a check off. |
-
-#### Returns
-
-[`TierConfig`](#tierconfig)\<[`StrictCheckId`](#strictcheckid)\>
-
-the checks and the tier's metadata, to spread into `defineRepoContract`.
-
-#### Throws
-
-on overrides that are not an object, or an override that is neither
-`false` nor an options object the check accepts.
-
-#### Example
-
-```ts
-import { spawn } from "node:child_process"
-import { defineRepoContract } from "repo-contract"
-import { strict } from "repo-contract/tiers"
-
-export default defineRepoContract({
-  spawn,
-  env: process.env,
-  ...strict({ Mutation: { minScore: 90 } }),
-})
-```
-
-***
-
-### tier()
-
-```ts
-function tier(name, overrides?): TierConfig<StrictCheckId>;
-```
-
-**`Beta`**
-
-Builds a tier chosen at run time, as `init --preset <tier>` and `explain` do.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `name` | [`TierName`](#tiername) | the tier. |
-| `overrides?` | [`TierOverrides`](#tieroverrides) | options per check id, or `false` to turn a check off. |
-
-#### Returns
-
-[`TierConfig`](#tierconfig)\<[`StrictCheckId`](#strictcheckid)\>
-
-the checks and the tier's metadata.
-
-#### Throws
-
-on an unknown tier, overrides that are not an object, an override for a
-check the tier lacks, or one that is neither `false` nor an options object the check accepts.
-
-#### Example
-
-```ts
-import { tier } from "repo-contract/tiers"
-
-const name = process.env.CONTRACT_TIER === "strict" ? "strict" : "library"
-export const contract = tier(name, { Commits: false })
-```
-
-***
-
-### tierBaseline()
-
-```ts
-function tierBaseline(name): ExplainBaseline;
-```
-
-**`Beta`**
-
-Builds the baseline `explainTier` compares a config against: the named tier's checks and settings as shipped.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `name` | [`TierName`](#tiername) | a tier. |
-
-#### Returns
-
-[`ExplainBaseline`](#explainbaseline)
-
-that tier's defaults as a baseline.
-
-#### Example
-
-```ts
-import { explainTier, library, tierBaseline } from "repo-contract/tiers"
-
-// What a library-tier config lacks before it can move up to strict.
-const explanation = explainTier(library(), tierBaseline("strict"))
-```
-
-***
-
-### tierChecks()
-
-```ts
-function tierChecks(name): readonly StrictCheckId[];
-```
-
-Lists the check ids a tier runs, the tiers below it first, in schedule order.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `name` | [`TierName`](#tiername) | the tier. |
-
-#### Returns
-
-readonly [`StrictCheckId`](#strictcheckid)[]
-
-every check the tier turns on, the checks of the tiers below it first, in schedule order.
-
-#### Throws
-
-when `name` is not one of [TIER\_NAMES](#tier_names).
-
-#### Example
-
-```ts
-import { tierChecks } from "repo-contract/tiers"
-
-tierChecks("basic") // ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
-```
-
-***
-
-### tierDefinition()
-
-```ts
-function tierDefinition(name): TierDefinition;
-```
-
-Each tier's own definition. A tier's full check list is its `adds` after every tier it extends.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `name` | [`TierName`](#tiername) | the tier. |
-
-#### Returns
-
-[`TierDefinition`](#tierdefinition)
-
-its definition.
-
-#### Throws
-
-when `name` is not one of [TIER\_NAMES](#tier_names).
-
-#### Example
-
-```ts
-import { tierDefinition } from "repo-contract/tiers"
-
-const { extends: below } = tierDefinition("app") // "basic"
-```
-
-***
-
-### tierSettings()
-
-```ts
-function tierSettings(name): TierSettings;
-```
-
-A tier's setting for a check it does not run is that preset's own default: what the preset
-judges when added by hand with no options.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `name` | [`TierName`](#tiername) | the tier. |
-
-#### Returns
-
-[`TierSettings`](#tiersettings)
-
-the tier's default settings.
-
-#### Throws
-
-when `name` is not one of [TIER\_NAMES](#tier_names).
-
-#### Example
-
-```ts
-import { tierSettings } from "repo-contract/tiers"
-
-const settings = tierSettings("library")
-console.log(settings)
-```
+Never throws; it only formats the explanation it is given.

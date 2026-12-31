@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Root benchmark orchestrator: runs each suite through the shared internal-package-contract benchmark
-// contract (under tsx, because the suites import repo-contract's own TypeScript source). Deliberately
-// NOT part of `npm run contract`; CI runs these in its `benchmark-pr` job instead.
+// contract (under tsx, because the suites import repo-contract's own TypeScript source). Measuring is
+// not part of `npm run contract`: CI measures in its `benchmark-pr` job. The contract's `benchmark-check`
+// runs `--check`, which loads each suite and validates its documentation and shape without measuring.
 
 import { execFileSync } from "node:child_process"
 import path from "node:path"
@@ -12,6 +13,7 @@ const repoRoot = path.resolve(benchmarksRoot, "..")
 const runSuite = path.join(
   repoRoot,
   "node_modules",
+  "@maverickcer",
   "internal-package-contract",
   "scripts",
   "benchmark",
@@ -22,6 +24,7 @@ const SUITES = [
   "performance-policy-evidence",
   "performance-api-contract",
   "performance-exceptions",
+  "performance-startup",
 ]
 const extra = process.argv.slice(2)
 

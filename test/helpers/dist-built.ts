@@ -4,30 +4,18 @@ import { fileURLToPath } from "node:url"
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 
-// The values CI tools use to mean "not CI"; anything else non-empty means CI.
-const NOT_CI = new Set(["", "0", "false"])
-
 /**
- * Whether `dist/` holds every file a suite imports or spawns. A local run without a build skips
- * the suite. In CI every job builds first, so a missing file is a broken job. The suite then
- * fails instead of passing with nothing run.
+ * Requires `dist/` to hold every file a suite imports or spawns. Call it in the describe body,
+ * so a missing build fails the file at collection, or in beforeEach or the test. Never call it
+ * in beforeAll: vitest reports the tests of a throwing beforeAll as skipped. A missing build
+ * always fails, locally and in CI, so a suite never passes with nothing run.
  * @param files - paths under `dist/`.
- * @param env - where `CI` is read; a test passes its own.
  * @param root - the package root; a test passes a scratch directory.
- * @returns whether every file exists.
- * @throws {Error} naming the missing files when `CI` is set.
+ * @throws {Error} naming the missing files and `npm run build`.
  */
-export function distBuilt(
-  files: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
-  root: string = packageRoot,
-): boolean {
+export function requireBuilt(files: readonly string[], root: string = packageRoot): void {
   const missing = files.filter((file) => !existsSync(path.join(root, "dist", file)))
-  if (missing.length === 0) return true
-  if (!NOT_CI.has(env.CI ?? "")) {
-    throw new Error(
-      `CI is set, but dist/ lacks ${missing.join(", ")}. Run npm run build before the tests.`,
-    )
+  if (missing.length > 0) {
+    throw new Error(`dist/ lacks ${missing.join(", ")}. Run npm run build before the tests.`)
   }
-  return false
 }

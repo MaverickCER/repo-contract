@@ -2,7 +2,10 @@ import { declaredAffectedKeys, foreignContractKey } from "./contract-namespace.j
 
 /** Facts about a repository, gathered by the caller; `diagnose` reads no file itself. */
 export interface DoctorSnapshot {
-  /** The root `.gitignore`'s content, or `undefined` if there is none. */
+  /**
+   * The root `.gitignore`'s content, or `undefined` if there is none.
+   * @defaultValue `undefined`: there is no `.gitignore`, so the cache rule is reported as missing
+   */
   readonly gitignore?: string | undefined
   /** Every vitest config file found, with its content. */
   readonly vitestConfigs: readonly { readonly path: string; readonly text: string }[]
@@ -12,13 +15,18 @@ export interface DoctorSnapshot {
   readonly hooksInstalled: boolean
   /** Source files that re-export with `export *`. */
   readonly starExportFiles: readonly string[]
-  /** The root package.json, parsed; `undefined` when it is missing or not valid JSON. */
+  /**
+   * The root package.json, parsed; `undefined` when it is missing or not valid JSON.
+   * @defaultValue `undefined`: the manifest is missing or not valid JSON, so no manifest rule applies
+   */
   readonly manifest?: unknown
 }
 
 /** A mechanical change a finding can be repaired with: text appended to a file. */
 export interface DoctorFix {
+  /** The repo-relative path of the file to append to. */
   readonly file: string
+  /** The text to add to the end of the file. */
   readonly append: string
 }
 
@@ -29,9 +37,13 @@ export type FindingSeverity = "warn" | "info"
 
 /** One thing worth changing, and how. */
 export interface DoctorFinding {
+  /** A stable identifier for the rule that raised the finding. */
   readonly id: string
+  /** How much the finding matters. */
   readonly severity: FindingSeverity
+  /** What is wrong, in one sentence. */
   readonly message: string
+  /** What to change. */
   readonly hint: string
   /** Present only when the repair is safe to apply without a human deciding anything. */
   readonly fix?: DoctorFix
@@ -43,13 +55,17 @@ export interface DoctorFinding {
 export interface DoctorReport {
   /** True when there is nothing to report. */
   readonly clean: boolean
+  /** The findings, warnings first, then by id. */
   readonly findings: readonly DoctorFinding[]
 }
 
 /** One file a set of fixes would change. */
 export interface PlannedChange {
+  /** The repo-relative path of the file. */
   readonly file: string
+  /** The current content, or `undefined` if the file does not exist. */
   readonly before: string | undefined
+  /** The content after the fixes are appended. */
   readonly after: string
 }
 
@@ -179,6 +195,8 @@ const starExports = (snapshot: DoctorSnapshot): DoctorFinding[] =>
  * })
  * for (const finding of report.findings) console.log(`${finding.severity} ${finding.id}: ${finding.hint}`)
  * ```
+ * @remarks
+ * Never throws; it only reads the snapshot it is given.
  */
 export function diagnose(snapshot: DoctorSnapshot): DoctorReport {
   // Rules run in id order, so within a severity the findings are in id order already.
@@ -213,6 +231,8 @@ export function diagnose(snapshot: DoctorSnapshot): DoctorReport {
  * const report = diagnose({ gitignore, vitestConfigs: [], workflows: [], hooksInstalled: true, starExportFiles: [] })
  * for (const change of planFixes(report.findings, { ".gitignore": gitignore })) console.log(change.file)
  * ```
+ * @remarks
+ * Never throws; it reads the findings and the file contents it is given and writes nothing.
  */
 export function planFixes(
   findings: readonly DoctorFinding[],

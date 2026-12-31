@@ -18,6 +18,9 @@ function report(overrides: Record<string, unknown> = {}): Record<string, unknown
   }
 }
 
+/** A well-formed entry; each malformed case below breaks one field of it. */
+const ASSERTION = { status: "failed", fullName: "t" }
+
 describe("evaluateVitestJsonPolicy", () => {
   it("fails with a fixed rationale when output is undefined", () => {
     const result = evaluateVitestJsonPolicy(undefined)
@@ -64,6 +67,94 @@ describe("evaluateVitestJsonPolicy", () => {
       })
     },
   )
+
+  it.each([
+    ["a suite is null", report({ numFailedTests: 1, numFailedTestSuites: 1, testResults: [null] })],
+    [
+      "a suite has no name",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [{ assertionResults: [] }],
+      }),
+    ],
+    [
+      "a suite's assertionResults is not a list",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [{ name: "s", assertionResults: {} }],
+      }),
+    ],
+    [
+      "an assertion is null",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [{ name: "s", assertionResults: [null] }],
+      }),
+    ],
+    [
+      "an assertion's fullName is a number",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [
+          {
+            name: "s",
+            assertionResults: [{ ...ASSERTION, fullName: 1 }],
+          },
+        ],
+      }),
+    ],
+    [
+      "an assertion has no status",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [
+          {
+            name: "s",
+            assertionResults: [{ ...ASSERTION, status: undefined }],
+          },
+        ],
+      }),
+    ],
+    [
+      "a failure message is a number",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [
+          {
+            name: "s",
+            assertionResults: [{ ...ASSERTION, failureMessages: [1] }],
+          },
+        ],
+      }),
+    ],
+    [
+      "a location line is text",
+      report({
+        numFailedTests: 1,
+        numFailedTestSuites: 1,
+        testResults: [
+          {
+            name: "s",
+            assertionResults: [{ ...ASSERTION, location: { line: "1", column: 1 } }],
+          },
+        ],
+      }),
+    ],
+    ["numFailedTests is missing", report({ numFailedTests: undefined, numFailedTestSuites: 1 })],
+    ["numTotalTests is text", report({ numTotalTests: "3", numPassedTests: 3 })],
+    ["numTotalTestSuites is missing", report({ numTotalTestSuites: undefined, numPassedTests: 3 })],
+  ])("fails with the invalid-report-data rationale (never throws) when %s", (_label, value) => {
+    expect(evaluateVitestJsonPolicy(output(value))).toEqual({
+      outcome: "fail",
+      rationale: "Vitest produced invalid JSON report data.",
+    })
+  })
 
   it("passes and reports the exact total counts when nothing failed", () => {
     const result = evaluateVitestJsonPolicy(
@@ -148,6 +239,37 @@ describe("evaluateVitestJsonPolicy", () => {
     expect(result.rationale).toBe(
       "Vitest reported 1 failing test(s) across 1 failing suite(s):\n- suite.test.ts: a failing test: boom",
     )
+  })
+
+  // Two tests can share a suite and full name (a RuleTester case, an it.each title). A judge
+  // keyed by that name could let a later pass hide the failure; this one walks every result.
+  it.each([
+    ["failed, then passed", ["failed", "passed"]],
+    ["passed, then failed", ["passed", "failed"]],
+  ] as const)("fails and names the failure when two tests share a name, %s", (_label, order) => {
+    const result = evaluateVitestJsonPolicy(
+      output(
+        report({
+          numFailedTests: 1,
+          numFailedTestSuites: 1,
+          testResults: [
+            {
+              name: "suite.test.ts",
+              assertionResults: order.map((status) =>
+                status === "failed"
+                  ? { status, fullName: "same name", failureMessages: ["boom"] }
+                  : { status, fullName: "same name" },
+              ),
+            },
+          ],
+        }),
+      ),
+    )
+    expect(result).toEqual({
+      outcome: "fail",
+      rationale:
+        "Vitest reported 1 failing test(s) across 1 failing suite(s):\n- suite.test.ts: same name: boom",
+    })
   })
 
   it("appends the exact :line:column location when the failed assertion has one", () => {

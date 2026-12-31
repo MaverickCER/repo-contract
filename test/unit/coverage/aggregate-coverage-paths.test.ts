@@ -10,7 +10,7 @@ import config from "../../../repo-contract.config.js"
  * Proves the shared-path contract for both consumers of the aggregate coverage artifact. The writer
  * (aggregateCoverage()) and the reader (the `crap` check's `run` command) must agree on the same
  * path. Both import it from one shared module rather than each restating a literal. See
- * specs/decisions/0005-independent-verification-boundaries-coverage-is-a-union.md.
+ * specs/tooling.md#test-boundaries-and-coverage.
  */
 
 let root: string

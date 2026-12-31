@@ -1,0 +1,43 @@
+{
+  "exceptions": [
+    {
+      "id": "managed-file:.github/workflows/dependency-advisories.yml",
+      "version": 2,
+      "justification": "The job stops after 10 minutes here; the standard's copy sets no limit. Nothing else differs.",
+      "path": ".github/workflows/dependency-advisories.yml",
+      "ruleBroken": "A managed workflow matches the standard's copy.",
+      "attempted": "The standard's copy as it is. Its job has no timeout-minutes, so GitHub's default of 360 minutes applies and this repository's test that every job has a limit fails.",
+      "constraint": "Every job on a runner here must set a limit (test/unit/ci/ci-jobs.test.ts).",
+      "whyPreferable": "A job that hangs is stopped within minutes, and the rule keeps covering every workflow.",
+      "residualRisk": "A later change to the standard's copy shows up as drift here, and has to be merged by hand.",
+      "revisitWhen": "The standard's copy sets its own limit: then take it and delete this record.",
+      "expires": ""
+    },
+    {
+      "id": "managed-file:.github/workflows/env-rotation.yml",
+      "version": 2,
+      "justification": "The job stops after 10 minutes here; the standard's copy sets no limit. Nothing else differs.",
+      "path": ".github/workflows/env-rotation.yml",
+      "ruleBroken": "A managed workflow matches the standard's copy.",
+      "attempted": "The standard's copy as it is. Its job has no timeout-minutes, so GitHub's default of 360 minutes applies and this repository's test that every job has a limit fails.",
+      "constraint": "Every job on a runner here must set a limit (test/unit/ci/ci-jobs.test.ts).",
+      "whyPreferable": "A job that hangs is stopped within minutes, and the rule keeps covering every workflow.",
+      "residualRisk": "A later change to the standard's copy shows up as drift here, and has to be merged by hand.",
+      "revisitWhen": "The standard's copy sets its own limit: then take it and delete this record.",
+      "expires": ""
+    },
+    {
+      "id": "managed-file:.github/workflows/scorecard.yml",
+      "version": 2,
+      "justification": "The job stops after 15 minutes here; the standard's copy sets no limit. Nothing else differs.",
+      "path": ".github/workflows/scorecard.yml",
+      "ruleBroken": "A managed workflow matches the standard's copy.",
+      "attempted": "The standard's copy as it is. Its job has no timeout-minutes, so GitHub's default of 360 minutes applies and this repository's test that every job has a limit fails.",
+      "constraint": "Every job on a runner here must set a limit (test/unit/ci/ci-jobs.test.ts).",
+      "whyPreferable": "A job that hangs is stopped within minutes, and the rule keeps covering every workflow.",
+      "residualRisk": "A later change to the standard's copy shows up as drift here, and has to be merged by hand.",
+      "revisitWhen": "The standard's copy sets its own limit: then take it and delete this record.",
+      "expires": ""
+    }
+  ]
+}

@@ -20,8 +20,9 @@ import libReport from "istanbul-lib-report"
 import reports from "istanbul-reports"
 import { mkdirSync, readFileSync } from "node:fs"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { AGGREGATE_COVERAGE_DIR } from "./aggregate-coverage-paths.mjs"
+import { getIsMain } from "./is-main.mjs"
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -77,7 +78,7 @@ export function aggregateCoverage(root = DEFAULT_ROOT) {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const { summaryPath } = aggregateCoverage()
   console.log(`[aggregate-coverage] wrote ${path.relative(DEFAULT_ROOT, summaryPath)}`)
 }

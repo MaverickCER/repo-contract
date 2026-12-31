@@ -23,7 +23,8 @@
 
 import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
+import { getIsMain } from "./is-main.mjs"
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -105,7 +106,7 @@ export function checkAdrStructure(root = DEFAULT_ROOT) {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const result = checkAdrStructure()
 
   if (!result.ok) {

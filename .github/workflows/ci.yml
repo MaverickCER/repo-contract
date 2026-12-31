@@ -20,6 +20,10 @@ permissions:
   contents: read
 
 jobs:
+  # Every job sets timeout-minutes at about 2.5 times its slowest recent run, so a hung job fails in
+  # minutes instead of holding a runner for GitHub's 6-hour default. `deploy` calls a reusable
+  # workflow, which sets its own job timeouts.
+  #
   # Runs first on every PR. When the PR's diff touches benchmarked code, it commits refreshed results
   # onto the PR branch. Every job that needs `verify` or `lint` checks out the branch's live head. So
   # `contract` validates this job's commit: one commit, one CI pass.
@@ -27,10 +31,10 @@ jobs:
   # It mirrors env-cap's and data-cap's `benchmark-pr` job with one difference. Those repositories
   # call internal-package-contract's reusable `benchmark-pr.yml`. That workflow hardcodes two
   # categories, `performance-runtime` and `performance-buildtime`, as directory names and labels.
-  # repo-contract has four categories (benchmarks/README.md says why). So this job runs the scripts
-  # the reusable workflow calls in a loop over the four categories. Those are
-  # `scripts/benchmark/render-summary.mjs` and `append-history.mjs`. The PR checkout needs no
-  # `npm run build` step. All four categories import source directly through `tsx`.
+  # repo-contract has five categories (benchmarks/README.md says why). So this job runs the scripts
+  # the reusable workflow calls in a loop over the five categories. Those are
+  # `scripts/benchmark/render-summary.mjs` and `append-history.mjs`. Four categories import source
+  # directly through `tsx`; the startup category measures `dist/`, so the job builds first.
   #
   # The guards below and the per-PR concurrency group match the reusable workflow's. The guards are
   # `github.actor != 'github-actions[bot]'` and same-repository PRs only. They stop a GITHUB_TOKEN
@@ -42,6 +46,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     concurrency:
       group: benchmarks-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -75,7 +80,7 @@ jobs:
         run: |
           mkdir -p /tmp/benchmark-previous /tmp/benchmark-release
           TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main 2>/dev/null || true)
-          for dir in performance-checks performance-policy-evidence performance-api-contract performance-exceptions; do
+          for dir in performance-checks performance-policy-evidence performance-api-contract performance-exceptions performance-startup; do
             git show "origin/main:benchmarks/${dir}/results.json" > "/tmp/benchmark-previous/${dir}.json" 2>/dev/null || echo '{}' > "/tmp/benchmark-previous/${dir}.json"
             if [ -n "$TAG" ]; then
               git show "${TAG}:benchmarks/${dir}/results.json" > "/tmp/benchmark-release/${dir}.json" 2>/dev/null || echo '{}' > "/tmp/benchmark-release/${dir}.json"
@@ -93,9 +98,9 @@ jobs:
           mkdir -p /tmp/benchmark-main
           git worktree add --detach /tmp/main-checkout origin/main
           (cd /tmp/main-checkout && npm ci --ignore-scripts && npm run build)
-          for dir in performance-checks performance-policy-evidence performance-api-contract performance-exceptions; do
+          for dir in performance-checks performance-policy-evidence performance-api-contract performance-exceptions performance-startup; do
             if [ -f "/tmp/main-checkout/benchmarks/${dir}/suite.mjs" ]; then
-              npx tsx node_modules/internal-package-contract/scripts/benchmark/run-suite.mjs \
+              npx tsx node_modules/@maverickcer/internal-package-contract/scripts/benchmark/run-suite.mjs \
                 "/tmp/main-checkout/benchmarks/${dir}/suite.mjs" --only end-to-end --typical-only \
                 --out "/tmp/benchmark-main/${dir}"
             else
@@ -103,6 +108,9 @@ jobs:
             fi
           done
           git worktree remove --force /tmp/main-checkout
+
+      # The startup suite measures dist/, so the PR's own build comes first.
+      - run: npm run build
 
       - run: npm run benchmark
 
@@ -118,6 +126,8 @@ jobs:
             benchmarks/performance-api-contract/BENCHMARKS.md
             benchmarks/performance-exceptions/results.json
             benchmarks/performance-exceptions/BENCHMARKS.md
+            benchmarks/performance-startup/results.json
+            benchmarks/performance-startup/BENCHMARKS.md
           retention-days: 14
 
       - name: Post or update the marker-tagged summary comment
@@ -127,7 +137,7 @@ jobs:
           # `--gate` fails this job, and so `required`, on a growth class worse than documented. It
           # also fails on an overhead ratio past the budget in benchmarks/budgets.mjs. The comment is
           # posted either way.
-          node node_modules/internal-package-contract/scripts/benchmark/render-summary.mjs \
+          node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/render-summary.mjs \
             --budgets benchmarks/budgets.mjs \
             --marker "<!-- repo-contract-benchmark-summary -->" \
             --gate \
@@ -135,6 +145,7 @@ jobs:
             --example "Policy & evidence (\`benchmarks/performance-policy-evidence\`)|/tmp/benchmark-previous/performance-policy-evidence.json|benchmarks/performance-policy-evidence/results.json|benchmarks/history/policy-evidence.json|/tmp/benchmark-release/performance-policy-evidence.json|/tmp/benchmark-main/performance-policy-evidence/results.json" \
             --example "API contract (\`benchmarks/performance-api-contract\`)|/tmp/benchmark-previous/performance-api-contract.json|benchmarks/performance-api-contract/results.json|benchmarks/history/api-contract.json|/tmp/benchmark-release/performance-api-contract.json|/tmp/benchmark-main/performance-api-contract/results.json" \
             --example "Exception helpers (\`benchmarks/performance-exceptions\`)|/tmp/benchmark-previous/performance-exceptions.json|benchmarks/performance-exceptions/results.json|benchmarks/history/exceptions.json|/tmp/benchmark-release/performance-exceptions.json|/tmp/benchmark-main/performance-exceptions/results.json" \
+            --example "Startup (\`benchmarks/performance-startup\`)|/tmp/benchmark-previous/performance-startup.json|benchmarks/performance-startup/results.json|benchmarks/history/startup.json|/tmp/benchmark-release/performance-startup.json|/tmp/benchmark-main/performance-startup/results.json" \
             > /tmp/summary.md || GATE_FAILED=1
           PR="${{ github.event.pull_request.number }}"
           MARKER="<!-- repo-contract-benchmark-summary -->"
@@ -173,14 +184,16 @@ jobs:
             exit 0
           fi
 
-          node node_modules/internal-package-contract/scripts/benchmark/append-history.mjs \
+          node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/append-history.mjs \
             benchmarks/performance-checks/results.json benchmarks/history/checks.json
-          node node_modules/internal-package-contract/scripts/benchmark/append-history.mjs \
+          node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/append-history.mjs \
             benchmarks/performance-policy-evidence/results.json benchmarks/history/policy-evidence.json
-          node node_modules/internal-package-contract/scripts/benchmark/append-history.mjs \
+          node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/append-history.mjs \
             benchmarks/performance-api-contract/results.json benchmarks/history/api-contract.json
-          node node_modules/internal-package-contract/scripts/benchmark/append-history.mjs \
+          node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/append-history.mjs \
             benchmarks/performance-exceptions/results.json benchmarks/history/exceptions.json
+          node node_modules/@maverickcer/internal-package-contract/scripts/benchmark/append-history.mjs \
+            benchmarks/performance-startup/results.json benchmarks/history/startup.json
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -189,7 +202,9 @@ jobs:
             benchmarks/performance-policy-evidence/results.json benchmarks/performance-policy-evidence/BENCHMARKS.md \
             benchmarks/performance-api-contract/results.json benchmarks/performance-api-contract/BENCHMARKS.md \
             benchmarks/performance-exceptions/results.json benchmarks/performance-exceptions/BENCHMARKS.md \
-            benchmarks/history/checks.json benchmarks/history/policy-evidence.json benchmarks/history/api-contract.json benchmarks/history/exceptions.json
+            benchmarks/performance-startup/results.json benchmarks/performance-startup/BENCHMARKS.md \
+            benchmarks/history/checks.json benchmarks/history/policy-evidence.json benchmarks/history/api-contract.json benchmarks/history/exceptions.json \
+            benchmarks/history/startup.json
           if git diff --cached --quiet; then
             echo "Freshly measured results match what's already committed -- nothing to push."
             exit 0
@@ -219,6 +234,7 @@ jobs:
     # passing.
     if: always() && (needs.benchmark-pr.result == 'success' || needs.benchmark-pr.result == 'skipped')
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -279,6 +295,7 @@ jobs:
     # Same reasoning as `verify`'s own identical condition above.
     if: always() && (needs.benchmark-pr.result == 'success' || needs.benchmark-pr.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -315,43 +332,9 @@ jobs:
       # `contract` enforces the same budgets.
       - run: npm run size
 
-  # Bun and Deno consume the packed tarball (see
-  # specs/decisions/0003-cross-platform-command-execution-and-process-cleanup.md). One OS and one Node
-  # version are enough: neither runtime invokes Node. The test/e2e/consumer-install-{bun,deno}.test.ts
-  # suites skip when their runtime is not on PATH. This job installs both through their official setup
-  # actions and sets REPO_CONTRACT_REQUIRED_RUNTIMES, so a missing runtime fails the job.
-  runtime-compat:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job here pushes, so nothing needs the checkout's stored token.
-          # Do not leave it in `.git/config` for later steps.
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          # Same Node line as `verify` and `contract`. This job runs the repo's own test harness
-          # (vitest). So it belongs on the verification-toolchain Node version, not the published
-          # floor.
-          node-version: 24.x
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: latest
-
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: v2.x
-
-      - run: npm ci
-      - run: npm run build
-      - run: npx node scripts/run-test-category.mjs e2e
-        env:
-          REPO_CONTRACT_REQUIRED_RUNTIMES: bun,deno
-
   verify-current:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # A canary, not a required gate. It runs the newest Node line, ahead of the .nvmrc line (24.x
     # above). So an incompatibility shows before that version is adopted. A new Node line often fails
     # here because a devDependency does not support it yet. This package cannot control that.
@@ -386,6 +369,7 @@ jobs:
     # in `verify`'s ancestry would skip this job even when `verify` passed. Same fix as `contract`.
     if: always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped') && (needs.benchmark-pr.result == 'success' || needs.benchmark-pr.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -415,7 +399,9 @@ jobs:
           if-no-files-found: error
 
   # Proves the Node floor as a consumer meets it. It installs the packed tarball into a scratch
-  # project on each Node version `engines.node` promises, and exercises every entry point. It never
+  # project on the exact floor `engines.node` names (22.0.0) and on the newest release of that
+  # major, and exercises every entry point. test/unit/ci/node-floor.test.ts keeps the floor in the
+  # matrix. It never
   # runs `npm ci`, the build or the test harness. So a devDependency that needs a newer Node cannot
   # affect it. See scripts/smoke-consumer.mjs.
   published-floor:
@@ -425,10 +411,11 @@ jobs:
     # Same transitive-skip reasoning as `package-build`'s own identical-shaped condition above.
     if: always() && (needs.package-build.result == 'success' || needs.package-build.result == 'skipped') && (needs.benchmark-pr.result == 'success' || needs.benchmark-pr.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        node-version: [22.x]
+        node-version: [22.0.0, 22.x]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -458,6 +445,7 @@ jobs:
   # compares the exit code and the output lines its README shows. It fails when one no longer matches.
   examples:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -476,6 +464,7 @@ jobs:
   # proves. Yarn Plug'n'Play and pnpm without hoisting are documented as unsupported.
   package-managers:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -490,12 +479,51 @@ jobs:
       - run: npm run build
       - run: npm run package-managers
 
+  # Bun and Deno smoke-test the packed tarball's core: both entry points and the `./presets`, `./helpers`,
+  # `./affected` and `./metrics` exports, and the CLI's --version and --help (specs/execution.md#runtimes).
+  # One OS and one Node version are enough: neither runtime invokes Node.
+  # The test/e2e/consumer-install-{bun,deno}.test.ts suites run only in vitest.runtimes.config.ts
+  # (`npm run test:runtimes`). This job installs both runtimes through their official setup actions; a
+  # missing runtime fails the suite by name, never skips.
+  runtime-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No job here pushes, so nothing needs the checkout's stored token.
+          # Do not leave it in `.git/config` for later steps.
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # Same Node line as `verify` and `contract`. This job runs the repo's own test harness
+          # (vitest). So it belongs on the verification-toolchain Node version, not the published
+          # floor.
+          node-version: 24.x
+
+      # Exact runtime versions, the ones the local gate runs test:runtimes on, so CI and the local gate test the same
+      # Bun and Deno. Both are their project's current stable release (GitHub releases bun-v1.5.0 and v2.9.10).
+      # Moving a pin is a reviewed change; test/unit/ci/runtime-pins.test.ts refuses a floating version.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.10
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:runtimes
+
   # The development toolchain stays on TypeScript 6. The reason: typescript-eslint, typedoc and API
   # Extractor cannot load the TypeScript 7 compiler API. So TypeScript 7 gets its own job, and the
   # source must type-check under it. `npx -p` supplies the 7 binary. Type imports still resolve
   # against the repository's own `typescript`.
   typescript-7:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -520,6 +548,7 @@ jobs:
     # Same transitive-skip reasoning as `package-build`'s own identical-shaped condition above.
     if: always() && (needs.package-build.result == 'success' || needs.package-build.result == 'skipped') && (needs.benchmark-pr.result == 'success' || needs.benchmark-pr.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -556,10 +585,13 @@ jobs:
     # failure blocks the merge through `contract` as well as through `required`.
     if: always()
     runs-on: ubuntu-latest
+    # Cold mutation testing takes most of this job, and its time grows with the number of mutants.
+    timeout-minutes: 180
     permissions:
       contents: read
-      # The code-scanning check reads the repository's open alerts.
-      security-events: read
+      # The code-scanning check reads the repository's open alerts, and the verdict's SARIF is uploaded
+      # there. GitHub gives a pull request from a fork a read-only token whatever this grants.
+      security-events: write
     steps:
       - name: benchmark-pr, verify and lint passed
         if: needs.verify.result != 'success' || needs.lint.result != 'success' || (needs.benchmark-pr.result != 'success' && needs.benchmark-pr.result != 'skipped')
@@ -607,14 +639,39 @@ jobs:
           # SOCKET_SECURITY_API_KEY.
           SOCKET_SECURITY_API_KEY: ${{ secrets.SOCKET_SECURITY_API_KEY }}
           GH_TOKEN: ${{ github.token }}
+          # The verdict as SARIF, for the upload below. /reports is ignored, so the clean-tree check passes.
+          REPO_CONTRACT_SARIF: reports/contract.sarif
+
+      # Each failing or warning check, and each waived finding as a suppressed result, shows in code scanning.
+      # Runs when the contract failed too, which is when the results matter. Skipped when no file was
+      # written, and on a fork's pull request, whose read-only token cannot upload.
+      - name: Upload the contract verdict to code scanning
+        if: >-
+          ${{ !cancelled() && hashFiles('reports/contract.sarif') != '' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          sarif_file: reports/contract.sarif
+          category: repo-contract
+
+      # The run's whole Markdown summary. The step summary is capped below GitHub's 1 MiB limit and
+      # points here when it was shortened.
+      - name: Upload the contract summary
+        if: ${{ !cancelled() && hashFiles('reports/contract-summary.md') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contract-summary
+          path: reports/contract-summary.md
+          retention-days: 7
+          if-no-files-found: ignore
 
       # A contract run can write. `format` and `lint` auto-fix, and `suppression-governance`
       # reconciles `.repo-contract/exceptions/*.json`. It adds a blank stub for a new disable
       # directive and flags a record whose directive moved. On a governed tree the run writes nothing.
       # CI starts from a clean checkout. So any change after the run means an ungoverned finding, an
       # unformatted file or an uncommitted stub. That fails the job
-      # (specs/decisions/0013-reusable-exception-policy-helper.md, "review surface" amendment,
-      # invariant 8).
+      # (specs/exceptions.md#the-registry-is-the-review-surface).
       #
       # docs/OpenSSF-Scorecard.md is excluded on purpose. Its generator (render-markdown.ts) stamps a
       # fresh `_Generated <timestamp>_` line on every run. So no local run and commit can make it
@@ -667,6 +724,7 @@ jobs:
     # pattern.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && always() && needs.contract.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -684,7 +742,13 @@ jobs:
       # share of mutants detected. Every package uses this tool, here on this repository's aggregated
       # coverage summary.
       - run: npx --no-install internal-package-contract tool badges --coverage coverage/aggregate/coverage-summary.json --no-size
-      - run: node node_modules/internal-package-contract/scripts/run-mutation-badge.mjs
+      - run: node node_modules/@maverickcer/internal-package-contract/scripts/run-mutation-badge.mjs
+
+      # One page per error code, at the link every error's `docs` field carries:
+      # maverickcer.github.io/repo-contract/errors/REPO_CONTRACT.<CODE>/. Built from errors/catalog.json and
+      # src/errors.ts on every deploy and never committed. The script checks what it wrote: one page per code
+      # plus an index, each English with one h1, one main landmark and no script.
+      - run: node scripts/render-error-catalog.mjs --pages docs
 
       # Generated on every deploy and never committed, like docs/api/. The benchmark engine of
       # internal-package-contract builds this chart page from the committed benchmarks/history/*.json
@@ -707,6 +771,7 @@ jobs:
             docs/mutation.json
             docs/OpenSSF-Scorecard.md
             docs/benchmarks/index.html
+            docs/errors/
           retention-days: 1
           if-no-files-found: error
 
@@ -714,8 +779,8 @@ jobs:
   # actions/deploy-pages flow env-cap and data-cap use. `badges-script` stays empty: the badges need
   # the mutation report `contract` produced. So `pages-content` builds them, and
   # `content-artifact-name` hands that content over. The shared workflow runs `docs:api` (TypeDoc) to
-  # generate docs/api/ on every deploy. See RELEASING.md's "GitHub Pages" section and the amendment to
-  # specs/decisions/0008-self-hosting-tool-and-dependency-choices.md.
+  # generate docs/api/ on every deploy. See RELEASING.md's "GitHub Pages" section and
+  # specs/tooling.md#api-reference-and-baselines.
   deploy:
     needs: pages-content
     # Same transitive-skip reasoning as `pages-content`'s own identical-shaped condition above.
@@ -724,7 +789,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: MaverickCER/internal-package-contract/.github/workflows/deploy-pages-typedoc.yml@76d1b66571db3c0970869106b3e8ac96b3cf017a # v0.21.0
+    uses: MaverickCER/internal-package-contract/.github/workflows/deploy-pages-typedoc.yml@c8f07c0b57204426351c7cad32be474bde6118a3 # v0.22.0
     with:
       docs-script: docs:api
       content-artifact-name: pages-content
@@ -740,7 +805,6 @@ jobs:
       - benchmark-pr
       - verify
       - lint
-      - runtime-compat
       - package-build
       - published-floor
       - typescript-7
@@ -748,8 +812,10 @@ jobs:
       - examples
       - contract
       - package-managers
+      - runtime-compat
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every gate job succeeded
         env:
@@ -763,12 +829,13 @@ jobs:
             process.exit(1);
           }"
 
-  # A backstop for squash merges (specs/decisions/0009-conventional-commits-versioning-and-local-gates.md).
+  # A backstop for squash merges (specs/tooling.md).
   # The merge-commit and rebase policy keeps every commit conforming. If a squash slips through, the PR
   # title is still a valid Conventional Commit.
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       pull-requests: read
     steps:

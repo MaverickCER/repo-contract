@@ -24,6 +24,19 @@ export type PresetName =
   | "crap"
   | "mutation"
   | "npmScript"
+  | "lockfile"
+  | "engines"
+  | "codeowners"
+  | "changeset"
+  | "command"
+  | "editorconfig"
+  | "cspell"
+  | "githubActions"
+  | "adrGovernance"
+  | "securityNetwork"
+  | "suppressionGovernance"
+  | "openssfScorecard"
+  | "size"
 
 export declare const DIST_OUTPUT: "dist/"
 
@@ -37,12 +50,18 @@ export declare const NPM_LOCKFILE: "npm lockfile"
 
 export declare const NPM_SCRIPT: "npm script"
 
+export declare const OPT_IN: "opt-in"
+
 /** A preset's npm package, or several when it needs them all, as `mutation` does. */
 export declare const PRESET_DEPENDENCIES: Readonly<
   Record<PresetName, string | readonly string[] | null>
 >
 
-export declare const FACTORY_PRESETS: ReadonlySet<PresetName>
+/** The factory `repo-contract/presets` exports for a preset id: `deadCode` -> `createDeadCodeCheck`. */
+export declare function getPresetFactoryName(preset: string): string
+
+/** The factory `repo-contract/tiers` exports for a tier: `strict` -> `createStrictTier`. */
+export declare function getTierFactoryName(tier: string): string
 
 export interface SkippedPreset {
   readonly preset: PresetName
@@ -90,3 +109,25 @@ export declare function missingTierTools(
     readonly devDependencies?: Readonly<Record<string, string>>
   },
 ): readonly MissingTierTool[]
+
+export type PackageManager = "npm" | "pnpm" | "yarn"
+
+export declare const TESTED_RANGES: Readonly<Record<string, string>>
+
+export declare const TOOL_CONFIG_PACKAGES: Readonly<Record<string, readonly string[]>>
+
+export declare function installSpecs(names: readonly string[]): string[]
+
+export declare function packageManagerFor(exists: (file: string) => boolean): PackageManager
+
+/** The notice `init` prints when the only lockfile is one it does not support, or `undefined`. */
+export declare function unsupportedLockfileNotice(
+  exists: (file: string) => boolean,
+): string | undefined
+
+export declare function installCommand(
+  manager: PackageManager,
+  specs: readonly string[],
+): { command: string; args: string[] }
+
+export declare function runCommandFor(manager: PackageManager): string

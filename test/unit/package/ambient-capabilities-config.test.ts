@@ -11,7 +11,7 @@ const manifest = JSON.parse(
   readFileSync(path.resolve(__dirname, "../../../package.json"), "utf8"),
 ) as Manifest
 
-// specs/decisions/0011-*.md (2026-11-01 amendment): the library bundles must never reach a process
+// specs/capabilities.md#the-library-bundles-and-the-entry-point: the library bundles must never reach a process
 // spawner or the environment, and only the `bin` entry point may. AmbientCapabilities enforces only
 // the capabilities written here, so leaving them out silently disables the check for them.
 describe("package.json ambientCapabilities", () => {

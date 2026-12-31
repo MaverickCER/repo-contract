@@ -1,7 +1,7 @@
 # tool-config/stryker
 
 A Stryker config that mutates the source directory minus the exclude list, with the settings the
-`mutation` preset expects. Incremental mode is off: the preset judges full, cold runs.
+`createMutationCheck()` preset expects. Incremental mode is off: the preset judges full, cold runs.
 
 ## Interfaces
 
@@ -18,11 +18,15 @@ copies, as Stryker's options type takes.
 readonly concurrency: number;
 ```
 
+How many mutants run at once.
+
 ##### coverageAnalysis
 
 ```ts
 readonly coverageAnalysis: "perTest";
 ```
+
+How coverage picks the tests for a mutant; always `"perTest"`.
 
 ##### dryRunTimeoutMinutes
 
@@ -38,11 +42,15 @@ readonly dryRunTimeoutMinutes: number;
 readonly ignoreStatic: boolean;
 ```
 
+Whether static mutants are skipped; always `true` from `createStrykerConfig`.
+
 ##### incremental
 
 ```ts
 readonly incremental: false;
 ```
+
+Whether Stryker reuses an earlier run; always `false`.
 
 ##### jsonReporter
 
@@ -51,6 +59,8 @@ readonly jsonReporter: {
   fileName: string;
 };
 ```
+
+Where the JSON report goes; the presets read `reports/mutation/mutation.json`.
 
 ###### fileName
 
@@ -64,11 +74,15 @@ readonly fileName: string;
 readonly mutate: string[];
 ```
 
+Globs of the files to mutate: the source glob, then the negated excludes.
+
 ##### reporters
 
 ```ts
 readonly reporters: string[];
 ```
+
+The reporters Stryker runs: `json`, `progress` and `clear-text`.
 
 ##### tempDirName
 
@@ -76,11 +90,15 @@ readonly reporters: string[];
 readonly tempDirName: string;
 ```
 
+The directory Stryker works in; `.stryker-tmp`.
+
 ##### testRunner
 
 ```ts
 readonly testRunner: "vitest";
 ```
+
+The test runner; always `"vitest"`.
 
 ##### timeoutMS
 
@@ -88,11 +106,13 @@ readonly testRunner: "vitest";
 readonly timeoutMS: number;
 ```
 
+The per-mutant timeout, in milliseconds.
+
 ***
 
 ### StrykerConfigOptions
 
-Options for [strykerConfig](#strykerconfig).
+Options for [createStrykerConfig](#createstrykerconfig).
 
 #### Extends
 
@@ -106,7 +126,11 @@ Options for [strykerConfig](#strykerconfig).
 readonly concurrency?: number;
 ```
 
-Defaults to `4`.
+How many mutants Stryker tests at once.
+
+###### Default Value
+
+`4`
 
 ##### exclude?
 
@@ -147,14 +171,18 @@ The source directory. Defaults to `"src"`.
 readonly timeoutMS?: number;
 ```
 
-Per-mutant timeout, in milliseconds. Defaults to `20000`.
+Per-mutant timeout, in milliseconds.
+
+###### Default Value
+
+`20000`
 
 ## Functions
 
-### strykerConfig()
+### createStrykerConfig()
 
 ```ts
-function strykerConfig(options?): StrykerConfigFragment;
+function createStrykerConfig(options?): StrykerConfigFragment;
 ```
 
 **`Beta`**
@@ -182,7 +210,7 @@ when `concurrency` or `timeoutMS` is not a positive whole number.
 
 ```ts
 // stryker.config.mjs
-import { strykerConfig } from "repo-contract/config/stryker"
+import { createStrykerConfig } from "repo-contract/config/stryker"
 
-export default { ...strykerConfig({ concurrency: 4 }), thresholds: { break: 80 } }
+export default { ...createStrykerConfig({ concurrency: 4 }), thresholds: { break: 80 } }
 ```

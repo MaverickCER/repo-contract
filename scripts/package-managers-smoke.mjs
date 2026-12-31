@@ -3,8 +3,13 @@
 // and resolves under npm, pnpm, Yarn 1 and Yarn Berry (node-modules linker). Nothing else about
 // those managers is claimed. Yarn Plug'n'Play and pnpm without hoisting are not covered.
 //
-// Usage: node scripts/package-managers-smoke.mjs [npm|pnpm|yarn1|yarn-berry ...]
+// Usage: node scripts/package-managers-smoke.mjs [--latest] [npm|pnpm|yarn1|yarn-berry ...]
 // Needs: the package built (`npm run build`), `corepack` (ships with Node), network access to the registry.
+//
+// The gate installs with the exact versions in PINNED, so a new pnpm or Yarn release cannot turn a pull request red
+// on its own; bump them with each dependency refresh. `--latest` uses each manager's newest release instead: the
+// scheduled package-managers-latest workflow runs it, so a break in a new release shows up as a failed scheduled run,
+// never as a red CI badge.
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -13,8 +18,18 @@ import path from "node:path"
 const root = process.cwd()
 const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))
 const name = manifest.name
-const managers =
-  process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["npm", "pnpm", "yarn1", "yarn-berry"]
+const args = process.argv.slice(2)
+const latest = args.includes("--latest")
+const named = args.filter((arg) => arg !== "--latest")
+const managers = named.length > 0 ? named : ["npm", "pnpm", "yarn1", "yarn-berry"]
+
+/** The exact versions the gate installs through corepack. Bump them with each dependency refresh. */
+const PINNED = Object.freeze({ pnpm: "12.31.0", yarn1: "1.22.22", yarnBerry: "4.19.0" })
+
+/** The newest release of each manager, for `--latest`. */
+const LATEST = Object.freeze({ pnpm: "latest", yarn1: "1", yarnBerry: "stable" })
+
+const versions = latest ? LATEST : PINNED
 
 /** Every subpath export that resolves to JavaScript (schemas and package.json are data and are not imported here). */
 const entries = Object.entries(manifest.exports ?? {}).filter(
@@ -88,16 +103,28 @@ try {
           dir,
         )
       } else if (manager === "pnpm") {
-        run("corepack", ["pnpm@latest", "add", "--ignore-scripts", tarball, ...peers], dir)
+        run(
+          "corepack",
+          [`pnpm@${versions.pnpm}`, "add", "--ignore-scripts", tarball, ...peers],
+          dir,
+        )
       } else if (manager === "yarn1") {
-        run("corepack", ["yarn@1", "add", "--ignore-scripts", `file:${tarball}`, ...peers], dir)
+        run(
+          "corepack",
+          [`yarn@${versions.yarn1}`, "add", "--ignore-scripts", `file:${tarball}`, ...peers],
+          dir,
+        )
       } else if (manager === "yarn-berry") {
         writeFileSync(
           path.join(dir, ".yarnrc.yml"),
           "nodeLinker: node-modules\nenableScripts: false\n",
         )
         writeFileSync(path.join(dir, "yarn.lock"), "")
-        run("corepack", ["yarn@stable", "add", `${name}@file:${tarball}`, ...peers], dir)
+        run(
+          "corepack",
+          [`yarn@${versions.yarnBerry}`, "add", `${name}@file:${tarball}`, ...peers],
+          dir,
+        )
       } else {
         throw new Error(`unknown package manager ${manager}`)
       }

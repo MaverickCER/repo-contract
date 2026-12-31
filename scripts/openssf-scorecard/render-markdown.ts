@@ -1,4 +1,4 @@
-import { compareWithOfficial, notEvaluatedChecks, type OfficialScorecard } from "./official.js"
+import { compareWithOfficial, listNotEvaluatedChecks, type OfficialScorecard } from "./official.js"
 import type { ScorecardCheckResult, ScorecardProvenance } from "./types.js"
 
 /**
@@ -21,7 +21,7 @@ function scoreCell(score: number | "not-applicable"): string {
  * @param weightsUnavailableReason - Set only when checks were evaluated but the live weight fetch failed.
  * @returns The bullet's full text, without its leading `- **Weighted score:**` prefix's Markdown bolding (included here).
  */
-function weightedScoreLine(
+function renderWeightedScoreLine(
   weightedAverage: number | undefined,
   weightsUnavailableReason: string | undefined,
 ): string {
@@ -46,7 +46,7 @@ function weightedScoreLine(
  * @param weights - The per-check weight table used for this run's weighted score (`undefined` if the live fetch failed entirely, or a specific check's name was missing from it: both fall back to a weight of `1`; see `computeWeightedAverage`'s doc comment).
  * @returns `"--"` for a `"not-applicable"` result (excluded from the aggregate entirely, so it has no weight to show), else the weight used.
  */
-function weightCell(
+function renderWeightCell(
   result: ScorecardCheckResult,
   weights: Readonly<Record<string, number>> | undefined,
 ): string {
@@ -86,7 +86,7 @@ const NOT_EVALUATED_REASONS: Readonly<Record<string, string>> = {
  * @param score - An official score: 0-10, or -1 when Scorecard could not score the check.
  * @returns `"N/A"` for -1, else `"<score>/10"`.
  */
-function officialCell(score: number): string {
+function renderOfficialCell(score: number): string {
   return score < 0 ? "N/A" : `${String(score)}/10`
 }
 
@@ -94,7 +94,7 @@ function officialCell(score: number): string {
  * @param text - Free text for one Markdown table cell.
  * @returns The text with backslashes, pipes and newlines escaped.
  */
-function cell(text: string): string {
+function renderCell(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ")
 }
 
@@ -102,7 +102,7 @@ function cell(text: string): string {
  * @param text - A reason, with or without a closing full stop.
  * @returns The text ending in exactly one full stop.
  */
-function sentence(text: string): string {
+function formatSentence(text: string): string {
   return text.endsWith(".") ? text : `${text}.`
 }
 
@@ -115,7 +115,7 @@ function sentence(text: string): string {
  * @param unavailableReason - Why it was not, if it was not.
  * @returns The section's lines.
  */
-function officialSection(
+function renderOfficialSection(
   repo: string,
   results: readonly ScorecardCheckResult[],
   official: OfficialScorecard | undefined,
@@ -147,7 +147,7 @@ function officialSection(
     if (row.official === undefined) continue
     const mine = row.local === undefined ? "not evaluated" : scoreCell(row.local.score)
     lines.push(
-      `| ${row.name} | ${officialCell(row.official.score)} | ${mine} | ${cell(row.official.reason)} |`,
+      `| ${row.name} | ${renderOfficialCell(row.official.score)} | ${mine} | ${renderCell(row.official.reason)} |`,
     )
   }
   lines.push("", "## Where the two differ", "")
@@ -158,7 +158,7 @@ function officialSection(
   for (const row of differing) {
     if (row.official === undefined || row.local === undefined) continue
     lines.push(
-      `- **${row.name}:** official ${officialCell(row.official.score)}, this evaluation ${scoreCell(row.local.score)}. Official: ${sentence(row.official.reason)} This evaluation: ${sentence(row.local.reason)}`,
+      `- **${row.name}:** official ${renderOfficialCell(row.official.score)}, this evaluation ${scoreCell(row.local.score)}. Official: ${formatSentence(row.official.reason)} This evaluation: ${formatSentence(row.local.reason)}`,
     )
   }
   lines.push("")
@@ -177,7 +177,7 @@ function officialSection(
  * @param input.generatedAt - ISO 8601 timestamp of this render.
  * @param input.results - Every sub-check's result, in display order.
  * @param input.weightedAverage - `Σ(score_i × weight_i) / Σ(weight_i)` over every evaluated (non-`"not-applicable"`) sub-check, or `undefined` when nothing could be evaluated (see the caller's "every sub-check not-applicable" warn path).
- * @param input.weights - The per-check weight table used to compute `weightedAverage` (`fetchScorecardWeights`'s `.value.weights`, or `undefined` if that live fetch failed): rendered per-row via `weightCell` so the score is reconstructable from this document alone.
+ * @param input.weights - The per-check weight table used to compute `weightedAverage` (`fetchScorecardWeights`'s `.value.weights`, or `undefined` if that live fetch failed): rendered per-row via `renderWeightCell` so the score is reconstructable from this document alone.
  * @param input.weightsUnavailableReason - Set when the live fetch of ossf/scorecard's weight table failed, so `weightedAverage` fell back to equal weighting across evaluated checks: `undefined` when the live weights were used.
  * @param input.provenance - When, against what commit, and by which version of this evaluator, this document was produced.
  * @param input.official - The published OpenSSF Scorecard result, when it was fetched.
@@ -212,12 +212,14 @@ export function renderScorecardMarkdown(input: {
   lines.push(
     "> **Informational evidence, not a certification.** The official result below is OpenSSF Scorecard's own published evaluation of `" +
       repo +
-      "`. The rest of this document is `repo-contract`'s own evaluation, informed by [OpenSSF Scorecard's published check methodology](https://github.com/ossf/scorecard/blob/main/docs/checks.md) (Apache-2.0); it is **not** a run of the upstream `scorecard` binary and does not claim numeric parity with it. Neither is an OpenSSF certification. Every local score traces to a cited piece of evidence (a file, a GitHub API field, or another check's result from the same run) gathered by [`scripts/openssf-scorecard/`](../scripts/openssf-scorecard/) during `npm run contract`.",
+      "`. The rest of this document is `repo-contract`'s own evaluation, informed by [OpenSSF Scorecard's published check methodology](https://github.com/ossf/scorecard/blob/main/docs/checks.md) (Apache-2.0); it is **not** a run of the upstream `scorecard` binary and does not claim numeric parity with it. Neither is an OpenSSF certification. Every local score traces to a cited piece of evidence (a file, a GitHub API field, or another check's result from the same run) gathered by [`scripts/openssf-scorecard/`](https://github.com/" +
+      repo +
+      "/tree/HEAD/scripts/openssf-scorecard) during `npm run contract`.",
   )
   lines.push("")
   lines.push(`_Generated ${generatedAt} against \`${repo}\`._`)
   lines.push("")
-  lines.push(...officialSection(repo, results, official, officialUnavailableReason))
+  lines.push(...renderOfficialSection(repo, results, official, officialUnavailableReason))
   lines.push("## Provenance of this evaluation")
   lines.push("")
   lines.push(`- **Date:** ${provenance.date}`)
@@ -225,7 +227,7 @@ export function renderScorecardMarkdown(input: {
   lines.push(
     `- **Evaluator version:** \`repo-contract@${provenance.scorecard.version}\` @ \`${provenance.scorecard.commit}\` (this is repo-contract's own evaluator version, **not** the upstream \`scorecard\` binary's; this document was never produced by running that binary).`,
   )
-  lines.push(weightedScoreLine(weightedAverage, weightsUnavailableReason))
+  lines.push(renderWeightedScoreLine(weightedAverage, weightsUnavailableReason))
   lines.push("")
   lines.push("## Checks")
   lines.push("")
@@ -239,7 +241,7 @@ export function renderScorecardMarkdown(input: {
       .replace(/\|/g, "\\|")
       .replace(/\n/g, " ")
     lines.push(
-      `| ${result.name} | ${scoreCell(result.score)} | ${weightCell(result, weights)} | ${escapedReason} |`,
+      `| ${result.name} | ${scoreCell(result.score)} | ${renderWeightCell(result, weights)} | ${escapedReason} |`,
     )
   }
   lines.push("")
@@ -256,7 +258,7 @@ export function renderScorecardMarkdown(input: {
     }
   }
 
-  const notEvaluated = notEvaluatedChecks(results)
+  const notEvaluated = listNotEvaluatedChecks(results)
   if (notEvaluated.length > 0) {
     lines.push("## Checks not evaluated")
     lines.push("")
@@ -268,5 +270,7 @@ export function renderScorecardMarkdown(input: {
     lines.push("")
   }
 
+  lines.push("Next: [Security policy](../SECURITY.md)")
+  lines.push("")
   return lines.join("\n")
 }

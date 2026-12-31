@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { defineRepoContract, runRepoContract } from "../../src/index.js"
-import { securityDeps } from "../../src/presets/security-deps.js"
+import { createSecurityDepsCheck } from "../../src/presets/security-deps.js"
 
 /**
  * A policy judges what its tool printed, so nothing may rewrite it on the way. These run through
@@ -62,7 +62,7 @@ describe("what a policy receives", () => {
         metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1 } },
       })
       const file = path.join(dir, `security-deps-${String(registry)}.json`)
-      const preset = securityDeps(registry ? { registry: file } : {})
+      const preset = createSecurityDepsCheck(registry ? { registry: file } : {})
       const result = await runRepoContract(
         defineRepoContract({
           spawn,
@@ -82,7 +82,7 @@ describe("what a policy receives", () => {
       defineRepoContract({
         spawn,
         env: { PATH: process.env.PATH },
-        checks: { deps: { ...securityDeps(), run: printing(report, 1) } },
+        checks: { deps: { ...createSecurityDepsCheck(), run: printing(report, 1) } },
       }),
     )
     expect(result.verdict.passed).toBe(false)

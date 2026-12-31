@@ -296,7 +296,7 @@ function record(overrides: Partial<FixtureRecord> = {}): FixtureRecord {
 }
 
 /** Resolves a possibly-dotted field path (e.g. "verification.verifiedBy") against `FixtureRecord`. */
-function fieldValue(rec: FixtureRecord, requirement: string): string {
+function getFieldValue(rec: FixtureRecord, requirement: string): string {
   const value = requirement
     .split(".")
     .reduce<unknown>(
@@ -322,7 +322,7 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(result).toEqual({ record: result.record, verdict: "forbidden", missing: [] })
   })
@@ -334,7 +334,7 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: FORBIDDEN,
-      fieldValue,
+      getFieldValue,
     })
     expect(result.verdict).toBe("permitted")
     expect(result.missing).toEqual([])
@@ -349,7 +349,7 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(result.verdict).toBe("insufficient")
     expect(result.missing).toEqual(["alternatives"])
@@ -362,7 +362,7 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(result.verdict).toBe("insufficient")
     expect(result.missing).toEqual(["justification"])
@@ -377,13 +377,13 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(result.verdict).toBe("permitted")
     expect(result.missing).toEqual([])
   })
 
-  it("resolves a dotted field path via the caller-supplied fieldValue", () => {
+  it("resolves a dotted field path via the caller-supplied getFieldValue", () => {
     const config: ExceptionPolicyConfig = {
       g: { rules: { a: exception("verification.verifiedBy") } },
     }
@@ -392,7 +392,7 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(missingVerification.missing).toEqual(["verification.verifiedBy"])
 
@@ -401,7 +401,7 @@ describe("evaluateExceptionRecord", () => {
       classifications: oneClassification("g", "a"),
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(withVerification.verdict).toBe("permitted")
   })
@@ -418,7 +418,7 @@ describe("evaluateExceptionRecord", () => {
       ],
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(result.verdict).toBe("forbidden")
   })
@@ -435,7 +435,7 @@ describe("evaluateExceptionRecord", () => {
       ],
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(onlyJustification.verdict).toBe("insufficient")
     expect(onlyJustification.missing).toEqual(["alternatives"])
@@ -448,7 +448,7 @@ describe("evaluateExceptionRecord", () => {
       ],
       config,
       globalDefault: ALLOWED,
-      fieldValue,
+      getFieldValue,
     })
     expect(both.verdict).toBe("permitted")
   })
@@ -466,14 +466,14 @@ describe("evaluateExceptionRecords", () => {
         classifications: oneClassification("g", "a"),
         config,
         globalDefault: ALLOWED,
-        fieldValue,
+        getFieldValue,
       },
       {
         record: recordB,
         classifications: oneClassification("g", "b"),
         config,
         globalDefault: ALLOWED,
-        fieldValue,
+        getFieldValue,
       },
     ])
 
@@ -490,8 +490,8 @@ describe("evaluateExceptionRecords", () => {
 describe("hashRequirementFields", () => {
   it("produces the same hash for the same field values across repeated calls", () => {
     const rec = record({ justification: "Because.", alternatives: "Considered X." })
-    const first = hashRequirementFields(rec, ["justification", "alternatives"], fieldValue)
-    const second = hashRequirementFields(rec, ["justification", "alternatives"], fieldValue)
+    const first = hashRequirementFields(rec, ["justification", "alternatives"], getFieldValue)
+    const second = hashRequirementFields(rec, ["justification", "alternatives"], getFieldValue)
     expect(first).toBe(second)
   })
 
@@ -499,7 +499,7 @@ describe("hashRequirementFields", () => {
     const hash = hashRequirementFields(
       record({ justification: "x" }),
       ["justification"],
-      fieldValue,
+      getFieldValue,
     )
     expect(hash).toMatch(/^[0-9a-f]{64}$/)
   })
@@ -508,12 +508,12 @@ describe("hashRequirementFields", () => {
     const before = hashRequirementFields(
       record({ justification: "Original." }),
       ["justification"],
-      fieldValue,
+      getFieldValue,
     )
     const after = hashRequirementFields(
       record({ justification: "Edited." }),
       ["justification"],
-      fieldValue,
+      getFieldValue,
     )
     expect(after).not.toBe(before)
   })
@@ -521,19 +521,19 @@ describe("hashRequirementFields", () => {
   it("changes when a field not being hashed changes, if that field is added to the hashed set", () => {
     const rec1 = record({ justification: "x", alternatives: "y" })
     const rec2 = record({ justification: "x", alternatives: "z" })
-    expect(hashRequirementFields(rec1, ["justification"], fieldValue)).toBe(
-      hashRequirementFields(rec2, ["justification"], fieldValue),
+    expect(hashRequirementFields(rec1, ["justification"], getFieldValue)).toBe(
+      hashRequirementFields(rec2, ["justification"], getFieldValue),
     )
-    expect(hashRequirementFields(rec1, ["justification", "alternatives"], fieldValue)).not.toBe(
-      hashRequirementFields(rec2, ["justification", "alternatives"], fieldValue),
+    expect(hashRequirementFields(rec1, ["justification", "alternatives"], getFieldValue)).not.toBe(
+      hashRequirementFields(rec2, ["justification", "alternatives"], getFieldValue),
     )
   })
 
   it("distinguishes field sets whose concatenated values would otherwise collide as plain text", () => {
     const recA = record({ justification: "ab", alternatives: "c" })
     const recB = record({ justification: "a", alternatives: "bc" })
-    const hashA = hashRequirementFields(recA, ["justification", "alternatives"], fieldValue)
-    const hashB = hashRequirementFields(recB, ["justification", "alternatives"], fieldValue)
+    const hashA = hashRequirementFields(recA, ["justification", "alternatives"], getFieldValue)
+    const hashB = hashRequirementFields(recB, ["justification", "alternatives"], getFieldValue)
     expect(hashA).not.toBe(hashB)
   })
 })

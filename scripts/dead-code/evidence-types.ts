@@ -4,10 +4,10 @@
  * filtered before evidence is built. The script reconciles
  * `.repo-contract/exceptions/dead-code.json` against that full set. `checks/dead-code.ts`'s
  * policy reads (never re-derives) the result. See
- * specs/decisions/0008-self-hosting-tool-and-dependency-choices.md's amendment and
- * specs/decisions/0013-reusable-exception-policy-helper.md's "review surface" amendment.
+ * specs/exceptions.md#dead-code-detection and
+ * specs/exceptions.md#the-registry-is-the-review-surface.
  *
- * This is deliberately a *different* code path from the published `deadCode` preset
+ * This is deliberately a *different* code path from the published `createDeadCodeCheck()` preset
  * (`src/presets/dead-code.ts`). This repository does not run that preset on itself. It uses the
  * preset only to exercise the public API elsewhere. A published preset's config-time
  * `exemptUnusedDevDependencies` option would have to know its exempt list before running knip.

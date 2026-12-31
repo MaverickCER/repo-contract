@@ -1,13 +1,13 @@
 {
   "siteUrl": "https://maverickcer.github.io/repo-contract/",
   "repoUrl": "https://github.com/maverickcer/repo-contract",
-  "title": "repo-contract: one typed contract for the tools your CI runs",
-  "description": "One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record. It runs the tools you install and replaces none of them.",
+  "title": "repo-contract: a typed quality gate for the CI checks you already run",
+  "description": "Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository. A policy-as-code quality gate for the CI checks you already run.",
   "ogImage": "assets/og-image.png",
   "maturity": "repo-contract is pre-1.0. A `0.x` minor may carry a breaking change to the Stable tier before 1.0, so pin the version and read the changelog on every minor upgrade.",
   "hero": {
     "eyebrow": "Your tools, your policies, one contract",
-    "heading": "One typed contract for the tools your CI runs: each check says pass, warn or fail and why; every governed exception is a reviewable record.",
+    "heading": "Know why each CI check passed, warned or failed, and review every exception in a pull request, the same way in every repository.",
     "lede": "Your linters, test runners and security scanners can tell you what happened. They don't define what your organization considers acceptable.",
     "support": "repo-contract is that layer. You list your tools as checks in one typed file, the contract, and write the policies that judge their results. Each check then reports pass, warn or fail with a reason, on a laptop and in CI.",
     "outcome": "Published as an npm package, the contract becomes your baseline standard: every repository that extends it runs the same checks and can add its own."
@@ -23,8 +23,8 @@
   },
   "cta": {
     "primary": {
-      "label": "Read the README",
-      "url": "https://github.com/maverickcer/repo-contract#readme"
+      "label": "Install and verify",
+      "url": "https://github.com/maverickcer/repo-contract/blob/main/README.md#install-and-verify"
     },
     "secondary": {
       "label": "Run the examples",
@@ -73,7 +73,7 @@
     "explanation": "`release` runs no command of its own. Its policy reads the evidence of the other three checks and says which one blocks the release, what passed, and what was only a warning. `warn` does not block the run; `fail` does. The reason is a plain string, so a person, a bot or a log can use it equally."
   },
   "guarantees": {
-    "eyebrow": "Guarantees",
+    "eyebrow": "What it checks",
     "heading": "What it checks, and where it stops.",
     "lede": "Each claim states its scope and links to the document that defines it, so you can check the boundary before you rely on it.",
     "items": [
@@ -91,7 +91,7 @@
       },
       {
         "claim": "No shell by default, and no ambient access in the library.",
-        "scope": "The consumer supplies the process and environment capabilities. The bin/ CLI is the exception: it reads process.env and spawns, as the mutation and npmScript presets use. repo-contract cannot vouch for what the commands you configure do once they run.",
+        "scope": "The consumer supplies the process and environment capabilities. The bin/ CLI is the exception: it reads process.env and spawns, as the mutation and createNpmScriptCheck() presets use. repo-contract cannot vouch for what the commands you configure do once they run.",
         "linkLabel": "Read the security model",
         "url": "https://github.com/maverickcer/repo-contract/blob/main/SECURITY.md"
       }
@@ -189,7 +189,7 @@
   "fit": {
     "eyebrow": "Try it",
     "heading": "Trial it on one repository.",
-    "lede": "Read the README for a first contract, or run an example to see a verdict. Either way, the same contract runs locally and in CI.",
+    "lede": "Install and verify a first contract, or run an example to see a verdict. Either way, the same contract runs locally and in CI.",
     "links": [
       {
         "label": "API reference",

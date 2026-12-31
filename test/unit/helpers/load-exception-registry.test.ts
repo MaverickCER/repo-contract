@@ -296,7 +296,7 @@ describe("loadExceptionRegistry: default readFile (real node:fs/promises)", () =
 describe("loadExceptionRegistry: symbolic links and error text", () => {
   const PATH = ".repo-contract/exceptions/fixture.json"
 
-  it("refuses a symlinked registry and never reads through it (default isSymlink)", async () => {
+  it("refuses a symlinked registry and never reads through it (default getIsSymlink)", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "repo-contract-load-link-"))
     try {
       await writeFile(path.join(dir, "real.json"), JSON.stringify({ exceptions: [{ id: "x" }] }))
@@ -326,7 +326,7 @@ describe("loadExceptionRegistry: symbolic links and error text", () => {
         const result = await loadExceptionRegistry({
           path: registry,
           schema: fixtureExceptionsSchema,
-          isSymlink: async (probed) => {
+          getIsSymlink: async (probed) => {
             const linked = (await lstat(probed)).isSymbolicLink()
             await rm(probed)
             await symlink(outside, probed)
@@ -346,7 +346,7 @@ describe("loadExceptionRegistry: symbolic links and error text", () => {
     },
   )
 
-  it("treats a dangling link as a link, a missing file as empty, and a broken path as unreadable (default isSymlink)", async () => {
+  it("treats a dangling link as a link and a missing file as empty (default getIsSymlink)", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "repo-contract-load-probe-"))
     try {
       const dangling = path.join(dir, "dangling.json")
@@ -363,29 +363,53 @@ describe("loadExceptionRegistry: symbolic links and error text", () => {
           schema: fixtureExceptionsSchema,
         }),
       ).toEqual({ ok: true, records: [] })
-      await writeFile(path.join(dir, "file"), "")
-      const broken = path.join(dir, "file", "registry.json")
-      const result = await loadExceptionRegistry({ path: broken, schema: fixtureExceptionsSchema })
-      if (process.platform === "win32") {
-        // Windows reports a path under a file as not found, so it reads as a missing registry.
-        expect(result).toEqual({ ok: true, records: [] })
-      } else {
-        expect(result.ok).toBe(false)
-        // The probe's own failure, before any read: lstat, not open, names the path.
-        if (!result.ok) expect(result.errors[0]).toMatch(/^Could not read .*ENOTDIR.*lstat/)
-      }
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  it("asks the injected isSymlink before reading, and reads nothing when it says yes", async () => {
+  /**
+   * Loads a registry whose path runs through a regular file, as the default getIsSymlink sees it.
+   * @returns what loadExceptionRegistry returned.
+   */
+  async function loadUnderAFile(): Promise<Awaited<ReturnType<typeof loadExceptionRegistry>>> {
+    const dir = await mkdtemp(path.join(tmpdir(), "repo-contract-load-probe-"))
+    try {
+      await writeFile(path.join(dir, "file"), "")
+      return await loadExceptionRegistry({
+        path: path.join(dir, "file", "registry.json"),
+        schema: fixtureExceptionsSchema,
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+
+  it.skipIf(process.platform === "win32")(
+    "reports a path through a regular file as unreadable, naming lstat's ENOTDIR (default getIsSymlink)",
+    async () => {
+      const result = await loadUnderAFile()
+      expect(result.ok).toBe(false)
+      // The probe's own failure, before any read: lstat, not open, names the path.
+      expect(result.ok ? undefined : result.errors[0]).toMatch(/^Could not read .*ENOTDIR.*lstat/)
+    },
+  )
+
+  // Windows reports a path under a file as not found, so it reads as a missing registry.
+  it.skipIf(process.platform !== "win32")(
+    "reads a path through a regular file as a missing registry on Windows (default getIsSymlink)",
+    async () => {
+      expect(await loadUnderAFile()).toEqual({ ok: true, records: [] })
+    },
+  )
+
+  it("asks the injected getIsSymlink before reading, and reads nothing when it says yes", async () => {
     const asked: string[] = []
     let reads = 0
     const result = await loadExceptionRegistry({
       path: PATH,
       schema: fixtureExceptionsSchema,
-      isSymlink: (target) => {
+      getIsSymlink: (target) => {
         asked.push(target)
         return Promise.resolve(true)
       },
@@ -399,21 +423,21 @@ describe("loadExceptionRegistry: symbolic links and error text", () => {
     expect(result.ok).toBe(false)
   })
 
-  it("reads a registry the injected isSymlink calls a regular file", async () => {
+  it("reads a registry the injected getIsSymlink calls a regular file", async () => {
     const result = await loadExceptionRegistry({
       path: PATH,
       schema: fixtureExceptionsSchema,
-      isSymlink: () => Promise.resolve(false),
+      getIsSymlink: () => Promise.resolve(false),
       readFile: () => Promise.resolve('{"exceptions": [{"id": "a"}]}'),
     })
     expect(result).toEqual({ ok: true, records: [{ id: "a" }] })
   })
 
-  it("reports a failing isSymlink probe as unreadable instead of throwing", async () => {
+  it("reports a failing getIsSymlink probe as unreadable instead of throwing", async () => {
     const result = await loadExceptionRegistry({
       path: PATH,
       schema: fixtureExceptionsSchema,
-      isSymlink: () =>
+      getIsSymlink: () =>
         Promise.reject(Object.assign(new Error("EACCES: denied"), { code: "EACCES" })),
       readFile: () => Promise.resolve('{"exceptions": []}'),
     })

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { evaluateCoverageSummary } from "../../../../src/presets/rules/coverage-summary.js"
+import {
+  createHiddenMembers,
+  runWithPollutedPrototype,
+} from "../../../helpers/polluted-prototype.js"
 
 const summary = (total: Record<string, unknown>): unknown => ({ total })
 const metric = (pct: unknown) => ({ total: 10, covered: 8, skipped: 0, pct })
@@ -181,5 +185,38 @@ describe("R7b coverage summary", () => {
         branches: 0,
       }).outcome,
     ).toBe("pass")
+  })
+
+  it("reads no pct from a polluted Object.prototype when a metric lacks its own", () => {
+    const outcome = runWithPollutedPrototype(createHiddenMembers("pct", 95), () =>
+      evaluateCoverageSummary(summary({ lines: { total: 10, covered: 8 } }), { lines: 80 }),
+    )
+    expect(outcome).toEqual({
+      ok: true,
+      value: {
+        outcome: "fail",
+        rationale:
+          "Coverage is below 1 threshold(s):\n- lines: the percentage is missing or not a number",
+      },
+    })
+  })
+
+  it("reads no total section from a polluted Object.prototype", () => {
+    const outcome = runWithPollutedPrototype(
+      createHiddenMembers("total", { lines: metric(95) }),
+      () => evaluateCoverageSummary({}, { lines: 80 }),
+    )
+    expect(outcome).toEqual({
+      ok: true,
+      value: { outcome: "fail", rationale: "Coverage: the summary has no `total` section." },
+    })
+  })
+
+  it("takes every metric as instrumented when one reads Unknown only through the prototype", () => {
+    const outcome = runWithPollutedPrototype(
+      createHiddenMembers("pct", "Unknown"),
+      () => evaluateCoverageSummary(summary({ lines: { total: 0 } }), {}).outcome,
+    )
+    expect(outcome).toEqual({ ok: true, value: "pass" })
   })
 })

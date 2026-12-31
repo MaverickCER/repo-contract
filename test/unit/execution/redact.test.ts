@@ -1,9 +1,13 @@
 // A check's captured output, arguments and spawn error never hold a secret the run gave it: the value of
 // a secret-named environment variable, or a value the config lists, is replaced before evidence is kept.
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { InvalidRepoContractConfigError, PolicyThrewError } from "../../../src/errors.js"
 import {
-  isSecretEnvName,
+  getIsSecretEnvName,
+  mergeSecrets,
   redactEvidence,
   redactResult,
   redactThrown,
@@ -34,7 +38,7 @@ async function run(
   return evidence.checks
 }
 
-describe("isSecretEnvName", () => {
+describe("getIsSecretEnvName", () => {
   it.each([
     "GITHUB_TOKEN",
     "NPM_TOKEN",
@@ -52,7 +56,7 @@ describe("isSecretEnvName", () => {
     "SESSION_COOKIE",
     "github_token",
   ])("treats %s as a secret", (name) => {
-    expect(isSecretEnvName(name)).toBe(true)
+    expect(getIsSecretEnvName(name)).toBe(true)
   })
 
   it.each([
@@ -65,7 +69,7 @@ describe("isSecretEnvName", () => {
     "SSH_AUTH_SOCK",
     "TERM_SESSION_ID",
   ])("leaves %s alone", (name) => {
-    expect(isSecretEnvName(name)).toBe(false)
+    expect(getIsSecretEnvName(name)).toBe(false)
   })
 })
 
@@ -94,9 +98,57 @@ describe("secretsFor", () => {
     expect(
       secretsFor(
         { GITHUB_TOKEN: TOKEN, MY_VALUE: "visible-value" },
-        { names: (name) => name === "MY_VALUE" },
+        { getIsSecretName: (name) => name === "MY_VALUE" },
       ),
     ).toEqual(["visible-value"])
+  })
+})
+
+describe("mergeSecrets", () => {
+  it("adds each secret's URL-encoded, base64 and base64url forms, longest first", () => {
+    const secret = "pa ss/wo+rd?!"
+    const base64 = Buffer.from(secret).toString("base64")
+    expect(mergeSecrets([[secret]])).toEqual(
+      [
+        secret,
+        encodeURIComponent(secret),
+        base64,
+        base64.replace(/=+$/, ""),
+        Buffer.from(secret).toString("base64url"),
+      ].sort((a, b) => b.length - a.length),
+    )
+  })
+
+  it("encodes text as UTF-8 before base64", () => {
+    expect(mergeSecrets([["pässwörd-ünïcode"]])).toContain(
+      Buffer.from("pässwörd-ünïcode", "utf8").toString("base64"),
+    )
+  })
+
+  it("encodes only a secret long enough to hide, so a short value stays visible in every form", () => {
+    expect(mergeSecrets([["abc1234"]])).toEqual([])
+  })
+
+  it("lists a form shared by two secrets once", () => {
+    const merged = mergeSecrets([["abcdefgh"], ["abcdefgh"]])
+    expect(merged).toEqual([...new Set(merged)])
+    expect(merged).toContain("YWJjZGVmZ2g=")
+  })
+})
+
+describe("a run hides a secret a check prints encoded", () => {
+  it("hides the base64, base64url and URL-encoded forms of a secret-named value", async () => {
+    const secret = "s3cr3t+value/with?chars"
+    const printed = [
+      Buffer.from(secret).toString("base64"),
+      Buffer.from(secret).toString("base64url"),
+      encodeURIComponent(secret),
+    ]
+    const checks = await run(
+      { encoded: echo(`console.log(${JSON.stringify(printed.join(" "))})`) },
+      { env: { ...testEnv, DEPLOY_SECRET: secret } },
+    )
+    expect(checks.encoded?.stdout).toBe("[redacted] [redacted] [redacted]\n")
   })
 })
 
@@ -573,13 +625,21 @@ describe("a run still wraps a policy's error that resists reading", () => {
 
 describe("redact is validated", () => {
   it.each([
-    ["a string", "yes", "redact must be false or an object with names and values, got string."],
-    ["true", true, "redact must be false or an object with names and values, got true."],
-    ["an array", [], "redact must be false or an object with names and values, got array."],
+    [
+      "a string",
+      "yes",
+      "redact must be false or an object with getIsSecretName and values, got string.",
+    ],
+    ["true", true, "redact must be false or an object with getIsSecretName and values, got true."],
+    [
+      "an array",
+      [],
+      "redact must be false or an object with getIsSecretName and values, got array.",
+    ],
     [
       "a non-function names",
-      { names: "TOKEN" },
-      "redact.names must be a function that takes a variable name and returns true for a secret.",
+      { getIsSecretName: "TOKEN" },
+      "redact.getIsSecretName must be a function that takes a variable name and returns true for a secret.",
     ],
     ["a non-array values", { values: "abc" }, "redact.values must be an array of strings."],
     ["a non-string value", { values: [1] }, "redact.values must be an array of strings."],
@@ -587,5 +647,52 @@ describe("redact is validated", () => {
     await expect(
       run({ a: echo("") }, { redact: redact as RepoContractConfig["redact"] }),
     ).rejects.toThrow(new InvalidRepoContractConfigError(message))
+  })
+})
+
+describe("redact.hex and redact.emails through a run", () => {
+  const hex = Buffer.from(TOKEN).toString("hex")
+  const print = `console.log(${JSON.stringify(`${hex} by dev@example.com`)})`
+
+  it("leaves hex and email addresses alone by default", async () => {
+    const { a } = await run({ a: echo(print) })
+    expect(a?.stdout).toContain(hex)
+    expect(a?.stdout).toContain("dev@example.com")
+  })
+
+  it("hides the hex form with hex: true and addresses with emails: true", async () => {
+    const { a } = await run({ a: echo(print) }, { redact: { hex: true, emails: true } })
+    expect(a?.stdout).not.toContain(hex)
+    expect(a?.stdout).not.toContain("dev@example.com")
+    expect(a?.stdout).toContain("[redacted-email]")
+  })
+
+  it("hides nothing with redact: false", async () => {
+    const { a } = await run({ a: echo(print) }, { redact: false })
+    expect(a?.stdout).toContain(hex)
+    expect(a?.stdout).toContain("dev@example.com")
+  })
+})
+
+describe("what redaction leaves as written", () => {
+  it("leaves a report file a check writes on disk as the tool wrote it, while its stdout is hidden", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rc-redact-disk-"))
+    try {
+      const file = join(dir, "report.txt")
+      const script = `require("node:fs").writeFileSync(${JSON.stringify(file)}, process.env.GITHUB_TOKEN); console.log(process.env.GITHUB_TOKEN)`
+      const { a } = await run({ a: echo(script, { env: { GITHUB_TOKEN: TOKEN } }) })
+      expect(a?.stdout).not.toContain(TOKEN)
+      expect(await readFile(file, "utf8")).toBe(TOKEN)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("leaves a secret encoded together with text the run cannot predict", async () => {
+    const mixed = Buffer.from(`prefix-${TOKEN}`).toString("base64")
+    const { a } = await run({
+      a: echo(`console.log(${JSON.stringify(mixed)})`, { env: { GITHUB_TOKEN: TOKEN } }),
+    })
+    expect(a?.stdout).toContain(mixed)
   })
 })

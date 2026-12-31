@@ -3,6 +3,7 @@ import { runRepoContract } from "../../src/run-repo-contract.js"
 import type { RepoContractConfig } from "../../src/types.js"
 import { testEnv } from "../helpers/test-env.js"
 import { testSpawn } from "../helpers/test-spawn.js"
+import { expectNonEmpty } from "../helpers/expect-non-empty.js"
 
 const node = process.execPath
 
@@ -50,7 +51,10 @@ describe("runRepoContract: bounded memory under many chatty checks", () => {
     expect(Object.keys(evidence.checks)).toHaveLength(CHECK_COUNT)
 
     let totalRetained = 0
-    for (const entry of Object.values(evidence.checks)) {
+    for (const entry of expectNonEmpty(
+      Object.values(evidence.checks),
+      "Object.values(evidence.checks)",
+    )) {
       const { stdout } = entry
       // Retained text is the cap plus a short fixed truncation marker.
       expect(stdout.length).toBeLessThan(CAP_BYTES + 200)

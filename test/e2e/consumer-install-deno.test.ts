@@ -1,44 +1,43 @@
 import { spawnSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
   createConsumerFixture,
-  distIsBuilt,
-  isRuntimeAvailable,
-  isRuntimeRequired,
+  getIsRuntimeAvailable,
   removeConsumerFixture,
-  REQUIRED_RUNTIMES_VARIABLE,
 } from "../helpers/pack-consumer.js"
+import { requireBuilt } from "../helpers/dist-built.js"
 
 /**
- * Deno counterpart to consumer-install.test.ts: see
- * specs/decisions/0003-cross-platform-command-execution-and-process-cleanup.md and
- * specs/decisions/0011-process-spawning-and-ambient-environment-access-are-consumer-supplied-capabilities-not-package-owned.md.
+ * Deno counterpart to consumer-install.test.ts: see specs/execution.md#runtimes and
+ * specs/capabilities.md.
  * Proves the packed tarball resolves and runs under Deno's permission model. It covers both entry
  * points and the `./presets` subpath export. Resolution uses Deno's "bring your own node_modules"
  * support. No import map or npm: specifier is needed, because the consumer fixture has a
  * package.json and node_modules from an `npm install`.
  *
- * `--allow-read --allow-run --allow-env` was the minimum verified set when the package bundled
- * `cross-spawn` (`--allow-env` served its `which`-based PATH resolution). Each script below now
- * supplies `node:child_process.spawn` itself, per ADR 0011 (`spawn` is a required,
- * consumer-supplied field on RepoContractConfig). The same permission set is kept as a safe
- * superset rather than assumed unchanged. `--allow-run` still spawns the check's process.
- * `--allow-env` may still be needed by Deno's node:child_process compat shim for PATH resolution.
- * Re-verify against a real `deno run` failure (a permission error names the exact missing flag) if
- * this ever needs tightening. Most machines have no Deno, so the suite skips when `deno` is not on
- * `PATH` or `dist/` is not built. CI's `runtime-compat` job (see .github/workflows/ci.yml) sets
- * `REPO_CONTRACT_REQUIRED_RUNTIMES` to name Deno, and there the suite runs and fails on either gap.
+ * The permissions are the set a real `deno run` asked for. `--allow-read` reads the installed package,
+ * `--allow-run` spawns each check's process with the `node:child_process.spawn` the script supplies
+ * (specs/capabilities.md), and `--allow-env` serves Deno's node:child_process shim, which resolves
+ * the command on PATH. No `--allow-sys` is granted, on purpose: without it the library leaves memory out of the
+ * default concurrency and runs one check per core, so the suite proves no sys grant is needed. A permission
+ * error names the exact missing flag, so re-verify against a real failure if
+ * this set ever needs tightening. The suite never skips: a missing `deno` or a missing build fails it. It runs only in its own config,
+ * vitest.runtimes.config.ts (`npm run test:runtimes`), which CI's `runtime-compat` job runs after installing
+ * Deno; the local gate does not run it (test/unit/ci/ci-gate-parity.test.ts names it CI-only).
  */
-const denoAvailable = isRuntimeAvailable("deno")
-const skipDeno = !isRuntimeRequired("deno") && (!distIsBuilt || !denoAvailable)
+const denoAvailable = getIsRuntimeAvailable("deno")
 const DENO_PERMISSIONS = ["--allow-read", "--allow-run", "--allow-env"]
 
-describe.skipIf(skipDeno)("consumer install (packed tarball) via Deno", () => {
-  it("finds Deno on PATH and a built dist/ when the run requires Deno", () => {
-    expect(denoAvailable, `${REQUIRED_RUNTIMES_VARIABLE} names deno; install Deno`).toBe(true)
-    expect(distIsBuilt, "run `npm run build` first").toBe(true)
+describe("consumer install (packed tarball) via Deno", () => {
+  requireBuilt(["index.js"])
+
+  it("finds Deno on PATH", () => {
+    expect(
+      denoAvailable,
+      "`deno --version` failed: install Deno (https://deno.com) to run npm run test:runtimes",
+    ).toBe(true)
   })
 
   let consumerDir: string
@@ -138,13 +137,13 @@ describe.skipIf(skipDeno)("consumer install (packed tarball) via Deno", () => {
   it("resolves the ./presets export and runs a real check built from a preset", () => {
     const script = `
       import { defineRepoContract, runRepoContract } from "repo-contract";
-      import { format } from "repo-contract/presets";
+      import { createFormatCheck } from "repo-contract/presets";
       import { spawn } from "node:child_process";
 
       const config = defineRepoContract({
         checks: {
           ok: {
-            ...format,
+            ...createFormatCheck(),
             run: [process.execPath, "--version"],
           },
         },
@@ -198,5 +197,23 @@ describe.skipIf(skipDeno)("consumer install (packed tarball) via Deno", () => {
     expect(result.stderr).toBe("")
     expect(result.stdout).toContain("DENO_CONSUMER_BARRELS_OK")
     expect(result.status).toBe(0)
+  }, 20_000)
+
+  it("runs the installed CLI's --version and --help under Deno", () => {
+    const installed = path.join(consumerDir, "node_modules", "repo-contract")
+    const bin = path.join(installed, "bin", "repo-contract.mjs")
+    const { version } = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8")) as {
+      version: string
+    }
+    const run = (flag: string) =>
+      spawnSync("deno", ["run", ...DENO_PERMISSIONS, bin, flag], {
+        cwd: consumerDir,
+        encoding: "utf8",
+      })
+    const shown = run("--version")
+    expect([shown.status, shown.stdout.trim(), shown.stderr]).toEqual([0, version, ""])
+    const help = run("--help")
+    expect(help.status).toBe(0)
+    expect(help.stdout).toMatch(/^Usage: repo-contract <command> \[options\]/)
   }, 20_000)
 })

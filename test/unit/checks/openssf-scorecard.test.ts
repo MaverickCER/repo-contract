@@ -37,10 +37,10 @@ const { runGit } = vi.hoisted(() => ({
 }))
 vi.mock("../../../scripts/diff-files.js", () => ({ runGit }))
 
-const { packageVersion } = vi.hoisted(() => ({
-  packageVersion: vi.fn().mockReturnValue("0.7.3"),
+const { readPackageVersion } = vi.hoisted(() => ({
+  readPackageVersion: vi.fn().mockReturnValue("0.7.3"),
 }))
-vi.mock("../../../scripts/openssf-scorecard/gh-api.js", () => ({ packageVersion }))
+vi.mock("../../../scripts/openssf-scorecard/gh-api.js", () => ({ readPackageVersion }))
 
 // `computeWeightedAverage` stays the real implementation (via `importOriginal`)
 // throughout this file. Only `fetchScorecardWeights`, a gh-CLI/network call, is
@@ -72,7 +72,7 @@ const OFFICIAL = {
   checks: [{ name: "License", score: 10, reason: "license file detected" }],
 }
 
-const { openssfScorecard } = await import("../../../checks/openssf-scorecard.js")
+const { OPENSSF_SCORECARD_CHECK } = await import("../../../checks/openssf-scorecard.js")
 
 const WEIGHTS = {
   "Branch-Protection": 7.5,
@@ -129,12 +129,12 @@ function results(
   return partial.map((r) => ({ reason: `${r.name} reason`, details: [], ...r }))
 }
 
-describe("openssfScorecard.policy", () => {
+describe("OPENSSF_SCORECARD_CHECK.policy", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     fetchOfficialResult.mockResolvedValue({ ok: true, value: OFFICIAL })
     runGit.mockResolvedValue("abc123abc123abc123abc123abc123abc123abc1\n")
-    packageVersion.mockReturnValue("0.7.3")
+    readPackageVersion.mockReturnValue("0.7.3")
     evaluateVulnerabilities.mockReturnValue({
       name: "Vulnerabilities",
       score: 10,
@@ -148,7 +148,7 @@ describe("openssfScorecard.policy", () => {
   })
 
   it("fails with requireParsedOutput's rationale when output never parsed", async () => {
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({ result: evidence({ output: { format: "json", success: false, error: "boom" } }) }),
     )
     expect(result.outcome).toBe("fail")
@@ -162,7 +162,7 @@ describe("openssfScorecard.policy", () => {
       reason: "not-applicable",
       details: [],
     })
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -190,7 +190,7 @@ describe("openssfScorecard.policy", () => {
   })
 
   it("passes and states every evaluated check already scores a perfect 10, when none needs attention", async () => {
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -210,7 +210,7 @@ describe("openssfScorecard.policy", () => {
   })
 
   it("passes, but inlines every non-perfect sub-check worst-first with its own name/score/reason: never deferring detail to the generated doc alone", async () => {
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -254,7 +254,7 @@ describe("openssfScorecard.policy", () => {
     // Branch-Protection(2, w7.5) + Dangerous-Workflow(0, w10) +
     // Pinned-Dependencies(8, w5) + Vulnerabilities(10, w7.5, mocked default):
     // Σ(score*weight) = 15 + 0 + 40 + 75 = 130; Σ(weight) = 30 -> 130/30 = 4.333..
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -285,7 +285,7 @@ describe("openssfScorecard.policy", () => {
       reason: "not run",
       details: [],
     })
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -317,7 +317,7 @@ describe("openssfScorecard.policy", () => {
       reason: "not run",
       details: [],
     })
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -344,7 +344,7 @@ describe("openssfScorecard.policy", () => {
   })
 
   it("passes the live-fetched weight table through to the markdown renderer, so a reader can reconstruct the weighted score from the rendered document alone", async () => {
-    const result = await openssfScorecard.policy(
+    const result = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -364,7 +364,7 @@ describe("openssfScorecard.policy", () => {
   })
 
   it("passes provenance (date, repo, commit, evaluator version) to the markdown renderer", async () => {
-    await openssfScorecard.policy(
+    await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -393,7 +393,7 @@ describe("openssfScorecard.policy", () => {
 
   it('falls back to "unknown" for the commit when git rev-parse fails', async () => {
     runGit.mockResolvedValueOnce(undefined)
-    await openssfScorecard.policy(
+    await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -413,7 +413,7 @@ describe("openssfScorecard.policy", () => {
   })
 
   it("writes docs/OpenSSF-Scorecard.md on every successful pass/warn run, creating its parent directory first", async () => {
-    await openssfScorecard.policy(
+    await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -436,7 +436,7 @@ describe("openssfScorecard.policy", () => {
 
   it("hands the published Scorecard result to the document, so it leads with the official score", async () => {
     mockWeightsAvailable()
-    await openssfScorecard.policy(
+    await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {
@@ -459,7 +459,7 @@ describe("openssfScorecard.policy", () => {
   it("still writes the document, saying why, when the published result cannot be fetched", async () => {
     mockWeightsAvailable()
     fetchOfficialResult.mockResolvedValue({ ok: false, reason: "unavailable", message: "offline" })
-    const outcome = await openssfScorecard.policy(
+    const outcome = await OPENSSF_SCORECARD_CHECK.policy(
       ctx({
         result: evidence({
           output: {

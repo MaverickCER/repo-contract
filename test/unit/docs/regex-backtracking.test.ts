@@ -27,6 +27,8 @@ function linter(): ESLint {
 }
 
 describe("regular expressions and backtracking", () => {
+  // Lints the whole library and CLI. Measured 2026-12-23, one worker, load average 29: 3 runs of
+  // 4.0, 7.4 and 3.8 s (median 4.0 s, max 7.4 s). The limit is about 3x the max, so a hang still fails.
   it("finds no pattern in the library or the CLI that can backtrack super-linearly", async () => {
     const results = await linter().lintFiles(["src/**/*.ts", "bin/**/*.mjs"])
     const found = results.flatMap((result) =>
@@ -40,7 +42,7 @@ describe("regular expressions and backtracking", () => {
     expect(results.filter((result) => result.filePath.endsWith(".mjs")).length).toBeGreaterThan(10)
     expect(results.length).toBeGreaterThan(100)
     expect(found).toEqual([])
-  })
+  }, 25_000)
 
   it("flags a pattern that backtracks exponentially, so a clean result means something", async () => {
     const [result] = await linter().lintText("export const bad = /^(a+)+$/\n", {

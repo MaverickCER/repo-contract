@@ -10,7 +10,7 @@ import { TARGETS } from "../scripts/generate-json-schema.mjs"
 // generator's TARGETS declares. TARGETS is imported, never duplicated here,
 // so this check keeps matching the generator's "every schema" when a target
 // is added, renamed, or removed.
-export const schema: CheckDefinitionConfig = {
+export const SCHEMA_CHECK: CheckDefinitionConfig = {
   run: ["node", "scripts/generate-json-schema.mjs"],
   policy: async ({ result }) => {
     if (result.exitCode !== 0) {

@@ -2,7 +2,7 @@ import type { CheckEvidence, PolicyResult } from "../../types.js"
 
 /**
  * Every preset in `src/presets/*.ts` calls this first, before its
- * pass/fail/warn logic. The exception is `securityDeps`, which shells out to
+ * pass/fail/warn logic. The exception is `createSecurityDepsCheck()`, which shells out to
  * `npm` itself: something that cannot be "missing" in any environment
  * capable of running `npm run <script>` at all. `CheckEvidence.status ===
  * "spawn_error"` already distinguishes "the OS couldn't even launch the
@@ -29,7 +29,7 @@ export function checkDependencyInstalled(
 
 /**
  * The "not installed" verdict alone, for a preset that detects a missing tool without ENOENT.
- * The `license` preset runs licensee through `node`, so its missing tool is never ENOENT.
+ * The `createLicenseCheck()` preset runs licensee through `node`, so its missing tool is never ENOENT.
  * @param packageName - the npm package a consumer would install to fix this.
  * @returns the actionable, package-manager-neutral fail result.
  */

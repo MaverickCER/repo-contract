@@ -35,41 +35,88 @@ interface Case {
 }
 
 const CASES: Readonly<Record<string, Case>> = {
-  aiReview: {
-    check: presets.aiReview({ agent: ["agent"] }),
+  createAdrGovernanceCheck: {
+    check: presets.createAdrGovernanceCheck(),
+    stdout: {
+      baseRef: "origin/main",
+      governedFilesTouched: [],
+      adrFilesTouched: [],
+      commitsScanned: 0,
+      referencedAdrNumbers: [],
+      resolvedAdrNumbers: [],
+      satisfied: true,
+    },
+  },
+  createAiReviewCheck: {
+    check: presets.createAiReviewCheck({ agent: ["agent"] }),
     stdout: { findings: [], summary: { score: 1 } },
   },
-  arethetypeswrong: { check: presets.arethetypeswrong(), stdout: { problems: {} } },
-  brokenLinks: { check: presets.brokenLinks(), stdout: { passed: true, links: [] } },
-  bundledDependencies: {
-    check: presets.bundledDependencies,
+  createArethetypeswrongCheck: {
+    check: presets.createArethetypeswrongCheck(),
+    stdout: { problems: {} },
+  },
+  createBrokenLinksCheck: {
+    check: presets.createBrokenLinksCheck(),
+    stdout: { passed: true, links: [] },
+  },
+  createBundledDependenciesCheck: {
+    check: presets.createBundledDependenciesCheck(),
     stdout: { readable: true, fields: {}, dependencies: [] },
   },
-  commitlint: { check: presets.commitlint() },
-  coverage: {
-    check: presets.coverage(),
+  createChangesetCheck: {
+    check: presets.createChangesetCheck(),
+    stdout: { findings: [], summary: "No problems." },
+  },
+  createCodeownersCheck: {
+    check: presets.createCodeownersCheck(),
+    stdout: { findings: [], summary: "No problems." },
+  },
+  createCommandCheck: { check: presets.createCommandCheck({ id: "tool", run: ["tool"] }) },
+  createCommitlintCheck: { check: presets.createCommitlintCheck() },
+  createCoverageCheck: {
+    check: presets.createCoverageCheck(),
     stdout: {
       total: { lines: metric, statements: metric, functions: metric, branches: metric },
       modifiedAt: Date.parse(STARTED),
     },
   },
-  crap: { check: presets.crap(), file: { functions: [] } },
-  deadCode: { check: presets.deadCode(), stdout: { issues: [] } },
-  distNoUrls: {
-    check: presets.distNoUrls(),
+  createCrapCheck: { check: presets.createCrapCheck(), file: { functions: [] } },
+  createDeadCodeCheck: { check: presets.createDeadCodeCheck(), stdout: { issues: [] } },
+  createDistNoUrlsCheck: {
+    check: presets.createDistNoUrlsCheck(),
     stdout: { dirExists: true, filesScanned: 1, findings: [] },
   },
-  duplication: {
-    check: presets.duplication(),
+  createDuplicationCheck: {
+    check: presets.createDuplicationCheck(),
     file: { duplicates: [], statistics: { total: { percentage: 0, lines: 9, sources: 1 } } },
   },
-  e2e: { check: presets.e2e, stdout: { stats: { expected: 1, unexpected: 0, flaky: 0 } } },
-  format: { check: presets.format },
-  license: { check: presets.license },
-  lint: { check: presets.lint(), stdout: [] },
-  markdownlint: { check: presets.markdownlint(), file: [] },
-  mutation: {
-    check: presets.mutation(),
+  createE2eCheck: {
+    check: presets.createE2eCheck(),
+    stdout: { stats: { expected: 1, unexpected: 0, flaky: 0 } },
+  },
+  createEditorconfigCheck: {
+    check: presets.createEditorconfigCheck(),
+    stdout: { findings: [], summary: "No problems." },
+  },
+  createEnginesCheck: {
+    check: presets.createEnginesCheck(),
+    stdout: { findings: [], summary: "No problems." },
+  },
+  createFormatCheck: { check: presets.createFormatCheck() },
+  createGithubActionsCheck: {
+    check: presets.createGithubActionsCheck(),
+    stdout: { ok: true, filesScanned: 1, findings: [], skipped: [] },
+  },
+  createLicenseCheck: { check: presets.createLicenseCheck() },
+  createLintCheck: { check: presets.createLintCheck(), stdout: [] },
+  createLockfileCheck: {
+    check: presets.createLockfileCheck(),
+    stdout: { findings: [], summary: "No problems." },
+  },
+  createMarkdownlintCheck: { check: presets.createMarkdownlintCheck(), file: [] },
+  createCspellCheck: { check: presets.createCspellCheck() },
+  createMutationCheck: {
+    check: presets.createMutationCheck(),
     stdout: {
       schemaVersion: 1,
       state: "nothing-to-mutate",
@@ -84,8 +131,8 @@ const CASES: Readonly<Record<string, Case>> = {
       tree: null,
     },
   },
-  npmScript: {
-    check: presets.npmScript({ script: "x" }),
+  createNpmScriptCheck: {
+    check: presets.createNpmScriptCheck({ script: "x" }),
     stdout: {
       schemaVersion: 1,
       script: "x",
@@ -96,23 +143,60 @@ const CASES: Readonly<Record<string, Case>> = {
       output: "",
     },
   },
-  publint: { check: presets.publint },
-  quickStart: {
-    check: presets.quickStart(),
+  createOpenssfScorecardCheck: {
+    check: presets.createOpenssfScorecardCheck(),
+    stdout: { result: { score: 10, checks: [] } },
+  },
+  createPublintCheck: { check: presets.createPublintCheck() },
+  createSocketCheck: {
+    check: presets.createSocketCheck(),
+    stdout: { ok: true, data: { healthy: true } },
+  },
+  createQuickStartCheck: {
+    check: presets.createQuickStartCheck(),
     stdout: { schemaVersion: 1, state: "passed", readme: "README.md", commands: [] },
   },
-  sbom: { check: presets.sbom({ write: true }), stdout: { ok: true, documents: [] } },
-  securityDeps: {
-    check: presets.securityDeps(),
+  createSbomCheck: {
+    check: presets.createSbomCheck({ write: true }),
+    stdout: { ok: true, documents: [] },
+  },
+  createSecurityDepsCheck: {
+    check: presets.createSecurityDepsCheck(),
     stdout: {
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 } },
       vulnerabilities: {},
     },
   },
-  securitySecrets: { check: presets.securitySecrets, file: [] },
-  stylelint: { check: presets.stylelint(), stdout: [] },
-  test: {
-    check: presets.test,
+  createSecurityNetworkCheck: {
+    check: presets.createSecurityNetworkCheck(),
+    stdout: {
+      registryPath: ".repo-contract/exceptions/security-network.json",
+      filesScanned: 1,
+      findings: [],
+      activeExceptions: {},
+      staleExceptions: [],
+      scaffoldedIds: [],
+    },
+  },
+  createSecuritySecretsCheck: { check: presets.createSecuritySecretsCheck(), file: [] },
+  createSizeCheck: {
+    check: presets.createSizeCheck({ budgets: [{ file: "dist/a.js", maxGzipBytes: 100 }] }),
+    stdout: { entries: [{ file: "dist/a.js", gzipBytes: 50 }] },
+  },
+  createStylelintCheck: { check: presets.createStylelintCheck(), stdout: [] },
+  createSuppressionGovernanceCheck: {
+    check: presets.createSuppressionGovernanceCheck(),
+    stdout: {
+      ok: true,
+      registryPath: ".repo-contract/exceptions/disable-comments.json",
+      findings: [],
+      activeExceptions: {},
+      staleExceptions: [],
+      scaffoldedIds: [],
+    },
+  },
+  createTestCheck: {
+    check: presets.createTestCheck(),
     file: {
       numFailedTests: 0,
       numFailedTestSuites: 0,
@@ -122,7 +206,7 @@ const CASES: Readonly<Record<string, Case>> = {
       testResults: [],
     },
   },
-  typecheck: { check: presets.typecheck },
+  createTypecheckCheck: { check: presets.createTypecheckCheck() },
 }
 /** Presets judged without a spawned tool's report. */
 const NOT_A_TOOL_REPORT: readonly string[] = []
@@ -165,22 +249,30 @@ describe("a crashed tool never reads as a pass", () => {
   })
 
   // Exit 1 is how these say they found something, so it is accepted only beside a finding.
-  it.each(["arethetypeswrong", "brokenLinks", "deadCode", "duplication", "securityDeps"])(
-    "%s fails when the tool exits 1 and its report finds nothing",
-    async (name) => {
-      expect(await judge(CASES[name]!, 1, FRESH)).toBe("fail")
-    },
-  )
+  it.each([
+    "createArethetypeswrongCheck",
+    "createBrokenLinksCheck",
+    "createDeadCodeCheck",
+    "createDuplicationCheck",
+    "createSecurityDepsCheck",
+  ])("%s fails when the tool exits 1 and its report finds nothing", async (name) => {
+    expect(await judge(CASES[name]!, 1, FRESH)).toBe("fail")
+  })
 
-  it("arethetypeswrong fails on a report with no problem list", async () => {
-    const entry = { check: CASES.arethetypeswrong!.check, stdout: {} }
+  it("createArethetypeswrongCheck fails on a report with no problem list", async () => {
+    const entry = { check: CASES.createArethetypeswrongCheck!.check, stdout: {} }
     expect(await judge(entry, 0, FRESH)).toBe("fail")
   })
 
-  it.each([1, 2, 139, null])("aiReview fails on unreadable output and exit %s", async (code) => {
-    const result = fakeCheckEvidence({ exitCode: code, stdout: "" })
-    expect((await CASES.aiReview!.check.policy(fakeContext(result))).outcome).toBe("fail")
-  })
+  it.each([1, 2, 139, null])(
+    "createAiReviewCheck fails on unreadable output and exit %s",
+    async (code) => {
+      const result = fakeCheckEvidence({ exitCode: code, stdout: "" })
+      expect((await CASES.createAiReviewCheck!.check.policy(fakeContext(result))).outcome).toBe(
+        "fail",
+      )
+    },
+  )
 
   it.each(FILE_REPORTS)("%s fails on a report from an earlier run", async (_name, entry) => {
     expect(await judge(entry, 0, STALE)).toBe("fail")
@@ -191,12 +283,17 @@ describe("a crashed tool never reads as a pass", () => {
   // `failOnFlakyTests`.
   it.each([
     [
-      "stylelint",
-      presets.stylelint(),
-      [{ source: "a.css", warnings: [{ line: 1, column: 1, severity: "warning", text: "w" }] }],
+      "createStylelintCheck",
+      presets.createStylelintCheck(),
+      [
+        {
+          source: "a.css",
+          warnings: [{ line: 1, column: 1, rule: "r", severity: "warning", text: "w" }],
+        },
+      ],
       2,
     ],
-    ["e2e", presets.e2e, { stats: { expected: 0, unexpected: 0, flaky: 1 } }, 1],
+    ["e2e", presets.createE2eCheck(), { stats: { expected: 0, unexpected: 0, flaky: 1 } }, 1],
   ])("%s keeps its warning on the tool's own non-zero exit", async (_name, check, stdout, code) => {
     expect(await judge({ check, stdout }, code, FRESH)).toBe("warn")
   })

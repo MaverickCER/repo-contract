@@ -28,6 +28,7 @@ Options:
   --report <file>       Mutation report for a new mutation record
                         (default reports/mutation/mutation.json)
   --json                Print the result as JSON
+  --dry-run             Show the record and what is still blank, and write nothing
   -C <dir>              Run as if started in <dir>
   -h, --help            Show this help
   -V, --version         Print the version
@@ -50,7 +51,7 @@ export function parseExceptArgs(argv) {
   const parsed = parseCommandOptions(argv, {
     values: { "--dir": "dir", "--report": "report", "-C": "cwd" },
     repeated: { "--set": "set" },
-    flags: { "--json": "json" },
+    flags: { "--json": "json", "--dry-run": "dryRun" },
     positionals: 1,
   })
   if (parsed.kind !== "run") return parsed
@@ -65,7 +66,15 @@ export function parseExceptArgs(argv) {
   const { dir = DEFAULT_DIRECTORY, report = DEFAULT_REPORT, json = false, cwd } = parsed.options
   return {
     kind: "run",
-    options: { id, set, dir, report, json, ...(cwd === undefined ? {} : { cwd }) },
+    options: {
+      id,
+      set,
+      dir,
+      report,
+      json,
+      ...(cwd === undefined ? {} : { cwd }),
+      ...(parsed.options.dryRun === true ? { dryRun: true } : {}),
+    },
   }
 }
 
@@ -82,11 +91,26 @@ function display(root, file) {
 }
 
 /**
+ * A schema that takes the registry's records as written, so `except` keeps every field, its own or not.
+ * @type {{ "~standard": { version: 1, vendor: string, validate: (value: unknown) => { value: unknown[] } | { issues: { message: string }[] } } }}
+ */
+const RAW_RECORDS = {
+  "~standard": {
+    version: 1,
+    vendor: "repo-contract",
+    validate: (value) =>
+      Array.isArray(value)
+        ? { value }
+        : { issues: [{ message: '"exceptions" must be an array of records.' }] },
+  },
+}
+
+/**
  * Finds the one registry that holds `id`.
  * @param {object} context - The run's inputs and paths.
- * @returns {Promise<{ name: string, records: object[], index: number, unreadable: string[] }>}
- *   The registry and the record's index (`-1` when none holds it). `unreadable` names every
- *   registry, or the directory, that could not be read.
+ * @returns {Promise<{ name: string, record: object | undefined, unreadable: string[] }>}
+ *   The registry and the record, or the mutation registry and no record when none holds it.
+ *   `unreadable` names every registry, or the directory, that could not be read.
  */
 async function findRecord({ input, root, directory, id }) {
   const { registries, errors } = await input.helpers.readExceptionRegistries(directory)
@@ -100,20 +124,9 @@ async function findRecord({ input, root, directory, id }) {
   }
   if (holders.length === 1) {
     const [{ name, records }] = holders
-    return {
-      name,
-      records: [...records],
-      index: records.findIndex((record) => record?.id === id),
-      unreadable,
-    }
+    return { name, record: records.find((record) => record?.id === id), unreadable }
   }
-  const mutationRegistry = registries.find(({ name }) => name === MUTATION_REGISTRY)
-  return {
-    name: MUTATION_REGISTRY,
-    records: [...(mutationRegistry?.records ?? [])],
-    index: -1,
-    unreadable,
-  }
+  return { name: MUTATION_REGISTRY, record: undefined, unreadable }
 }
 
 /**
@@ -148,7 +161,7 @@ async function mutationStub({ input, root, id, options }) {
     id,
     version: 2,
     justification: "",
-    ...input.helpers.emptyV2Fields(),
+    ...input.helpers.createEmptyV2Fields(),
     file,
     mutator,
     original,
@@ -193,7 +206,7 @@ function applySets(helpers, record, set) {
     }
     // A version 1 record has no v2 fields; giving it one moves it to version 2, blanks included.
     if (v2Keys.includes(field) && edited.version === 1) {
-      edited = { ...helpers.emptyV2Fields(), ...edited, version: 2 }
+      edited = { ...helpers.createEmptyV2Fields(), ...edited, version: 2 }
     }
     edited[field] = value
   }
@@ -220,14 +233,19 @@ function validate(input, record) {
     namespace,
     metadataKeys: Object.keys(record).filter((key) => !v2Keys.has(key)),
     // Only the problems are read: the record is already built, and nothing uses the rebuilt one.
-    validateRecord: (validated, raw, index, errors) => {
+    validateRecord: ({ core: validated, raw, index, errors }) => {
       if (helpers.SECURITY_EXCEPTION_FIELD_KEYS.some((key) => Object.hasOwn(raw, key))) {
-        helpers.validateSecurityExceptionFields(raw, index, helpers.EXCEPTION_TYPES, errors)
+        helpers.validateSecurityExceptionFields({
+          raw,
+          index,
+          allowedExceptionTypes: helpers.EXCEPTION_TYPES,
+          errors,
+        })
       }
       if (namespace === MUTATION_PREFIX) {
         const identity = Object.fromEntries(MUTATION_IDENTITY.map((key) => [key, raw[key]]))
         const derived = MUTATION_IDENTITY.every((key) => typeof identity[key] === "string")
-          ? affected.mutationExceptionId(identity)
+          ? affected.getMutationExceptionId(identity)
           : undefined
         if (derived !== validated.id) {
           errors.push(
@@ -280,7 +298,7 @@ function sameRecord(a, b) {
  * @param {(text: string) => void} input.stdout - Writes to standard output.
  * @param {(text: string) => void} input.stderr - Writes to standard error.
  * @param {object} input.helpers - The `repo-contract/helpers` engine.
- * @param {object} input.affected - `resolveMutants`, `findMutantById`, `mutationExceptionId`.
+ * @param {object} input.affected - `resolveMutants`, `findMutantById`, `getMutationExceptionId`.
  * @param {(file: string) => Promise<string | undefined>} input.readFile - Reads the mutation report.
  * @param {(dir: string) => Promise<unknown>} input.mkdir - Creates the registry directory.
  * @returns {Promise<number>} The exit status.
@@ -310,8 +328,8 @@ export async function runExcept(input) {
     const directoryProblem = checkDirectory(root)
     if (directoryProblem !== undefined) throw new ExceptError(directoryProblem)
     const found = await findRecord({ input, root, directory, id })
-    let original
-    if (found.index === -1) {
+    let original = found.record
+    if (original === undefined) {
       if (!id.startsWith(MUTATION_PREFIX)) {
         const unreadable =
           found.unreadable.length === 0
@@ -322,17 +340,22 @@ export async function runExcept(input) {
         )
       }
       original = await mutationStub({ input, root, id, options })
-    } else {
-      original = found.records[found.index]
     }
 
-    const record = applySets(input.helpers, original, options.set)
-    const problems = validate(input, record)
-    if (problems.length > 0) {
-      throw new ExceptError(
-        `the record would not be valid, so nothing was written:\n  ${problems.join("\n  ")}`,
-      )
+    // The edit, applied to the record read above, then again to the one read under the hold, so a change another
+    // command made in between is kept.
+    const edit = (base) => {
+      const edited = applySets(input.helpers, base, options.set)
+      const problems = validate(input, edited)
+      if (problems.length > 0) {
+        throw new ExceptError(
+          `the record would not be valid, so nothing was written:\n  ${problems.join("\n  ")}`,
+        )
+      }
+      return { record: edited, state: sameRecord(base, edited) ? "unchanged" : "updated" }
     }
+    let { record, state } = edit(original)
+    if (found.record === undefined) state = "created"
 
     const registryPath = path.join(directory, `${found.name}.json`)
     // A registry that failed to parse would read as empty and be rewritten without its records.
@@ -341,24 +364,37 @@ export async function runExcept(input) {
         `${display(root, registryPath)} cannot be read, so nothing was written to it. Run 'repo-contract exceptions' to see why, then fix it and run this command again.`,
       )
     }
-    const state =
-      found.index === -1 ? "created" : sameRecord(original, record) ? "unchanged" : "updated"
-    if (state !== "unchanged") {
-      // The registry is read raw. Writing back an entry that is not a record would fail midway.
-      const malformed = found.records.findIndex((entry) => typeof entry?.id !== "string")
-      if (malformed !== -1) {
+    if (state !== "unchanged" && options.dryRun !== true) {
+      await input.mkdir(directory)
+      const updated = await input.helpers.updateExceptionRegistry({
+        path: registryPath,
+        schema: RAW_RECORDS,
+        update: (records) => {
+          // The registry is read raw. Writing back an entry that is not a record would fail midway.
+          const malformed = records.findIndex((entry) => typeof entry?.id !== "string")
+          if (malformed !== -1) {
+            throw new ExceptError(
+              `${display(root, registryPath)} has an entry at exceptions[${String(malformed)}] that is not a record with a string id, so nothing was written to it. Fix or remove that entry, then run this command again.`,
+            )
+          }
+          const current = records.find((entry) => entry.id === id)
+          if (current === undefined) {
+            // New, or another command removed it since it was read above.
+            state = "created"
+            return [...records, record]
+          }
+          const next = edit(current)
+          record = next.record
+          state = next.state
+          if (state === "unchanged") return undefined
+          return records.map((entry) => (entry === current ? next.record : entry))
+        },
+      })
+      if (!updated.ok) {
         throw new ExceptError(
-          `${display(root, registryPath)} has an entry at exceptions[${String(malformed)}] that is not a record with a string id, so nothing was written to it. Fix or remove that entry, then run this command again.`,
+          `could not write ${display(root, registryPath)}: ${updated.errors.join(" ")}`,
         )
       }
-      const records =
-        found.index === -1
-          ? [...found.records, record]
-          : found.records.map((entry, index) => (index === found.index ? record : entry))
-      await input.mkdir(directory)
-      const written = await input.helpers.writeExceptionRegistry({ path: registryPath, records })
-      if (!written.ok)
-        throw new ExceptError(`could not write ${display(root, registryPath)}: ${written.error}`)
     }
 
     const missing = missingFields(input.helpers, record)
@@ -372,10 +408,15 @@ export async function runExcept(input) {
         complete: missing.length === 0,
         missing,
         record,
+        ...(options.dryRun === true ? { dryRun: true } : {}),
       }
       input.stdout(`${JSON.stringify(result, null, 2)}\n`)
     } else {
-      const lines = [`${id}: ${state} in ${registry}.`]
+      const lines = [
+        options.dryRun === true
+          ? `${id}: would be ${state} in ${registry} (--dry-run: nothing written).`
+          : `${id}: ${state} in ${registry}.`,
+      ]
       if (missing.length === 0) {
         lines.push(
           `Complete. The check that owns ${registry} still judges the record on its next run.`,

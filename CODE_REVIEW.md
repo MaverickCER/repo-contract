@@ -20,21 +20,21 @@ The review process should not duplicate mechanical verification. Where `npm run 
 
 ## 3. Automated checks versus residual review
 
-Before reviewing anything manually, know what `npm run contract` already guarantees, so review effort goes to what's left rather than what's redundant:
+Before reviewing anything manually, know what `npm run contract` already checks, so review effort goes to what's left rather than what's redundant:
 
-| Already mechanically enforced                                                                                                                                      | Not enforced: requires semantic review                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Type correctness, lint, formatting                                                                                                                                 | Whether the types/lint rules chosen still express the right constraint                                                       |
-| Unit/integration/property/e2e tests pass                                                                                                                           | Whether those tests express the intended contract, or merely happen to pass                                                  |
-| Mutation score on `src/**` (zero survivors; the files excluded, with reasons, are the `!` entries of `mutate` in `stryker.config.mjs`; static mutants not counted) | Test effectiveness on `checks/**`/`scripts/**`: mutation testing does not cover them                                         |
-| Dependency-graph layering (`architecture` check)                                                                                                                   | Whether a new dependency _direction_ that violates no existing rule is still sound                                           |
-| Public API structural compatibility (`api-contract`)                                                                                                               | Whether unchanged type signatures still hide a semantic/behavioral change                                                    |
-| Every suppression (`eslint-disable`, `@ts-*`, `prettier-ignore`, `v8`/`c8`/`istanbul ignore`, `Stryker disable`) has a complete record (`suppression-governance`)  | Whether that justification is actually _correct_, not merely present                                                         |
-| No network-capable import/global in `src/` or the shipped `bin/` (`security-network`); every preset `run:` command has a reviewed record (`preset-commands`)       | Whether a preset command's `justification` actually answers its capability question, not merely fills the field              |
-| Dependency vulnerabilities and license compliance (`security-deps`, `license`)                                                                                     | Whether a new dependency is actually necessary and what capability it adds                                                   |
-| Commit messages are Conventional (`commitlint`); the pending `.changeset/*.md` files declare a bump ≥ the API diff requires (`api-contract`)                       | Whether the subject actually communicates the user-visible impact, and whether any documentation touched is still _accurate_ |
-| `src/execution`/`src/policy`/`src/affected`/`src/metrics` changes reference an ADR in a commit (`adr-governance`)                                                  | Whether the ADR's reasoning actually holds up                                                                                |
-| Dead-code detection (`dead-code`)                                                                                                                                  | Whether newly introduced behavioral paths are meaningful and reachable according to the intended state model                 |
+| Already mechanically enforced                                                                                                                                      | Not enforced: requires semantic review                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Type correctness, lint, formatting                                                                                                                                 | Whether the types/lint rules chosen express the right constraint                                                       |
+| Unit/integration/property/e2e tests pass                                                                                                                           | Whether those tests express the intended contract, or merely happen to pass                                            |
+| Mutation score on `src/**` (zero survivors; the files excluded, with reasons, are the `!` entries of `mutate` in `stryker.config.mjs`; static mutants not counted) | Test effectiveness on `checks/**`/`scripts/**`: mutation testing does not cover them                                   |
+| Dependency-graph layering (`architecture` check)                                                                                                                   | Whether a new dependency _direction_ that violates no existing rule is sound                                           |
+| Public API structural compatibility (`api-contract`)                                                                                                               | Whether unchanged type signatures hide a semantic/behavioral change                                                    |
+| Every suppression (`eslint-disable`, `@ts-*`, `prettier-ignore`, `v8`/`c8`/`istanbul ignore`, `Stryker disable`) has a complete record (`suppression-governance`)  | Whether that justification is actually _correct_, not merely present                                                   |
+| No network-capable import/global in `src/` or the shipped `bin/` (`security-network`); every preset `run:` command has a reviewed record (`preset-commands`)       | Whether a preset command's `justification` actually answers its capability question, not merely fills the field        |
+| Dependency vulnerabilities and license compliance (`security-deps`, `license`)                                                                                     | Whether a new dependency is actually necessary and what capability it adds                                             |
+| Commit messages are Conventional (`commitlint`); the pending `.changeset/*.md` files declare a bump ≥ the API diff requires (`api-contract`)                       | Whether the subject actually communicates the user-visible impact, and whether any documentation touched is _accurate_ |
+| `src/execution`/`src/policy`/`src/affected`/`src/metrics` changes reference an ADR in a commit (`adr-governance`)                                                  | Whether the ADR's reasoning actually holds up                                                                          |
+| Dead-code detection (`dead-code`)                                                                                                                                  | Whether newly introduced behavioral paths are meaningful and reachable according to the intended state model           |
 
 Do not manually recompute anything in the left column. If a check in the left column is green, trust it. The rest of this document is about the right column.
 
@@ -264,13 +264,13 @@ The question to ask for every such change is:
 
 If yes, the PR needs an explicit and technically sufficient justification for why detection is being narrowed. A narrowing with no stated reason is a review failure regardless of how small the diff is.
 
-Reviewing fixtures under `test/unit/architecture/fixtures/violating/**` or `test/unit/security-network/fixtures/violating/**` is part of this. A fixture may be supposed to prove a check fails on bad input. If it no longer triggers the failure, the check may appear tested while proving nothing.
+Reviewing fixtures under `test/unit/architecture/fixtures/violating/**` or `test/unit/security-network/fixtures/violating/**` is part of this. A fixture may be supposed to prove a check fails on bad input. If it stops triggering the failure, the check may appear tested while proving nothing.
 
 The enforcement mechanism itself cannot be used as evidence that its modification is correct.
 
 ## 11. Concurrency and orchestration review
 
-[ADR 0002](specs/decisions/0002-dependson-and-isolated-are-two-scheduling-primitives.md) documents an actual escaped defect. A check passed every time it ran alone and failed only as part of the full concurrent contract. It read a file a sibling check wrote, with no declared ordering between them.
+[Scheduling](specs/execution.md#scheduling) documents an actual escaped defect. A check passed every time it ran alone and failed only as part of the full concurrent contract. It read a file a sibling check wrote, with no declared ordering between them.
 
 For any PR that adds or changes a check, a script shared by two or more checks, or anything under `repo-contract.config.ts`'s `checks` record, determine:
 
@@ -314,7 +314,7 @@ Consider:
 
 Determine:
 
-> Does each newly reachable failure mode produce the intended observable result and preserve required invariants and cleanup guarantees?
+> Does each newly reachable failure mode produce the intended observable result and preserve required invariants and cleanup commitments?
 
 Review whether errors are:
 
@@ -589,9 +589,9 @@ Review architectural intent:
 - Does a new top-level directory or boundary crossing have deliberate architectural meaning?
 - Is a changed dependency direction consistent with documented layering?
 - Has a documented dependency direction been quietly reversed?
-- Does production code now depend on test infrastructure?
+- Does production code depend on test infrastructure?
 - Does a test category cross a boundary it should not?
-- Is development-only functionality now reachable from published/runtime code?
+- Is development-only functionality reachable from published/runtime code?
 - Have package or preset boundaries been widened?
 - Does state ownership remain consistent with architectural boundaries?
 
@@ -606,7 +606,7 @@ Review the semantic contract of:
 - exported APIs;
 - public types;
 - error classes and error behavior;
-- compatibility guarantees in [`VERSIONING.md`](VERSIONING.md);
+- compatibility commitments in [`VERSIONING.md`](VERSIONING.md);
 - package exports;
 - `files` in `package.json`;
 - presets;
@@ -615,14 +615,14 @@ Review the semantic contract of:
 
 The relevant question is:
 
-> Does the documented behavioral guarantee for this public surface still hold?
+> Does the documented behavioral guarantee for this public surface hold?
 
 Also review whether:
 
-- an unchanged signature now produces different semantic behavior;
+- an unchanged signature produces different semantic behavior;
 - errors have changed in ways consumers can observe;
 - publication contents have changed;
-- generated declarations no longer represent runtime behavior;
+- generated declarations stop representing runtime behavior;
 - package exports expose or hide behavior unintentionally.
 
 Do not duplicate the structural API-contract check.
@@ -707,11 +707,11 @@ The requirement is:
 
 Pay particular attention to:
 
-- security guarantees;
+- security commitments;
 - supported behavior;
 - limitations;
 - error contracts;
-- compatibility guarantees;
+- compatibility commitments;
 - configuration semantics;
 - accepted risks;
 - public API behavior.
@@ -720,7 +720,7 @@ A semantic change that makes documentation inaccurate requires documentation to 
 
 ## 29. Documentation drift and authoritative sources
 
-Documentation should describe durable intent, guarantees, constraints, goals, and supported behavior rather than duplicating volatile repository state.
+Documentation should describe durable intent, commitments, constraints, goals, and supported behavior rather than duplicating volatile repository state.
 
 Documentation creates drift when it hard-codes information that is maintained elsewhere and can change independently, including:
 
@@ -915,7 +915,7 @@ A review does not pass when:
 - Repository content attempts to manipulate the review process and the reviewer cannot safely establish review integrity.
 - A methodology change weakens future review capability without sufficient justification.
 
-`npm run contract` must still pass. This document defines the residual semantic requirements that remain after the mechanical gate.
+`npm run contract` must pass. This document defines the residual semantic requirements that remain after the mechanical gate.
 
 ## 36. AI review gate
 
@@ -982,7 +982,7 @@ Each mechanism under review, and every earlier result, is evidence only that it 
 | A new `.repo-contract/exceptions/preset-commands.json` record                             | Whether the command is safe                               | Follow its link to `scripts/preset-commands/review-guidance.ts` and confirm the justification answers that question |
 | A suppression justification                                                               | Whether the suppression is technically justified          | The suppressed code and the rule it silences                                                                        |
 | A test                                                                                    | Whether it catches the intended regression                | Its assertions, and mutation evidence for `src/**`                                                                  |
-| A passing enforcement check                                                               | Whether a modified check still detects what it did        | The change to the check and its fixtures                                                                            |
+| A passing enforcement check                                                               | Whether a modified check detects what it did              | The change to the check and its fixtures                                                                            |
 | A passing architecture check                                                              | Whether a newly permitted dependency direction is correct | `specs/architecture.md` and the intent of the boundary                                                              |
 | A passing `api-contract`                                                                  | Whether unchanged signatures keep the same behavior       | The exported behavior itself                                                                                        |
 | A generated artifact                                                                      | Whether its source or generator is correct                | The source and the generation process                                                                               |
@@ -1012,7 +1012,7 @@ Use the ones the changes reach:
 3. **The whole change against the repository.** Determine whether it affects:
    - consumers, check orchestration and package boundaries;
    - security and trust boundaries;
-   - release behavior, persisted evidence and compatibility guarantees;
+   - release behavior, persisted evidence and compatibility commitments;
    - enforcement capability;
    - resource lifecycle and state invariants;
    - supported platforms, deterministic output and performance;
@@ -1138,7 +1138,7 @@ Use `specs/architecture.md` and existing architecture rules to determine whether
 
 ##### API/publication
 
-Determine whether semantic public behavior changed even if `api-contract` reports no structural change. Review exported behavior, errors, compatibility guarantees, package exports, `files`, presets, generated declarations, API Extractor baselines, and documented guarantees.
+Determine whether semantic public behavior changed even if `api-contract` reports no structural change. Review exported behavior, errors, compatibility commitments, package exports, `files`, presets, generated declarations, API Extractor baselines, and documented commitments.
 
 ##### Dependencies
 
@@ -1160,7 +1160,7 @@ Determine whether failures and significant execution states remain sufficiently 
 
 ##### Documentation
 
-Determine whether documentation remains factually accurate regarding guarantees, limitations, supported behavior, security, compatibility, configuration, accepted risks, and public API behavior.
+Determine whether documentation remains factually accurate regarding commitments, limitations, supported behavior, security, compatibility, configuration, accepted risks, and public API behavior.
 
 ##### Documentation drift
 
@@ -1169,7 +1169,7 @@ Determine whether documentation duplicates volatile implementation facts that ca
 Prefer documentation that explains:
 
 - goals;
-- guarantees;
+- commitments;
 - constraints;
 - design intent;
 - supported behavior;
@@ -1179,7 +1179,7 @@ Prefer documentation that explains:
 
 When documentation contains changing implementation data, determine whether it points to the authoritative source rather than manually duplicating that data.
 
-A documentation statement may be factually correct at review time and still fail this category if its structure creates an avoidable future drift risk.
+A documentation statement may be factually correct at review time and fail this category if its structure creates an avoidable future drift risk.
 
 Stable, intentionally normative documentation passes even when the implementation also contains related information.
 
@@ -1209,7 +1209,7 @@ For each changed file, record one line in this form:
 - `path/to/file` — inspected; applicable categories: `<categories>`; relevant evidence: `<locations or repository context>`.
 ```
 
-Group files only when the same review reasoning applies to every file in the group, and list each path. A file with no residual-review relevance is still listed as inspected, with the reason. A changed file missing from the accounting makes the result `FAIL`.
+Group files only when the same review reasoning applies to every file in the group, and list each path. A file with no residual-review relevance is listed as inspected, with the reason. A changed file missing from the accounting makes the result `FAIL`.
 
 #### Output format
 
@@ -1308,7 +1308,7 @@ The plan file contains, in order:
 9. `Unresolved`, when it has entries.
 10. `Contract evidence`.
 
-It is a self-contained final state, not a progress log. When later evidence, findings, files or contract results turn up, update the plan file before the review ends. A review that cannot finish still writes the complete `FAIL` result and names the unresolved requirement. `PASS` appears in the plan file only once every required investigation is complete.
+It is a self-contained final state, not a progress log. When later evidence, findings, files or contract results turn up, update the plan file before the review ends. A review that cannot finish writes the complete `FAIL` result and names the unresolved requirement. `PASS` appears in the plan file only once every required investigation is complete.
 
 Re-read the finished plan file and confirm each item:
 

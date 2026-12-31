@@ -8,17 +8,16 @@
 // This is a repository-internal review mechanism, not shipped code. It discovers every external
 // command that a published preset (a .ts module under src/presets/) spawns. It holds each one to a
 // reviewed record in .repo-contract/exceptions/preset-commands.json. See
-// specs/decisions/0007-no-network-surface.md.
+// specs/capabilities.md.
 
 import { mkdir, readFile } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import * as ts from "typescript"
 import {
   loadExceptionRegistry,
   reconcileExceptions,
   writeExceptionRegistry,
-  asFlatExceptionRecords,
+  flattenExceptionRecords,
   validateExceptionRegistry,
 } from "../../src/helpers/index.js"
 import type { StandardSchemaV1 } from "../../src/helpers/index.js"
@@ -31,7 +30,8 @@ import type {
 } from "./evidence-types.js"
 import { derivePresetCommandId } from "./evidence-types.js"
 import { PRESET_COMMAND_EXCEPTION_SCHEMA, createPresetCommandStub } from "./registry.js"
-import { guidanceFor } from "./review-guidance.js"
+import { getGuidanceFor } from "./review-guidance.js"
+import { getIsMain } from "../is-main.mjs"
 
 const REGISTRY_RELATIVE_PATH = ".repo-contract/exceptions/preset-commands.json"
 
@@ -54,7 +54,7 @@ const registrySchema: StandardSchemaV1<unknown, readonly PresetCommandExceptionR
  * @param repoRelativePath - A repo-relative, POSIX-separated file path.
  * @returns `true` if this file is a published preset module.
  */
-function isPresetModule(repoRelativePath: string): boolean {
+function getIsPresetModule(repoRelativePath: string): boolean {
   return repoRelativePath.startsWith("src/presets/") && repoRelativePath.endsWith(".ts")
 }
 
@@ -113,10 +113,10 @@ export function scanPresetModule(relativePath: string, text: string): ScanResult
     if (ts.isArrayLiteralExpression(value)) {
       const [element] = value.elements
       if (element !== undefined && ts.isSpreadElement(element)) {
-        // `run: [...argv]` runs a command the consumer passes the preset (`aiReview`'s `agent`).
+        // `run: [...argv]` runs a command the consumer passes the preset (`createAiReviewCheck()`'s `agent`).
         // The preset chooses no command there. The record is keyed by the preset file instead:
         // `consumer-supplied/<file>`. Its review covers how that file builds the command line.
-        // See specs/decisions/0024-the-aireview-preset-gates-on-scored-json-from-a-consumer-chosen-agent.md.
+        // See specs/surface.md.
         commands.push({
           command: `consumer-supplied/${path.posix.basename(relativePath, ".ts")}`,
           file: relativePath,
@@ -190,7 +190,9 @@ export async function scanPresetCommands(root: string): Promise<{
   readonly findings: readonly PresetCommandFinding[]
   readonly nonLiteral: readonly NonLiteralPresetCommand[]
 }> {
-  const files = (await listSourceFiles(root)).filter((relativePath) => isPresetModule(relativePath))
+  const files = (await listSourceFiles(root)).filter((relativePath) =>
+    getIsPresetModule(relativePath),
+  )
   const perFile = await Promise.all(
     files.map(async (relativePath) => {
       const text = await readFile(path.join(root, relativePath), "utf8")
@@ -261,7 +263,7 @@ export async function runPresetCommandsScan(root: string): Promise<PresetCommand
   }
   const write = await writeExceptionRegistry({
     path: registryPath,
-    records: asFlatExceptionRecords([...activeRecords, ...staleRecords]),
+    records: flattenExceptionRecords([...activeRecords, ...staleRecords]),
   })
   if (!write.ok)
     return { ...base, ok: true, registryError: [`Writing the registry failed: ${write.error}`] }
@@ -280,11 +282,11 @@ export async function runPresetCommandsScan(root: string): Promise<PresetCommand
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (getIsMain(import.meta.url)) {
   const evidence = await runPresetCommandsScan(process.cwd())
   if (evidence.ok && evidence.scaffoldedIds.length > 0) {
     const lines = evidence.scaffoldedIds.map(
-      (id) => `  - ${guidanceFor(id.slice("preset-command:".length))}`,
+      (id) => `  - ${getGuidanceFor(id.slice("preset-command:".length))}`,
     )
     process.stderr.write(
       `Scaffolded ${String(evidence.scaffoldedIds.length)} preset-command stub(s) in ${REGISTRY_RELATIVE_PATH}:\n${lines.join("\n")}\n` +

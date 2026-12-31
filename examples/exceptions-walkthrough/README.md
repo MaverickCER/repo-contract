@@ -3,7 +3,7 @@
 > **Advanced / Experimental.** This example uses `repo-contract/helpers`, whose
 > signature and behavior may change in a minor or patch release (see
 > [`../../VERSIONING.md`](../../VERSIONING.md)). Start with
-> [`../day-one-walkthrough`](../day-one-walkthrough) for the mainline adoption
+> [`../day-one-walkthrough`](../day-one-walkthrough/README.md) for the mainline adoption
 > story. Reach for this pattern only when a repository needs to say _"this
 > specific finding is reviewed and accepted, here is why"_. The waiver must not
 > weaken the check for everything else.
@@ -12,7 +12,7 @@
 
 A dependency-advisory check finds three issues. One is a real, reviewed,
 production-irrelevant false positive that cannot be fixed this quarter. The
-blunt options are both bad: suppress the whole check (now nothing is enforced),
+blunt options are both bad: suppress the whole check (then nothing is enforced),
 or leave it red forever (the team stops reading it).
 
 The middle path is a **registry of justified exceptions**. Each one is matched to a
@@ -32,7 +32,7 @@ finding is or how it maps to a record; that stays in this example's own code.
 
 The organization's stance, from [`exception-policy.ts`](https://github.com/MaverickCER/repo-contract/blob/main/examples/exceptions-walkthrough/exception-policy.ts):
 
-```ts
+```text
 critical / high → forbidden      // cannot be waived at all
 moderate        → exception      // waivable, but only with justification + alternatives
 low             → allowed        // accepted silently
@@ -84,6 +84,6 @@ without anyone having touched the check's own code.
 - [The guide's **Advanced: governed exceptions** section](../../GUIDE.md#advanced-governed-exceptions):
   the full helper surface (`loadExceptionRegistry`, `resolveExceptionPolicy`,
   `evaluateExceptionRecord`, `reconcileExceptions`, `hashRequirementFields`).
-- [`../day-one-walkthrough`](../day-one-walkthrough): the companion mainline
+- [`../day-one-walkthrough`](../day-one-walkthrough/README.md): the companion mainline
   example: rolling out a new shared requirement as a dated `warn` → `fail`.
 - [`../README.md`](../README.md): the layered organizational governance model.

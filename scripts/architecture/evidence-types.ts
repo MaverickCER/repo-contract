@@ -61,7 +61,7 @@ export type TestCategoryBoundariesEvidence = ScanEvidence
  * scan checks only mechanical shape: filename, duplicate numbers, required headings. It never
  * judges whether an ADR's actual reasoning holds up. It never reads git history either, so a
  * numbering gap is accepted by design. See
- * specs/decisions/0009-conventional-commits-versioning-and-local-gates.md.
+ * specs/tooling.md.
  */
 export type AdrStructureEvidence = ScanEvidence
 

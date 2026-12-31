@@ -2,9 +2,9 @@
 "repo-contract": minor
 ---
 
-Security fixes. One of them changes the `securityDeps` record format, so existing records need one step.
+Security fixes. One of them changes the `createSecurityDepsCheck()` record format, so existing records need one step.
 
-- **A `securityDeps` record now covers one advisory.** Its id is `security-deps:<package>@<range>#<advisory>`. It also holds `advisory` and `detected`, the date it was first written as `YYYY-MM-DD`. Before, one record could accept every advisory npm grouped under a package.
+- **A `createSecurityDepsCheck()` record now covers one advisory.** Its id is `security-deps:<package>@<range>#<advisory>`. It also holds `advisory` and `detected`, the date it was first written as `YYYY-MM-DD`. Before, one record could accept every advisory npm grouped under a package.
 - **Migration:** a record without `advisory` fails with a message saying what to do. Delete it, run the check, and fill in the blank record it writes.
 - **A record past `expires` accepts nothing.**
 - **A preset trusts a report only from a finished run.** It fails when its tool exits in a way a finished run cannot, or when the report on disk is from an earlier run.

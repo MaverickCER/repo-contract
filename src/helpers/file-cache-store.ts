@@ -7,7 +7,9 @@ import {
   rm as rmFromFs,
 } from "node:fs/promises"
 import path from "node:path"
-import { createExclusiveFile, readRegularFile } from "./no-follow.js"
+import { splitCachePath } from "./cache-path.js"
+import { createExclusiveFile, readRegularFile, readRegularFileWithin } from "./no-follow.js"
+import { getOwnErrorCode } from "./read-if-present.js"
 
 /**
  * A directory used as a cache store: paths are relative and slash-separated, each maps to a file.
@@ -31,8 +33,8 @@ const TEMPORARY = /\.\d+\.[0-9a-f]+\.tmp$/
  * @param error - What a file operation threw.
  * @returns Whether it means another writer has the file in use right now.
  */
-function isContended(error: unknown): boolean {
-  const { code } = error as NodeJS.ErrnoException
+function getIsContended(error: unknown): boolean {
+  const code = getOwnErrorCode(error)
   return code === "EPERM" || code === "EBUSY" || code === "EACCES"
 }
 
@@ -40,31 +42,9 @@ function isContended(error: unknown): boolean {
  * @param error - What a file operation threw.
  * @returns Whether it only means that the path, or a directory on the way to it, is not there.
  */
-function isAbsent(error: unknown): boolean {
-  const { code } = error as NodeJS.ErrnoException
+function getIsAbsent(error: unknown): boolean {
+  const code = getOwnErrorCode(error)
   return code === "ENOENT" || code === "ENOTDIR"
-}
-
-/**
- * @param value - A path from the caller.
- * @returns The path's segments.
- * @throws {TypeError} If the path is empty, absolute, or could name anything outside the store.
- */
-function segmentsOf(value: string): string[] {
-  const segments = value.split("/")
-  const safe = segments.every(
-    (segment) =>
-      segment !== "" &&
-      segment !== "." &&
-      segment !== ".." &&
-      !segment.includes("\\") &&
-      !segment.includes("\0") &&
-      !segment.includes(":"),
-  )
-  if (!safe) {
-    throw new TypeError(`Unsafe cache path ${JSON.stringify(value)}.`)
-  }
-  return segments
 }
 
 /**
@@ -79,11 +59,13 @@ function segmentsOf(value: string): string[] {
  * import { createFileCacheStore } from "repo-contract/helpers"
  *
  * const cache = createCache({ store: createFileCacheStore(".repo-contract/cache"), mode: "read-write" })
- * console.log(await cache.stats())
+ * console.log(await cache.getStats())
  * ```
+ * @remarks
+ * Creating the store never throws. Each operation rejects with a `TypeError` for a path that is not a safe relative path, and with an `Error` if the path leads outside the directory through a link.
  */
 export function createFileCacheStore(directory: string): FileCacheStore {
-  const locate = (value: string): string => path.join(directory, ...segmentsOf(value))
+  const locate = (value: string): string => path.join(directory, ...splitCachePath(value))
 
   /**
    * Refuses a folder that leads outside the store, such as a link planted in the cache
@@ -99,7 +81,7 @@ export function createFileCacheStore(directory: string): FileCacheStore {
       real = await realpathFromFs(folder)
       root = await realpathFromFs(directory)
     } catch (error) {
-      if (isAbsent(error)) return false
+      if (getIsAbsent(error)) return false
       throw error
     }
     if (real !== root && !real.startsWith(root + path.sep)) {
@@ -144,7 +126,7 @@ export function createFileCacheStore(directory: string): FileCacheStore {
     try {
       children = await readdirFromFs(path.join(directory, relative), { withFileTypes: true })
     } catch (error) {
-      if (isAbsent(error)) {
+      if (getIsAbsent(error)) {
         return found
       }
       throw error
@@ -162,13 +144,13 @@ export function createFileCacheStore(directory: string): FileCacheStore {
 
   return {
     async read(value) {
-      const target = locate(value)
       try {
-        if (!(await assertInside(target))) return undefined
-        // Opened without following a link, so the file read is the one the check saw.
-        return await readRegularFile(target)
+        if (!(await assertInside(locate(value)))) return undefined
+        // Each folder below the store is opened without following a link, so a folder swapped for a
+        // link after the check above is refused rather than read through.
+        return await readRegularFileWithin(directory, splitCachePath(value).join("/"))
       } catch (error) {
-        if (isAbsent(error)) {
+        if (getIsAbsent(error)) {
           return undefined
         }
         throw error
@@ -189,7 +171,7 @@ export function createFileCacheStore(directory: string): FileCacheStore {
         await rmFromFs(temporary, { force: true })
         // Windows refuses to replace a file another writer has open. Entries are named by what they
         // were computed from, so a concurrent writer's complete value stands in for ours.
-        if (isContended(error)) {
+        if (getIsContended(error)) {
           try {
             await readRegularFile(target)
             return
@@ -209,7 +191,7 @@ export function createFileCacheStore(directory: string): FileCacheStore {
 
     async list(prefix) {
       if (prefix !== "") {
-        segmentsOf(prefix.replace(/\/$/, ""))
+        splitCachePath(prefix.replace(/\/$/, ""))
       }
       const folder = prefix.slice(0, Math.max(0, prefix.lastIndexOf("/")))
       // The walk skips links it meets, but its starting folder is opened by name.

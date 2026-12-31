@@ -52,13 +52,32 @@ const NAMES = new Set([
 const PREFIXES = ["GITHUB_", "RUNNER_", "npm_", "NVM_", "VITEST_", "STRYKER_"]
 
 /**
+ * Names under an allowed prefix that a check still does not see: the files a GitHub Actions step
+ * writes to change the workflow. GITHUB_ENV, GITHUB_PATH, GITHUB_OUTPUT and GITHUB_STATE set the
+ * environment, PATH, outputs and saved state of later steps, so a check that could write one could
+ * change what those steps run. No check here needs them. GITHUB_STEP_SUMMARY is the step's summary.
+ * Vitest appends a report to it whenever GITHUB_ACTIONS is "true", so every test check would add
+ * one, and GitHub refuses a step summary over 1,048,576 bytes and then shows none of it. The runner
+ * (run-contract.mjs) writes one size-capped summary instead. GITHUB_ACTIONS itself stays: checks
+ * read it to know they run in CI.
+ */
+const WITHHELD = new Set([
+  "GITHUB_ENV",
+  "GITHUB_OUTPUT",
+  "GITHUB_PATH",
+  "GITHUB_STATE",
+  "GITHUB_STEP_SUMMARY",
+])
+
+/**
  * @param {NodeJS.ProcessEnv} env - normally `process.env`.
  * @returns {Record<string, string>} the subset a check receives.
  */
-export function scopedEnv(env) {
+export function createScopedEnv(env) {
   const out = {}
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined) continue
+    if (WITHHELD.has(name)) continue
     if (NAMES.has(name) || PREFIXES.some((prefix) => name.startsWith(prefix))) out[name] = value
   }
   return out

@@ -1,9 +1,25 @@
 import type { PlannedCheck, TierCheckId, TierDefinition, TierName, TierSettings } from "./types.js"
 
-/** The tier names, loosest first. */
+/**
+ * The tier names, loosest first.
+ * @example
+ * ```ts
+ * import { TIER_NAMES } from "repo-contract/tiers"
+ *
+ * for (const name of TIER_NAMES) console.log(name)
+ * ```
+ */
 export const TIER_NAMES: readonly TierName[] = ["basic", "app", "library", "strict"]
 
-/** The checks that only matter to a package someone installs. On a `private: true` package they pass as not applicable. */
+/**
+ * The checks that only matter to a package someone installs. On a `private: true` package they pass as not applicable.
+ * @example
+ * ```ts
+ * import { LIBRARY_ONLY_CHECKS } from "repo-contract/tiers"
+ *
+ * const onlyForLibraries = LIBRARY_ONLY_CHECKS.includes("Packaging")
+ * ```
+ */
 export const LIBRARY_ONLY_CHECKS: readonly TierCheckId[] = [
   "Packaging",
   "TypeResolution",
@@ -22,6 +38,7 @@ export const PRESET_SETTINGS: TierSettings = {
   Duplication: { maxPercentage: 0 },
   Crap: { threshold: 30, maxComplexity: 20 },
   Mutation: { minScore: 80 },
+  DocsLinks: {},
 }
 
 const APP_SETTINGS: TierSettings = { ...PRESET_SETTINGS, Duplication: { maxPercentage: 2 } }
@@ -89,6 +106,8 @@ const DEFINITIONS: Readonly<Record<TierName, TierDefinition>> = {
       Duplication: { maxPercentage: 0.75 },
       Crap: PRESET_SETTINGS.Crap,
       Mutation: PRESET_SETTINGS.Mutation,
+      // A release crawl cannot call a link it never reached verified.
+      DocsLinks: { maxRateLimited: 0 },
     },
     planned: [
       {
@@ -119,17 +138,26 @@ const DEFINITIONS: Readonly<Record<TierName, TierDefinition>> = {
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
  * @example
  * ```ts
- * import { tierDefinition } from "repo-contract/tiers"
+ * import { getTierDefinition } from "repo-contract/tiers"
  *
- * const { extends: below } = tierDefinition("app") // "basic"
+ * const { extends: below } = getTierDefinition("app") // "basic"
  * ```
  */
-export function tierDefinition(name: TierName): TierDefinition {
+export function getTierDefinition(name: TierName): TierDefinition {
   // `Object.hasOwn` keeps an inherited key such as "toString" from passing for a tier.
   if (!Object.hasOwn(DEFINITIONS, name)) {
     throw new TypeError(`Unknown tier "${name}". The tiers are ${TIER_NAMES.join(", ")}.`)
   }
   return DEFINITIONS[name]
+}
+
+/**
+ * Names the function `repo-contract/tiers` exports for a tier, so a message can tell the reader what to call.
+ * @param name - the tier.
+ * @returns the factory's name: `strict` gives `createStrictTier`.
+ */
+export function getTierFactoryName(name: TierName): string {
+  return `create${name.charAt(0).toUpperCase()}${name.slice(1)}Tier`
 }
 
 /**
@@ -139,14 +167,14 @@ export function tierDefinition(name: TierName): TierDefinition {
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
  * @example
  * ```ts
- * import { tierChecks } from "repo-contract/tiers"
+ * import { getTierChecks } from "repo-contract/tiers"
  *
- * tierChecks("basic") // ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
+ * getTierChecks("basic") // ["Format", "Lint", "Typecheck", "Tests", "SecuritySecrets", "SecurityDeps"]
  * ```
  */
-export function tierChecks(name: TierName): readonly TierCheckId[] {
-  const definition = tierDefinition(name)
-  const below = definition.extends === undefined ? [] : tierChecks(definition.extends)
+export function getTierChecks(name: TierName): readonly TierCheckId[] {
+  const definition = getTierDefinition(name)
+  const below = definition.extends === undefined ? [] : getTierChecks(definition.extends)
   return [...below, ...definition.adds]
 }
 
@@ -158,14 +186,14 @@ export function tierChecks(name: TierName): readonly TierCheckId[] {
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
  * @example
  * ```ts
- * import { tierSettings } from "repo-contract/tiers"
+ * import { getTierSettings } from "repo-contract/tiers"
  *
- * const settings = tierSettings("library")
+ * const settings = getTierSettings("library")
  * console.log(settings)
  * ```
  */
-export function tierSettings(name: TierName): TierSettings {
-  return tierDefinition(name).settings
+export function getTierSettings(name: TierName): TierSettings {
+  return getTierDefinition(name).settings
 }
 
 /**
@@ -175,13 +203,13 @@ export function tierSettings(name: TierName): TierSettings {
  * @throws {TypeError} when `name` is not one of {@link TIER_NAMES}.
  * @example
  * ```ts
- * import { plannedChecks } from "repo-contract/tiers"
+ * import { getPlannedChecks } from "repo-contract/tiers"
  *
- * for (const check of plannedChecks("strict")) console.log(check.id)
+ * for (const check of getPlannedChecks("strict")) console.log(check.id)
  * ```
  */
-export function plannedChecks(name: TierName): readonly PlannedCheck[] {
-  const definition = tierDefinition(name)
-  const below = definition.extends === undefined ? [] : plannedChecks(definition.extends)
+export function getPlannedChecks(name: TierName): readonly PlannedCheck[] {
+  const definition = getTierDefinition(name)
+  const below = definition.extends === undefined ? [] : getPlannedChecks(definition.extends)
   return [...below, ...definition.planned]
 }

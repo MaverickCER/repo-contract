@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest"
 import {
-  asFlatExceptionRecords,
-  emptyV2Fields,
+  flattenExceptionRecords,
+  createEmptyV2Fields,
   evaluateFindingVerdict,
   EXCEPTION_METHODS,
   EXCEPTION_TYPES,
   EXCEPTION_V2_FIELD_KEYS,
-  exceptionRegistryStandardSchema,
-  isExpired,
-  isLegacyRecord,
-  isValidNonEmptyStringField,
+  createExceptionRegistryStandardSchema,
+  getIsExpired,
+  getIsLegacyRecord,
+  getIsValidNonEmptyStringField,
   LEGACY_FIELD_VALUE,
-  recordFieldValue,
+  getRecordFieldValue,
   SECURITY_EXCEPTION_FIELD_KEYS,
   validateExceptionRegistry,
   validateSecurityExceptionFields,
@@ -21,6 +21,7 @@ import type {
   ExceptionRegistrySchema,
   ExceptionType,
 } from "../../../src/helpers/index.js"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 
 interface ToyRecord {
   readonly id: string
@@ -32,7 +33,7 @@ interface ToyRecord {
 const schema: ExceptionRegistrySchema<ToyRecord> = {
   namespace: "toy:",
   metadataKeys: ["slug"],
-  validateRecord(core, raw, index, errors) {
+  validateRecord({ core, raw, index, errors }) {
     const { slug } = raw
     if (typeof slug !== "string" || slug.length === 0) {
       errors.push(`exceptions[${String(index)}].slug must be a non-empty string.`)
@@ -101,9 +102,9 @@ describe("the vocabulary", () => {
   })
 })
 
-describe("emptyV2Fields, isLegacyRecord, isExpired", () => {
-  it("emptyV2Fields returns every v2 field blank", () => {
-    expect(emptyV2Fields()).toEqual({
+describe("createEmptyV2Fields, getIsLegacyRecord, getIsExpired", () => {
+  it("createEmptyV2Fields returns every v2 field blank", () => {
+    expect(createEmptyV2Fields()).toEqual({
       ruleBroken: "",
       attempted: "",
       constraint: "",
@@ -114,43 +115,43 @@ describe("emptyV2Fields, isLegacyRecord, isExpired", () => {
     })
   })
 
-  it("emptyV2Fields returns a fresh object each call", () => {
-    expect(emptyV2Fields()).not.toBe(emptyV2Fields())
+  it("createEmptyV2Fields returns a fresh object each call", () => {
+    expect(createEmptyV2Fields()).not.toBe(createEmptyV2Fields())
   })
 
-  it("isLegacyRecord is true only for version 1", () => {
-    expect(isLegacyRecord({ version: 1 })).toBe(true)
-    expect(isLegacyRecord({ version: 2 })).toBe(false)
+  it("getIsLegacyRecord is true only for version 1", () => {
+    expect(getIsLegacyRecord({ version: 1 })).toBe(true)
+    expect(getIsLegacyRecord({ version: 2 })).toBe(false)
   })
 
   const now = new Date("2026-11-16T12:00:00Z")
 
-  it("isExpired is false for an empty expires and for today", () => {
-    expect(isExpired("", now)).toBe(false)
-    expect(isExpired("2026-11-16", now)).toBe(false)
-    expect(isExpired("2026-11-17", now)).toBe(false)
+  it("getIsExpired is false for an empty expires and for today", () => {
+    expect(getIsExpired("", now)).toBe(false)
+    expect(getIsExpired("2026-11-16", now)).toBe(false)
+    expect(getIsExpired("2026-11-17", now)).toBe(false)
   })
 
-  it("isExpired is true for a date strictly before now", () => {
-    expect(isExpired("2026-11-15", now)).toBe(true)
-    expect(isExpired("2025-12-31", now)).toBe(true)
+  it("getIsExpired is true for a date strictly before now", () => {
+    expect(getIsExpired("2026-11-15", now)).toBe(true)
+    expect(getIsExpired("2025-12-31", now)).toBe(true)
   })
 
-  it("isExpired is false for an invalid date", () => {
+  it("getIsExpired is false for an invalid date", () => {
     for (const expires of ["soon", "2026-1-01", "2026-02-30", "x2026-01-01", "2026-01-01x"]) {
-      expect(isExpired(expires, now)).toBe(false)
+      expect(getIsExpired(expires, now)).toBe(false)
     }
   })
 
-  it("isExpired is false for a value that is not a string, even one that prints as a date", () => {
+  it("getIsExpired is false for a value that is not a string, even one that prints as a date", () => {
     for (const expires of [["2020-01-01"], 20200101, null, undefined, {}]) {
-      expect(isExpired(expires, now)).toBe(false)
+      expect(getIsExpired(expires, now)).toBe(false)
     }
   })
 
-  it("isExpired defaults to the current clock", () => {
-    expect(isExpired("2000-01-01")).toBe(true)
-    expect(isExpired("2999-01-01")).toBe(false)
+  it("getIsExpired defaults to the current clock", () => {
+    expect(getIsExpired("2000-01-01")).toBe(true)
+    expect(getIsExpired("2999-01-01")).toBe(false)
   })
 })
 
@@ -195,6 +196,23 @@ describe("validateExceptionRegistry", () => {
   it("permits the v2 keys only on a version 2 record", () => {
     expect(errorsOf([{ ...v2, version: 1 }])).toContain('"ruleBroken"')
     expect(errorsOf([{ ...v2, version: 1 }])).toContain("unrecognized")
+  })
+
+  it("names only the bad field of a version 2 record that also reuses an id", () => {
+    expect(errorsOf([v2, { ...v2, attempted: 3 }])).toBe(
+      "exceptions[1].attempted must be a string (a version 2 record carries it).",
+    )
+  })
+
+  it.each([
+    ["an object with no text form", { toString: 1, valueOf: 1 }],
+    ["a number", 2026],
+    ["a list of one date", ["2026-01-31"]],
+    ["nothing", null],
+  ])("rejects an expires that is %s, without throwing", (_what, expires) => {
+    expect(errorsOf([{ ...v2, expires }])).toBe(
+      `exceptions[0].expires must be "" or a YYYY-MM-DD date (got ${JSON.stringify(expires)}).`,
+    )
   })
 
   it("validateExceptionRegistry rejects a duplicate id", () => {
@@ -305,7 +323,7 @@ describe("validateExceptionRegistry", () => {
   })
 
   it("validateExceptionRegistry accepts a blank stub", () => {
-    const stub = { ...v1, version: 2, ...emptyV2Fields() }
+    const stub = { ...v1, version: 2, ...createEmptyV2Fields() }
     expect(validateExceptionRegistry([stub], schema)).toEqual({ ok: true, records: [stub] })
   })
 
@@ -313,9 +331,9 @@ describe("validateExceptionRegistry", () => {
     const seen: number[] = []
     const spy: ExceptionRegistrySchema<ToyRecord> = {
       ...schema,
-      validateRecord(core, raw, index, errors) {
+      validateRecord({ core, raw, index, errors }) {
         seen.push(core.version)
-        return schema.validateRecord(core, raw, index, errors)
+        return schema.validateRecord({ core, raw, index, errors })
       },
     }
     validateExceptionRegistry([v2], spy)
@@ -323,9 +341,9 @@ describe("validateExceptionRegistry", () => {
   })
 })
 
-describe("exceptionRegistryStandardSchema", () => {
-  it("exceptionRegistryStandardSchema returns value on success and issues on failure", async () => {
-    const standard = exceptionRegistryStandardSchema(schema)
+describe("createExceptionRegistryStandardSchema", () => {
+  it("createExceptionRegistryStandardSchema returns value on success and issues on failure", async () => {
+    const standard = createExceptionRegistryStandardSchema(schema)
     expect(standard["~standard"].version).toBe(1)
     expect(standard["~standard"].vendor).toBe("repo-contract")
     expect(await standard["~standard"].validate([v1])).toEqual({ value: [v1] })
@@ -349,14 +367,23 @@ describe("validateSecurityExceptionFields", () => {
   it("accepts an all-empty stub", () => {
     const errors: string[] = []
     const blank = { alternatives: "", remediation: "", method: "", exceptionType: "" }
-    expect(validateSecurityExceptionFields(blank, 0, all, errors)).toEqual(blank)
+    expect(
+      validateSecurityExceptionFields({ raw: blank, index: 0, allowedExceptionTypes: all, errors }),
+    ).toEqual(blank)
     expect(errors).toEqual([])
   })
 
   it("accepts a complete record and every method", () => {
-    for (const method of EXCEPTION_METHODS) {
+    for (const method of expectNonEmpty(EXCEPTION_METHODS, "EXCEPTION_METHODS")) {
       const errors: string[] = []
-      expect(validateSecurityExceptionFields({ ...complete, method }, 0, all, errors)).toEqual({
+      expect(
+        validateSecurityExceptionFields({
+          raw: { ...complete, method },
+          index: 0,
+          allowedExceptionTypes: all,
+          errors,
+        }),
+      ).toEqual({
         ...complete,
         method,
       })
@@ -388,14 +415,18 @@ describe("validateSecurityExceptionFields", () => {
     ["exceptionType that is not a string", { ...complete, exceptionType: 1 }, "(got 1)."],
   ])("rejects a bad %s", (_label, raw, message) => {
     const errors: string[] = []
-    expect(validateSecurityExceptionFields(raw, 2, all, errors)).toBeUndefined()
+    expect(
+      validateSecurityExceptionFields({ raw, index: 2, allowedExceptionTypes: all, errors }),
+    ).toBeUndefined()
     expect(errors.join("\n")).toContain(message)
   })
 
   it("validateSecurityExceptionFields rejects validated-false-positive with independent-human-review", () => {
     const errors: string[] = []
     const raw = { ...complete, exceptionType: "validated-false-positive" }
-    expect(validateSecurityExceptionFields(raw, 0, all, errors)).toBeUndefined()
+    expect(
+      validateSecurityExceptionFields({ raw, index: 0, allowedExceptionTypes: all, errors }),
+    ).toBeUndefined()
     expect(errors).toEqual([
       'exceptions[0]: exceptionType "validated-false-positive" requires method "mechanical-reverification" (a false-positive claim rests on a re-run, not opinion); got method "independent-human-review".',
     ])
@@ -405,7 +436,9 @@ describe("validateSecurityExceptionFields", () => {
     for (const method of ["mechanical-reverification", ""]) {
       const errors: string[] = []
       const raw = { ...complete, exceptionType: "validated-false-positive", method }
-      expect(validateSecurityExceptionFields(raw, 0, all, errors)).toEqual(raw)
+      expect(
+        validateSecurityExceptionFields({ raw, index: 0, allowedExceptionTypes: all, errors }),
+      ).toEqual(raw)
       expect(errors).toEqual([])
     }
   })
@@ -414,12 +447,12 @@ describe("validateSecurityExceptionFields", () => {
     const errors: string[] = []
     const raw = { ...complete, exceptionType: "accepted-risk" }
     expect(
-      validateSecurityExceptionFields(
+      validateSecurityExceptionFields({
         raw,
-        0,
-        ["dev-only-not-shipped", "tooling-limitation"],
+        index: 0,
+        allowedExceptionTypes: ["dev-only-not-shipped", "tooling-limitation"],
         errors,
-      ),
+      }),
     ).toBeUndefined()
     expect(errors).toEqual([
       'exceptions[0].exceptionType must be "" or one of "dev-only-not-shipped", "tooling-limitation" (got "accepted-risk").',
@@ -428,16 +461,16 @@ describe("validateSecurityExceptionFields", () => {
 
   it("reports every bad field at once", () => {
     const errors: string[] = []
-    validateSecurityExceptionFields({}, 0, all, errors)
+    validateSecurityExceptionFields({ raw: {}, index: 0, allowedExceptionTypes: all, errors })
     expect(errors).toHaveLength(4)
   })
 })
 
-describe("isValidNonEmptyStringField", () => {
-  it("isValidNonEmptyStringField pushes a message for an empty string", () => {
+describe("getIsValidNonEmptyStringField", () => {
+  it("getIsValidNonEmptyStringField pushes a message for an empty string", () => {
     const errors: string[] = []
-    expect(isValidNonEmptyStringField("", "exceptions[0].package", errors)).toBe(false)
-    expect(isValidNonEmptyStringField(4, "exceptions[1].package", errors)).toBe(false)
+    expect(getIsValidNonEmptyStringField("", "exceptions[0].package", errors)).toBe(false)
+    expect(getIsValidNonEmptyStringField(4, "exceptions[1].package", errors)).toBe(false)
     expect(errors).toEqual([
       "exceptions[0].package must be a non-empty string.",
       "exceptions[1].package must be a non-empty string.",
@@ -446,45 +479,45 @@ describe("isValidNonEmptyStringField", () => {
 
   it("rejects a non-string that has a length, such as an array", () => {
     const errors: string[] = []
-    expect(isValidNonEmptyStringField(["tar"], "x", errors)).toBe(false)
+    expect(getIsValidNonEmptyStringField(["tar"], "x", errors)).toBe(false)
     expect(errors).toEqual(["x must be a non-empty string."])
   })
 
   it("accepts a non-empty string silently", () => {
     const errors: string[] = []
-    expect(isValidNonEmptyStringField("tar", "x", errors)).toBe(true)
+    expect(getIsValidNonEmptyStringField("tar", "x", errors)).toBe(true)
     expect(errors).toEqual([])
   })
 })
 
-describe("recordFieldValue", () => {
+describe("getRecordFieldValue", () => {
   it("returns a field's text", () => {
-    expect(recordFieldValue({ version: 2, ruleBroken: "r" }, "ruleBroken")).toBe("r")
-    expect(recordFieldValue({ version: 1, justification: "j" }, "justification")).toBe("j")
+    expect(getRecordFieldValue({ version: 2, ruleBroken: "r" }, "ruleBroken")).toBe("r")
+    expect(getRecordFieldValue({ version: 1, justification: "j" }, "justification")).toBe("j")
   })
 
-  it("recordFieldValue answers LEGACY_FIELD_VALUE for a v2 field of a version 1 record", () => {
-    for (const key of EXCEPTION_V2_FIELD_KEYS) {
-      expect(recordFieldValue({ version: 1 }, key)).toBe(LEGACY_FIELD_VALUE)
+  it("getRecordFieldValue answers LEGACY_FIELD_VALUE for a v2 field of a version 1 record", () => {
+    for (const key of expectNonEmpty(EXCEPTION_V2_FIELD_KEYS, "EXCEPTION_V2_FIELD_KEYS")) {
+      expect(getRecordFieldValue({ version: 1 }, key)).toBe(LEGACY_FIELD_VALUE)
     }
   })
 
-  it("recordFieldValue answers empty for a missing field of a version 2 record", () => {
-    expect(recordFieldValue({ version: 2 }, "ruleBroken")).toBe("")
+  it("getRecordFieldValue answers empty for a missing field of a version 2 record", () => {
+    expect(getRecordFieldValue({ version: 2 }, "ruleBroken")).toBe("")
   })
 
   it("answers empty for a missing non-v2 field of a version 1 record, and for a non-string", () => {
-    expect(recordFieldValue({ version: 1 }, "alternatives")).toBe("")
-    expect(recordFieldValue({ version: 1, justification: 3 }, "justification")).toBe("")
-    expect(recordFieldValue(undefined, "ruleBroken")).toBe("")
-    expect(recordFieldValue("text", "length")).toBe("")
+    expect(getRecordFieldValue({ version: 1 }, "alternatives")).toBe("")
+    expect(getRecordFieldValue({ version: 1, justification: 3 }, "justification")).toBe("")
+    expect(getRecordFieldValue(undefined, "ruleBroken")).toBe("")
+    expect(getRecordFieldValue("text", "length")).toBe("")
   })
 })
 
-describe("asFlatExceptionRecords", () => {
+describe("flattenExceptionRecords", () => {
   it("returns the same array", () => {
     const records = [{ id: "toy:a" }]
-    expect(asFlatExceptionRecords(records)).toBe(records)
+    expect(flattenExceptionRecords(records)).toBe(records)
   })
 })
 
@@ -499,49 +532,54 @@ describe("evaluateFindingVerdict", () => {
 
   it("evaluateFindingVerdict returns unmatched for an undefined record", () => {
     expect(
-      evaluateFindingVerdict(undefined, [{ group: "toy", category: "low" }], config, fallback),
+      evaluateFindingVerdict({
+        record: undefined,
+        classifications: [{ group: "toy", category: "low" }],
+        config,
+        globalDefault: fallback,
+      }),
     ).toEqual({ verdict: "unmatched", missing: [] })
   })
 
   it("permits a complete record and names what an incomplete one misses", () => {
     const low = [{ group: "toy", category: "low" }] as const
     expect(
-      evaluateFindingVerdict(
-        { version: 2, justification: "j", ruleBroken: "r" },
-        low,
+      evaluateFindingVerdict({
+        record: { version: 2, justification: "j", ruleBroken: "r" },
+        classifications: low,
         config,
-        fallback,
-      ),
+        globalDefault: fallback,
+      }),
     ).toEqual({ verdict: "permitted", missing: [] })
     expect(
-      evaluateFindingVerdict(
-        { version: 2, justification: " ", ruleBroken: "" },
-        low,
+      evaluateFindingVerdict({
+        record: { version: 2, justification: " ", ruleBroken: "" },
+        classifications: low,
         config,
-        fallback,
-      ),
+        globalDefault: fallback,
+      }),
     ).toEqual({ verdict: "insufficient", missing: ["justification", "ruleBroken"] })
   })
 
   it("lets a version 1 record satisfy a v2 requirement", () => {
     expect(
-      evaluateFindingVerdict(
-        { version: 1, justification: "j" },
-        [{ group: "toy", category: "low" }],
+      evaluateFindingVerdict({
+        record: { version: 1, justification: "j" },
+        classifications: [{ group: "toy", category: "low" }],
         config,
-        fallback,
-      ),
+        globalDefault: fallback,
+      }),
     ).toEqual({ verdict: "permitted", missing: [] })
   })
 
   it("forbids what the config forbids, whatever the record says", () => {
     expect(
-      evaluateFindingVerdict(
-        { version: 2, justification: "j", ruleBroken: "r" },
-        [{ group: "toy", category: "critical" }],
+      evaluateFindingVerdict({
+        record: { version: 2, justification: "j", ruleBroken: "r" },
+        classifications: [{ group: "toy", category: "critical" }],
         config,
-        fallback,
-      ),
+        globalDefault: fallback,
+      }),
     ).toEqual({ verdict: "forbidden", missing: [] })
   })
 })

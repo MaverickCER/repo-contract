@@ -23,11 +23,12 @@
 // kills has a named cause. Each file is rewritten atomically, through a temporary file and a
 // rename.
 //
-// Opt-out: `mutation run --no-patch-vitest-runner`, or `mutation({ patchVitestRunner: false })`,
+// Opt-out: `mutation run --no-patch-vitest-runner`, or `createMutationCheck({ patchVitestRunner: false })`,
 // leaves `node_modules` as installed. Ported from internal-package-contract's
 // scripts/stryker-vitest5-compat.mjs.
 
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { getHasPath } from "./fs-present.mjs"
 import path from "node:path"
 
 /** The expression the runner ships with. */
@@ -182,7 +183,7 @@ function readOrNull(io, file) {
 export function ensureStrykerVitest5Compat(
   cwd,
   io = {
-    exists: existsSync,
+    exists: getHasPath,
     readFile: (file) => readFileSync(file, "utf8"),
     writeFile: writeFileAtomically,
     realpath: realpathSync,

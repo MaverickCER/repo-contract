@@ -24,7 +24,7 @@
 // This runs as one reader among many concurrently scheduled after the build barrier
 // (repo-contract.config.ts). A mid-run `dist/` delete+rebuild would race every other
 // concurrently-running reader of `dist/`, with `test-e2e`'s `npm pack --ignore-scripts` chief
-// among them. That is the shared-mutable-state race ADR 0002 documents.
+// among them. That is the shared-mutable-state race specs/execution.md documents.
 // `test/helpers/pack-consumer.ts` packs explicitly the same way. That keeps behavior identical
 // across the two and independent of attw's internal pack. The published package has no `prepare`
 // or other install lifecycle script. `dist/` is built by the barrier or an explicit

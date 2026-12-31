@@ -2,7 +2,8 @@
 // patterns expanded to files and line ranges, and each file's size. A run cuts shards from the
 // same sizes, so `plan` and `run --shard` agree on every slice.
 
-import { existsSync, globSync, readFileSync, statSync } from "node:fs"
+import { globSync, readFileSync, statSync } from "node:fs"
+import { getHasPath } from "./fs-present.mjs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { checkDirectory } from "./cli-options.mjs"
@@ -36,7 +37,7 @@ const DEFAULT_MUTATE = [
  *   The config and its path relative to the project, or why it cannot be loaded.
  */
 export async function loadStrykerConfig(cwd, option) {
-  const file = option ?? CONFIG_CANDIDATES.find((name) => existsSync(path.join(cwd, name)))
+  const file = option ?? CONFIG_CANDIDATES.find((name) => getHasPath(path.join(cwd, name)))
   if (file === undefined) {
     return {
       ok: false,

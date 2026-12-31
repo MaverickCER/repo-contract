@@ -2,15 +2,21 @@ import { hashRequirementFields } from "../helpers/exception-policy.js"
 
 /** One mutant of a Stryker JSON report, with the source text it replaces. */
 export interface ResolvedMutant {
+  /** The path of the mutated file, as the report names it. */
   readonly file: string
+  /** The Stryker status, such as `Killed` or `Survived`. */
   readonly status: string
+  /** The name of the Stryker mutator that made the change. */
   readonly mutator: string
   /** The exact source span the mutant replaces, read from the report's `source`. */
   readonly original: string
+  /** The text that replaces `original`. */
   readonly replacement: string
   /** 1-indexed start line, or `0` when the report has no location. */
   readonly line: number
+  /** The start column from the report; `0` when the report has no location. */
   readonly column: number
+  /** The report's explanation of the status, or `undefined` when it gives none. */
   readonly statusReason: string | undefined
   /** How many tests ran against the mutant, or `undefined` when the report does not say. */
   readonly testsCompleted: number | undefined
@@ -33,7 +39,7 @@ interface Location {
  * @param value - a candidate value.
  * @returns whether it is a non-`null`, non-array object.
  */
-function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
+function getIsPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -41,8 +47,10 @@ function isPlainObject(value: unknown): value is Readonly<Record<string, unknown
  * @param value - a candidate position.
  * @returns whether it has a numeric line and column.
  */
-function isPosition(value: unknown): value is Position {
-  return isPlainObject(value) && typeof value.line === "number" && typeof value.column === "number"
+function getIsPosition(value: unknown): value is Position {
+  return (
+    getIsPlainObject(value) && typeof value.line === "number" && typeof value.column === "number"
+  )
 }
 
 /**
@@ -50,7 +58,7 @@ function isPosition(value: unknown): value is Position {
  * @returns the location, or `undefined` when it is missing or malformed.
  */
 function locationOf(value: unknown): Location | undefined {
-  return isPlainObject(value) && isPosition(value.start) && isPosition(value.end)
+  return getIsPlainObject(value) && getIsPosition(value.start) && getIsPosition(value.end)
     ? { start: value.start, end: value.end }
     : undefined
 }
@@ -91,33 +99,36 @@ function stringOr(value: unknown): string | undefined {
  * @example
  * ```ts
  * import { readFileSync } from "node:fs"
- * import { mutationExceptionId, resolveMutants } from "repo-contract/affected"
+ * import { getMutationExceptionId, resolveMutants } from "repo-contract/affected"
  *
  * const resolved = resolveMutants(JSON.parse(readFileSync("reports/mutation/mutation.json", "utf8")))
  * if (!resolved.ok) throw new Error(resolved.error)
  * const survivors = resolved.mutants.filter((mutant) => mutant.status === "Survived")
- * for (const mutant of survivors) console.log(mutationExceptionId(mutant))
+ * for (const mutant of survivors) console.log(getMutationExceptionId(mutant))
  * ```
+ * @remarks
+ * Never throws. A report that is not an object with a `files` object, or has a malformed file entry, comes back as `{ ok: false, error }`.
  */
 export function resolveMutants(
   report: unknown,
 ):
   | { readonly ok: true; readonly mutants: readonly ResolvedMutant[] }
   | { readonly ok: false; readonly error: string } {
-  if (!isPlainObject(report) || !isPlainObject(report.files)) {
+  if (!getIsPlainObject(report) || !getIsPlainObject(report.files)) {
     return { ok: false, error: 'The mutation report is not an object with a "files" object.' }
   }
   const mutants: ResolvedMutant[] = []
   for (const [file, entry] of Object.entries(report.files)) {
-    if (!isPlainObject(entry) || !Array.isArray(entry.mutants)) {
+    if (!getIsPlainObject(entry) || !Array.isArray(entry.mutants)) {
       return {
         ok: false,
         error: `The mutation report's entry for ${JSON.stringify(file)} has no "mutants" array.`,
       }
     }
     const source = stringOr(entry.source)
-    for (const mutant of entry.mutants as readonly unknown[]) {
-      if (!isPlainObject(mutant) || typeof mutant.status !== "string") {
+    const listed: readonly unknown[] = entry.mutants
+    for (const mutant of listed) {
+      if (!getIsPlainObject(mutant) || typeof mutant.status !== "string") {
         return {
           ok: false,
           error: `The mutation report's entry for ${JSON.stringify(file)} has a mutant with no status.`,
@@ -134,7 +145,8 @@ export function resolveMutants(
         line: location?.start.line ?? 0,
         column: location?.start.column ?? 0,
         statusReason: stringOr(mutant.statusReason),
-        testsCompleted: Number.isInteger(tests) ? (tests as number) : undefined,
+        // A whole number leaves no remainder; NaN and the infinities leave NaN.
+        testsCompleted: typeof tests === "number" && tests % 1 === 0 ? tests : undefined,
       })
     }
   }
@@ -148,9 +160,9 @@ export function resolveMutants(
  * @returns the id.
  * @example
  * ```ts
- * import { mutationExceptionId } from "repo-contract/affected"
+ * import { getMutationExceptionId } from "repo-contract/affected"
  *
- * const id = mutationExceptionId({
+ * const id = getMutationExceptionId({
  *   file: "src/math.ts",
  *   mutator: "ArithmeticOperator",
  *   original: "a + b",
@@ -158,7 +170,7 @@ export function resolveMutants(
  * }) // "mutation:src/math.ts:ArithmeticOperator:<12 hex digits>"
  * ```
  */
-export function mutationExceptionId(mutant: MutantIdentity): string {
+export function getMutationExceptionId(mutant: MutantIdentity): string {
   const digest = hashRequirementFields(mutant, ["original", "replacement"], (identity, field) =>
     field === "original" ? identity.original : identity.replacement,
   )
@@ -179,10 +191,12 @@ export function mutationExceptionId(mutant: MutantIdentity): string {
  * const mutant = resolved.ok ? findMutantById(resolved.mutants, process.argv[2] ?? "") : undefined
  * if (mutant !== undefined) console.log(`${mutant.file}:${mutant.line}`)
  * ```
+ * @remarks
+ * Never throws. An id that matches no mutant gives `undefined`.
  */
 export function findMutantById(
   mutants: readonly ResolvedMutant[],
   id: string,
 ): ResolvedMutant | undefined {
-  return mutants.find((mutant) => mutationExceptionId(mutant) === id)
+  return mutants.find((mutant) => getMutationExceptionId(mutant) === id)
 }

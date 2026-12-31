@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:a9b30556-f172-5a8b-91a8-58c611e2003b",
+  "serialNumber": "urn:uuid:5bbdb54a-f81a-5712-84b9-38977a8b9f27",
   "version": 1,
   "metadata": {
     "lifecycles": [
@@ -4447,6 +4447,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "node_modules/@isaacs/nonrecursive-glob-match",
+      "group": "@isaacs",
+      "name": "nonrecursive-glob-match",
+      "version": "1.1.14",
+      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.14",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7aa8f33663f0d40c8ba943a04be08f2cf098934e6f999d725d979483e32fd058366130ad3d6553f3bfcc7fd61b9a176fa78312a544287ec99ee39c3aa63fa9f5"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.14.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "node_modules/@isaacs/string-locale-compare",
       "group": "@isaacs",
       "name": "string-locale-compare",
@@ -4733,16 +4759,36 @@
     },
     {
       "type": "library",
-      "bom-ref": "node_modules/@maverickcer/env-cap",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract",
+      "group": "@maverickcer",
+      "name": "internal-package-contract",
+      "version": "0.22.0",
+      "purl": "pkg:npm/%40maverickcer/internal-package-contract@0.22.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "ssh://git@github.com/MaverickCER/internal-package-contract.git#c8f07c0b57204426351c7cad32be474bde6118a3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap",
       "group": "@maverickcer",
       "name": "env-cap",
-      "version": "0.7.3",
-      "purl": "pkg:npm/%40maverickcer/env-cap@0.7.3",
+      "version": "0.8.0",
+      "purl": "pkg:npm/%40maverickcer/env-cap@0.8.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "d0a50c9202e1fb7bcb27d44b23e8643ddd6b32f50421f887547bb7feff6444068b8aac36e828d61e863892809fa0b5d946b8cc7e5b6a632cdd2a8b56204f4f4d"
+          "content": "365f8fe63d2b9d5afd8060dde3e1eedec8a2136bf5abbb5221349d73806815134a56ebf237e039f98b2955ebf80f5cb086b0459abc6de466007a30d57793edda"
         }
       ],
       "licenses": [
@@ -4753,13 +4799,13 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@maverickcer/env-cap/-/env-cap-0.7.3.tgz"
+          "url": "https://registry.npmjs.org/@maverickcer/env-cap/-/env-cap-0.8.0.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "node_modules/@maverickcer/env-cap/node_modules/@typescript/old",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap/node_modules/@typescript/old",
       "name": "typescript",
       "version": "6.0.3",
       "purl": "pkg:npm/typescript@6.0.3",
@@ -4772,7 +4818,7 @@
     },
     {
       "type": "library",
-      "bom-ref": "node_modules/@maverickcer/env-cap/node_modules/@typescript/typescript6",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap/node_modules/@typescript/typescript6",
       "group": "@typescript",
       "name": "typescript6",
       "version": "6.0.2",
@@ -4781,6 +4827,185 @@
       "licenses": [
         {
           "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@puppeteer/browsers",
+      "group": "@puppeteer",
+      "name": "browsers",
+      "version": "3.3.0",
+      "purl": "pkg:npm/%40puppeteer/browsers@3.3.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6623951d0e4a9ac8a7c1924cc1173f6b7c6c1876e2f5d46e0327f682ae22f49e6f45a238afb49221a2549e21752550a51bea8da1576d04159f2f4f0df4e89bea"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@puppeteer/browsers/-/browsers-3.3.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@types/node",
+      "group": "@types",
+      "name": "node",
+      "version": "24.19.5",
+      "purl": "pkg:npm/%40types/node@24.19.5",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "79cfeb159a805198bf102ed42e50b3fb93c0d4b855c8946e2a8b0d5b1230c6a993065dacdc7acd7c778fc496e83cacf38cf9783cea12a756f46d2cab8f3dac45"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/node/-/node-24.19.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap",
+      "name": "data-cap",
+      "version": "0.10.2",
+      "purl": "pkg:npm/data-cap@0.10.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "293c950d282e60d24766327be581bd9887ee788cd7a787cc334459f860c878ddc08b0f8c40abd438cb069ea4125a604475ee5cf254846ef36ce687d9708cae33"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/data-cap/-/data-cap-0.10.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap/node_modules/@typescript/old",
+      "name": "typescript",
+      "version": "6.0.3",
+      "purl": "pkg:npm/typescript@6.0.3",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap/node_modules/@typescript/typescript6",
+      "group": "@typescript",
+      "name": "typescript6",
+      "version": "6.0.2",
+      "purl": "pkg:npm/%40typescript/typescript6@6.0.2",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/repo-contract",
+      "name": "repo-contract",
+      "version": "0.16.0",
+      "purl": "pkg:npm/repo-contract@0.16.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "372d26d00f452675714da27c153c46f002cffd117518c774256c7e770f19e2dc3aced3228c40a2ddf9392d77e290f22a1380af07916530d80d50fbc37fd9d244"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/repo-contract/-/repo-contract-0.16.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/spdx-expression-parse",
+      "name": "spdx-expression-parse",
+      "version": "5.0.0",
+      "purl": "pkg:npm/spdx-expression-parse@5.0.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "be7826c374609fea366ab5cd6e765a8f952d38406e5817ef688f9673c1857f2908840e7fbdd2bdfd2a7f5e42efeb7772933dabc4a0ef2841eea45e4fd0539171"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/spdx-expression-parse/-/spdx-expression-parse-5.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@maverickcer/internal-package-contract/node_modules/undici-types",
+      "name": "undici-types",
+      "version": "7.24.6",
+      "purl": "pkg:npm/undici-types@7.24.6",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "591356fac2608f9381378ff42691c5aadab38696e75741ae07e3a8cc0f6008bedaf7ddd2994fb5241642ccb37162c6cc7c87832fe953b29843e6337937e9f4ce"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/undici-types/-/undici-types-7.24.6.tgz"
         }
       ]
     },
@@ -4833,56 +5058,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@microsoft/api-extractor-model/-/api-extractor-model-7.33.16.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/@microsoft/api-extractor/node_modules/minimatch",
-      "name": "minimatch",
-      "version": "10.2.3",
-      "purl": "pkg:npm/minimatch@10.2.3",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4708b7a676a912a8ab3d26d66eb65a6ba3779e6aaae177abff65e8a2238ac95dead7630bd3a7fb30eb9ce43547f0e359205870218437cb33c7e27b7b8961da4e"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "BlueOak-1.0.0"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.3.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/@microsoft/api-extractor/node_modules/semver",
-      "name": "semver",
-      "version": "7.7.4",
-      "purl": "pkg:npm/semver@7.7.4",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "bc5282d8812d427561a53efc875629f30cf0adff0233e33328c1c62597c1b738593727111675ec1e4e84e53c4892432c80d4bb99d5f700607bc7640cd9d8b894"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.7.4.tgz"
         }
       ]
     },
@@ -5653,6 +5828,32 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/which/-/which-6.0.1.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@one-ini/wasm",
+      "group": "@one-ini",
+      "name": "wasm",
+      "version": "0.2.3",
+      "purl": "pkg:npm/%40one-ini/wasm@0.2.3",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "206754c264b9b89cbdc3e3925c862d9997fac8cb58cf5f0d6786e6d91836a130adfc2be9db8561a6386d6861be6f0c03b3ad53e2bc006409f120e0a1cbd00588"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@one-ini/wasm/-/wasm-0.2.3.tgz"
         }
       ]
     },
@@ -8796,31 +8997,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "node_modules/@rushstack/node-core-library/node_modules/semver",
-      "name": "semver",
-      "version": "7.7.4",
-      "purl": "pkg:npm/semver@7.7.4",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "bc5282d8812d427561a53efc875629f30cf0adff0233e33328c1c62597c1b738593727111675ec1e4e84e53c4892432c80d4bb99d5f700607bc7640cd9d8b894"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.7.4.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "node_modules/@rushstack/problem-matcher",
       "group": "@rushstack",
       "name": "problem-matcher",
@@ -9183,6 +9359,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "node_modules/@secretlint/secretlint-rule-pattern",
+      "group": "@secretlint",
+      "name": "secretlint-rule-pattern",
+      "version": "13.1.0",
+      "purl": "pkg:npm/%40secretlint/secretlint-rule-pattern@13.1.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8a09e4666ab54811c2463d013b173b4d890852d48006b900c64acf97cdd8e710d864f0ad14588bc0fe1e1a56296c4af96cf13aaf38767ee66cd0be2f5cafd6d3"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@secretlint/secretlint-rule-pattern/-/secretlint-rule-pattern-13.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "node_modules/@secretlint/secretlint-rule-preset-recommend",
       "group": "@secretlint",
       "name": "secretlint-rule-preset-recommend",
@@ -9230,6 +9432,32 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@secretlint/source-creator/-/source-creator-13.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@secretlint/tester",
+      "group": "@secretlint",
+      "name": "tester",
+      "version": "13.1.0",
+      "purl": "pkg:npm/%40secretlint/tester@13.1.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "47815a8d43869dcee76140a1a88ed3708af9a9d91d3022365541de2fb77f0ca8aabac1016628d9918e6a88acbff0b70c862ad1feb00ac7a4fb963e5e74739adc"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@secretlint/tester/-/tester-13.1.0.tgz"
         }
       ]
     },
@@ -10223,13 +10451,13 @@
       "bom-ref": "node_modules/@stryker-mutator/api",
       "group": "@stryker-mutator",
       "name": "api",
-      "version": "10.1.1",
-      "purl": "pkg:npm/%40stryker-mutator/api@10.1.1",
+      "version": "10.2.0",
+      "purl": "pkg:npm/%40stryker-mutator/api@10.2.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "decfc40acac3d537f558407b6a6064d07c6337bce091a6cabe6aa72360bcdf5ad336ccc9ea8d87a15f4f571b44943116c5bdbeb7889abcae71db91be0d350e50"
+          "content": "631d98a72db8b4eaecdb36ec01fd186762335e58992daf6e8d9bd44a2ffaeaed92ab065a2f3f66c03f6f28c9b645a396112aafcf4e9a7ffb833d81e94cdebde3"
         }
       ],
       "licenses": [
@@ -10240,7 +10468,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@stryker-mutator/api/-/api-10.1.1.tgz"
+          "url": "https://registry.npmjs.org/@stryker-mutator/api/-/api-10.2.0.tgz"
         }
       ]
     },
@@ -10249,13 +10477,13 @@
       "bom-ref": "node_modules/@stryker-mutator/core",
       "group": "@stryker-mutator",
       "name": "core",
-      "version": "10.1.1",
-      "purl": "pkg:npm/%40stryker-mutator/core@10.1.1",
+      "version": "10.2.0",
+      "purl": "pkg:npm/%40stryker-mutator/core@10.2.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e31240382c3dbad24c2f2ad393d808362e37e2d0719f2bb0b7c954fc89f2a0a6a029ddbfce1ff6ba2ee7716a03d2a65e26bc42958cdb960f22521e5ec01001dd"
+          "content": "16fbd263abfb13c7c30095692b2d404e82bf8033fb347575862864368061a5b83dfa65dfc7f760333ee35e8f425100a4d8a739726e02291e0ca5708624fbcc5c"
         }
       ],
       "licenses": [
@@ -10266,7 +10494,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@stryker-mutator/core/-/core-10.1.1.tgz"
+          "url": "https://registry.npmjs.org/@stryker-mutator/core/-/core-10.2.0.tgz"
         }
       ]
     },
@@ -10325,13 +10553,13 @@
       "bom-ref": "node_modules/@stryker-mutator/instrumenter",
       "group": "@stryker-mutator",
       "name": "instrumenter",
-      "version": "10.1.1",
-      "purl": "pkg:npm/%40stryker-mutator/instrumenter@10.1.1",
+      "version": "10.2.0",
+      "purl": "pkg:npm/%40stryker-mutator/instrumenter@10.2.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "572b9d7b68bc2e10dc88b575aba279e4ab5d03b819a51b8c7d9701726595ea12c702f5a87283ca9c229ce41959b759b0196917dce95cd38e7b23b51ee85d5612"
+          "content": "180d9e7e38eb3cbf98878d992613fd668eaf08b23d607b58f2d6443ecfb8a01acbfb036ed59038d60b25eb7a3a1489836818d410b31b223ed233d85a5cf00d5f"
         }
       ],
       "licenses": [
@@ -10342,7 +10570,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@stryker-mutator/instrumenter/-/instrumenter-10.1.1.tgz"
+          "url": "https://registry.npmjs.org/@stryker-mutator/instrumenter/-/instrumenter-10.2.0.tgz"
         }
       ]
     },
@@ -10351,13 +10579,13 @@
       "bom-ref": "node_modules/@stryker-mutator/util",
       "group": "@stryker-mutator",
       "name": "util",
-      "version": "10.1.1",
-      "purl": "pkg:npm/%40stryker-mutator/util@10.1.1",
+      "version": "10.2.0",
+      "purl": "pkg:npm/%40stryker-mutator/util@10.2.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "674cc3cec9a1a12ca4135813dc3bc3d649c5c724a034c7c1969492b358fcee45af8c431f78ca9f2ce9346ea10f460feb4c52143521172d96a9c5e3d485999f64"
+          "content": "a8ee1bad0ec89578904814a1ea117d35174d27d8f0048e1d5f9f904b842ae43857a0c716ff619670404c587944533c3895c211fe5afb1f8fbc5d08a4ca668eb2"
         }
       ],
       "licenses": [
@@ -10368,7 +10596,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@stryker-mutator/util/-/util-10.1.1.tgz"
+          "url": "https://registry.npmjs.org/@stryker-mutator/util/-/util-10.2.0.tgz"
         }
       ]
     },
@@ -10377,13 +10605,13 @@
       "bom-ref": "node_modules/@stryker-mutator/vitest-runner",
       "group": "@stryker-mutator",
       "name": "vitest-runner",
-      "version": "10.1.1",
-      "purl": "pkg:npm/%40stryker-mutator/vitest-runner@10.1.1",
+      "version": "10.2.0",
+      "purl": "pkg:npm/%40stryker-mutator/vitest-runner@10.2.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "c3f3a636dd6f1c3e1879a732f11c6197651effd97aeb68b2396f17c4ce2b73d86e8b117a2324875b772f853b3c26732f1bdb46eef4bb659e76c145f1ef1cb521"
+          "content": "497423cbf9deceef56d9b9fa0eccd7b94e893106012c7b36c369794fe2449168d7ca36279133f0aa6193ba8ea2c8135d7ccc48114dcbe262e1891cd9a419862d"
         }
       ],
       "licenses": [
@@ -10394,7 +10622,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@stryker-mutator/vitest-runner/-/vitest-runner-10.1.1.tgz"
+          "url": "https://registry.npmjs.org/@stryker-mutator/vitest-runner/-/vitest-runner-10.2.0.tgz"
         }
       ]
     },
@@ -10503,6 +10731,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "node_modules/@textlint/regexp-string-matcher",
+      "group": "@textlint",
+      "name": "regexp-string-matcher",
+      "version": "2.0.4",
+      "purl": "pkg:npm/%40textlint/regexp-string-matcher@2.0.4",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c0afd1ad43bf52c7f129afc5961bb6e7cde7d8e9b7f30e03b39ba1e2731e7485fffb02f5b8bf451fcbe02bd60396c3b88cd929e4b6e34e9e570e74137755583e"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@textlint/regexp-string-matcher/-/regexp-string-matcher-2.0.4.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "node_modules/@textlint/resolver",
       "group": "@textlint",
       "name": "resolver",
@@ -10576,81 +10830,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@ts-morph/common/-/common-0.25.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/@ts-morph/common/node_modules/balanced-match",
-      "name": "balanced-match",
-      "version": "1.0.2",
-      "purl": "pkg:npm/balanced-match@1.0.2",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "de849e50ed13315ebb84dd4099b5ec2b8c9aa94eed8e21e56f144364ea47d0a5bdf82797e1b440697d009f1b74b71d8cae94695b041a3f02252121098585393f"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/balanced-match/-/balanced-match-1.0.2.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/@ts-morph/common/node_modules/brace-expansion",
-      "name": "brace-expansion",
-      "version": "2.1.7",
-      "purl": "pkg:npm/brace-expansion@2.1.7",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b996dec3536a7663c34cc27c6a1d72f9bfbd40426b7e45c593745c4d0c375f48d6ff1454bc52ac83509f41d49819d4db5d9584c6d53727771cc6d9dfc35162d2"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-2.1.7.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/@ts-morph/common/node_modules/minimatch",
-      "name": "minimatch",
-      "version": "9.0.9",
-      "purl": "pkg:npm/minimatch@9.0.9",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "381c0137d00be1daa61139694b6cdab31faf4de59c956ce46e57d993b2930398f78de38e373fed4429d9a26532bcd83cdf02f966ff52b3a1cc2570202fc47662"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-9.0.9.tgz"
         }
       ]
     },
@@ -11431,6 +11610,552 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@typescript-eslint/visitor-keys/-/visitor-keys-8.72.1.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-aix-ppc64",
+      "group": "@typescript",
+      "name": "typescript-aix-ppc64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-aix-ppc64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "62c36065af86ce7a94e38a8b799822c51edcc120893bd587b88d1b7fb0ad3d5f19d649dfcf2e64214fc8f8fe5be012ed34d2f2cfa3806c31cbcc214dfa324ba6"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-aix-ppc64/-/typescript-aix-ppc64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-android-arm64",
+      "group": "@typescript",
+      "name": "typescript-android-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-android-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9f63f254e9e526d538bea5718b65370e49c870a8ee1b01a05c188e8e8dd43a61768ac2b76b5e226464de3418d465219c99a536b7c381b845ceb6ade83efe48ab"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-android-arm64/-/typescript-android-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-darwin-arm64",
+      "group": "@typescript",
+      "name": "typescript-darwin-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-darwin-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "44e56087c76d8a9a1910f17ff624f42978e649862a12f264134959d38842397b8933b69a664fdcaa8ae48d34f14e0e5f94d3668139229c830a2eca3bc6ca9000"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-darwin-arm64/-/typescript-darwin-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-darwin-x64",
+      "group": "@typescript",
+      "name": "typescript-darwin-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-darwin-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "33a958a8ffd1464fd1eea842d7fd70e76f536bd8fec4f98f0b4ed556a25f7cf443712795ea06a916edf3ea4a63bfca6de43dee9238e89c6ece67eea569ae00f5"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-darwin-x64/-/typescript-darwin-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-freebsd-arm64",
+      "group": "@typescript",
+      "name": "typescript-freebsd-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-freebsd-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1f05ea9e822a199c394ea920eab12b39fb362d2b2f403275f90c283d5555952e5423d99421cd3f87ec803ba82ebd29f8820f51a9f72fc4fda4708215e02c461b"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-freebsd-arm64/-/typescript-freebsd-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-freebsd-x64",
+      "group": "@typescript",
+      "name": "typescript-freebsd-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-freebsd-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aeb6f46fa74f020aaf2c2bbafddcfbfaeaf09a78a4a5695ba3b7fbe468d94cbd726733342938831f7a3edae2a8ad65b4536f84a141e7cc3c4c28a58e15707fd0"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-freebsd-x64/-/typescript-freebsd-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-arm",
+      "group": "@typescript",
+      "name": "typescript-linux-arm",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-arm@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1726a71f8fbf49aae1a8710a0e04c439b7cac68216025c8c0b0537ee0028658f52dc5cfa20eb6da974332f841669cda11998256cbc3c456c8d883714f6018ed1"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm/-/typescript-linux-arm-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-arm64",
+      "group": "@typescript",
+      "name": "typescript-linux-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cead246047890b6dc37e01aa87c9aec4e2440213716d6a6c1e98f3d6249ec7bb0eee65f9b4666c2cf9881903bb22424f41834bc524115f8147a6f1f4f78b93d7"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-loong64",
+      "group": "@typescript",
+      "name": "typescript-linux-loong64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-loong64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d0a486c1faa26d3b0b32f599ed8ee3a9935e1982e98bc72471b5bd51c9bdfe7bb222b6e8df4e537107290f0d02afe32ae7e2cd9c22f26018c0b2ab4e6fdab5df"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-loong64/-/typescript-linux-loong64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-mips64el",
+      "group": "@typescript",
+      "name": "typescript-linux-mips64el",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-mips64el@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5ce381b298477ddb13962e8ded813b36390456299d10006794cd6e79b808ee79263c97c936359cc7dfb2f7452728bfef63ac3ce17ae256d0a56724936f85544d"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-mips64el/-/typescript-linux-mips64el-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-ppc64",
+      "group": "@typescript",
+      "name": "typescript-linux-ppc64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-ppc64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dfdaa9e2fd0dc4be173264e9164b3a20c4a0b039899d7297085ed7fd041abf7b1a45d1130c8a9dd8254dfb3df3aff87dc72c25c12b77fddf967fb966727dd8a3"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-ppc64/-/typescript-linux-ppc64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-riscv64",
+      "group": "@typescript",
+      "name": "typescript-linux-riscv64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-riscv64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0cba1988b2c6db4c743e28d227a74dcf1aebcf24cd452cf1839b49422b4fd64529ee7a0db9a660551d8b1819efd3fc19433bd3349659d4963901c72cbb918b5d"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-riscv64/-/typescript-linux-riscv64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-s390x",
+      "group": "@typescript",
+      "name": "typescript-linux-s390x",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-s390x@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "40cdaac34afa8a90249e318ff8c02e74bcfc03a0163b2f8e9b2d0c23bb051917cfe17a9c1ce4ad64b4b82106b6e30c9f07a222944a348c19c4701a6621c470c9"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-s390x/-/typescript-linux-s390x-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-linux-x64",
+      "group": "@typescript",
+      "name": "typescript-linux-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2d2bff26d3793961426e9b51381525aa019a605d5fee817c8c30afad988621440965911f09623a40f5735772ffa3c6add0f6af3d2ceb8d585f50f76926f83472"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-netbsd-arm64",
+      "group": "@typescript",
+      "name": "typescript-netbsd-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-netbsd-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "48875e941337133ee09ca44a5fb13e1b76a6459c4e7c53973411b5f9cb50da8d56c17bb5c6ff6f15425930db44a6198003e5ff927d6a3080ab6b712b7bac6707"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-netbsd-arm64/-/typescript-netbsd-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-netbsd-x64",
+      "group": "@typescript",
+      "name": "typescript-netbsd-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-netbsd-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d8045cd11715d82e19324e48198d85ec2c31406d74f61683a8a856fe2a6372ac1ca62ac103a1ec728f3415dd4112612c119671442351b0e4d80e6af2e219af8e"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-netbsd-x64/-/typescript-netbsd-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-openbsd-arm64",
+      "group": "@typescript",
+      "name": "typescript-openbsd-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-openbsd-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ee318983838d4b9e440d9d5733d363021f0a333b35d9df19e43f5f3665d908435457dc3d0ec6d38bafadb89919cfe76ebffdaac06e0337fb808e5fc78e577f9b"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-openbsd-arm64/-/typescript-openbsd-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-openbsd-x64",
+      "group": "@typescript",
+      "name": "typescript-openbsd-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-openbsd-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f5e57181659b1582a2b63d50756a281ae1ad9118bdfc6d2fa1191abf30d2a1f9c278a93ae9f193467a65efb268790beb414450bb635d6c4e96fb58223ba3299f"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-openbsd-x64/-/typescript-openbsd-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-sunos-x64",
+      "group": "@typescript",
+      "name": "typescript-sunos-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-sunos-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a37f23ba95031fc43e244d62f02299538428e782d39a9c1779cd336a343d2ff871491fc2ffd3516166b5a1333928e0480223ca4e1c79cc258db3450d11f21e2e"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-sunos-x64/-/typescript-sunos-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-win32-arm64",
+      "group": "@typescript",
+      "name": "typescript-win32-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-win32-arm64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ad7d38ca087227f8fe307793678b45f94106c49779a2edef37cfcc8443f51f2886c310f1f9d8ba016bfb8df429a415b92f7d5df5e22b68882423ae120f062214"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-win32-arm64/-/typescript-win32-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/@typescript/typescript-win32-x64",
+      "group": "@typescript",
+      "name": "typescript-win32-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-win32-x64@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "48d55d19a20eab526edc3c206c5a7a6603b798b8d1d8695abfc55991355c7e5df2ad55675395d72872c7cd236eb90ce1fde07bd80ffe7a4a9e277bebf287ef81"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.1.2.tgz"
         }
       ]
     },
@@ -12989,13 +13714,13 @@
       "type": "library",
       "bom-ref": "node_modules/axe-core",
       "name": "axe-core",
-      "version": "4.13.0",
-      "purl": "pkg:npm/axe-core@4.13.0",
+      "version": "4.14.1",
+      "purl": "pkg:npm/axe-core@4.14.1",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "5331adf3383b372f1d8db60c871976cee11ebd56bbaf68098d86392f0af5c4cefe5d4da777a0a421615355c0886c03fadef4b3ef535a572cae4a4f651ca732d0"
+          "content": "1477dafa598d8d065f273d6af302aa203c02e83131707b7fa648cd41bd3d6b734f8c22a0dab86ee6a6f64b8afbe804b214d36db85a2826965edfb3a0b9d546b5"
         }
       ],
       "licenses": [
@@ -13006,7 +13731,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/axe-core/-/axe-core-4.13.0.tgz"
+          "url": "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
         }
       ]
     },
@@ -13164,13 +13889,13 @@
       "type": "library",
       "bom-ref": "node_modules/brace-expansion",
       "name": "brace-expansion",
-      "version": "5.0.12",
-      "purl": "pkg:npm/brace-expansion@5.0.12",
+      "version": "5.1.6",
+      "purl": "pkg:npm/brace-expansion@5.1.6",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "628bd0debce168b308ac38cd0cc90d4b4d6d79af77aa11211b9c72f1febe47497e770dca8bee6c0a822823de368ae2d94c75a881692d830543854d3d88d12299"
+          "content": "e6510543e974c9cc329d191cedff429f2df63dedad981bc4d86eeab655d1f9b168dbbd23f4dd2fe69503b89403cdbcc53f05631048a3b3bd0531e027bf86ec4b"
         }
       ],
       "licenses": [
@@ -13181,7 +13906,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.0.12.tgz"
+          "url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.6.tgz"
         }
       ]
     },
@@ -14562,83 +15287,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "node_modules/cssesc",
-      "name": "cssesc",
-      "version": "3.0.0",
-      "purl": "pkg:npm/cssesc@3.0.0",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "fd36ff25c8cad75d67352706a1be4c36db27b4d3356823540e2a41fd39306458720ebac4e3b48ec7fd7cc05d9b6e381cdd9cc248a5b54f99ede446c5a00cff56"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/cssesc/-/cssesc-3.0.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/data-cap",
-      "name": "data-cap",
-      "version": "0.9.0",
-      "purl": "pkg:npm/data-cap@0.9.0",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7544006fbf472251d68a10ac86a17a9842b84d099269edb98b9187b864b88e70ad556d98fae9913bc819f8e68cd2c34bbfe3e61e4a5ac62b2d9b6dde5d8a154f"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/data-cap/-/data-cap-0.9.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/data-cap/node_modules/@typescript/old",
-      "name": "typescript",
-      "version": "6.0.3",
-      "purl": "pkg:npm/typescript@6.0.3",
-      "scope": "excluded",
-      "licenses": [
-        {
-          "expression": "Apache-2.0"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/data-cap/node_modules/@typescript/typescript6",
-      "group": "@typescript",
-      "name": "typescript6",
-      "version": "6.0.2",
-      "purl": "pkg:npm/%40typescript/typescript6@6.0.2",
-      "scope": "excluded",
-      "licenses": [
-        {
-          "expression": "Apache-2.0"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "node_modules/data-view-buffer",
       "name": "data-view-buffer",
       "version": "1.0.2",
@@ -15404,6 +16052,56 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/editions/-/editions-6.22.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/editorconfig",
+      "name": "editorconfig",
+      "version": "4.0.3",
+      "purl": "pkg:npm/editorconfig@4.0.3",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b5f0acfa84f77872134601d0ec5a70650c54306804f254e67eac7b4ba0d9bfac1f20daa9288098cf6e8e4d5f6280fdb3ca9ba6264e897286cd58cabb3836ffa0"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/editorconfig/-/editorconfig-4.0.3.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/editorconfig/node_modules/commander",
+      "name": "commander",
+      "version": "15.1.0",
+      "purl": "pkg:npm/commander@15.1.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7209d0f3c4d1ad6702ee956ae3a47325544c92dbb75b645c6e7a227677c1b25d5b983081c094bfb9d7086692a80ab6c0618682aaccf5c990952206c8694ddd75"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/commander/-/commander-15.1.0.tgz"
         }
       ]
     },
@@ -16361,13 +17059,13 @@
       "type": "library",
       "bom-ref": "node_modules/eslint-plugin-import-x",
       "name": "eslint-plugin-import-x",
-      "version": "4.17.1",
-      "purl": "pkg:npm/eslint-plugin-import-x@4.17.1",
+      "version": "4.20.5",
+      "purl": "pkg:npm/eslint-plugin-import-x@4.20.5",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e1c76cb5890a0b28ee98cd90f4d488d372bc0f66bd1784accf7dcada5bf68506b82a647d8cf2f0937b961ad36f7257ea06b3c67c6b8c070b0631b7ba74c45b7e"
+          "content": "5dd5e2cbb2f187e2b9c32e2b58822b67eb06588fdf770c4299cdaa83aecc88709df89de5456657fd4b990421c708dd7e96fa889cc9a68426286e65a5fb886ab7"
         }
       ],
       "licenses": [
@@ -16378,7 +17076,57 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/eslint-plugin-import-x/-/eslint-plugin-import-x-4.17.1.tgz"
+          "url": "https://registry.npmjs.org/eslint-plugin-import-x/-/eslint-plugin-import-x-4.20.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/eslint-plugin-import-x/node_modules/cjs-module-lexer",
+      "name": "cjs-module-lexer",
+      "version": "2.3.0",
+      "purl": "pkg:npm/cjs-module-lexer@2.3.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9663720738ba8988aacab1314dcb5f9a377cb489f1f9d1eef4f0689937c7e515d2e77736ec9305260ccdbf94f20279b73e019ff8c2f2d3e5ace35fc7955c5d29"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/cjs-module-lexer/-/cjs-module-lexer-2.3.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/eslint-plugin-import-x/node_modules/es-module-lexer",
+      "name": "es-module-lexer",
+      "version": "3.0.6",
+      "purl": "pkg:npm/es-module-lexer@3.0.6",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7717a38c618e9e7e16d473b08134d71c94ba685723b717bbf30802e51ab3ba463f3ad954ef191799637413035f62f30ed686d569656b8212eccaa9bc7a0a3fab"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-3.0.6.tgz"
         }
       ]
     },
@@ -16561,13 +17309,13 @@
       "type": "library",
       "bom-ref": "node_modules/eslint-plugin-n/node_modules/js-yaml",
       "name": "js-yaml",
-      "version": "5.5.0",
-      "purl": "pkg:npm/js-yaml@5.5.0",
+      "version": "5.6.2",
+      "purl": "pkg:npm/js-yaml@5.6.2",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "a5a36be0b14814f8de7929b035876b6fc15a7cb2c6fc2af601fdc68dbb072790b12231f8af47367a696645d02da4f02278fd60455ce4e9bb816d53f980130602"
+          "content": "b1d448d655fd09c1764c66c6060a73cbb038f8807038a56d6ac3e65ee53f2ffbeb5b6209001812529b19bb4f8dd4ea124ac2206ab58b685091ed5bea42fdbfe7"
         }
       ],
       "licenses": [
@@ -16578,7 +17326,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-5.5.0.tgz"
+          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-5.6.2.tgz"
         }
       ]
     },
@@ -18159,31 +18907,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "node_modules/github-actionlint",
-      "name": "github-actionlint",
-      "version": "1.7.12",
-      "purl": "pkg:npm/github-actionlint@1.7.12",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "912573e5c96df6fa1ab69d93761d4111328da284f7e7cfe73c2858b1e6830b833a7fd1dcfec05131b85a831d854eed85fd61f30e8c6534f87612ac019e04d842"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/github-actionlint/-/github-actionlint-1.7.12.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "node_modules/github-slugger",
       "name": "github-slugger",
       "version": "2.0.0",
@@ -18211,13 +18934,13 @@
       "type": "library",
       "bom-ref": "node_modules/glob",
       "name": "glob",
-      "version": "13.0.6",
-      "purl": "pkg:npm/glob@13.0.6",
+      "version": "15.0.20",
+      "purl": "pkg:npm/glob@15.0.20",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "5a3972ae89669bcb83a66fe8806c976576f567e09ad81f0d6c9c2a0558346b12bd19b05ea12ef2195eaf8d79d87469ba5f9de27a112ec716f288aa7c42637857"
+          "content": "cdb843a14e69a252f01c2b3e1ccb46c63f4999c3ad22efe166ed672769791cfa46ffade6e7f44dfa1c5b6eb910e3cd9861381c38b894d172fcb53b8700256bcd"
         }
       ],
       "licenses": [
@@ -18228,7 +18951,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/glob/-/glob-13.0.6.tgz"
+          "url": "https://registry.npmjs.org/glob/-/glob-15.0.20.tgz"
         }
       ]
     },
@@ -19254,76 +19977,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/ini/-/ini-6.0.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/internal-package-contract",
-      "name": "internal-package-contract",
-      "version": "0.21.0",
-      "purl": "pkg:npm/internal-package-contract@0.21.0",
-      "scope": "excluded",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "ssh://git@github.com/MaverickCER/internal-package-contract.git#76d1b66571db3c0970869106b3e8ac96b3cf017a"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/internal-package-contract/node_modules/@types/node",
-      "group": "@types",
-      "name": "node",
-      "version": "24.19.2",
-      "purl": "pkg:npm/%40types/node@24.19.2",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f77778f700962640b237ceccc4ba4d37a2973c2c05c3b6d5520efd986515d4e4b8d09196c150abf27eb50d7092ab3ec257afd57cf91bef179ceee3f633e40759"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@types/node/-/node-24.19.2.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/internal-package-contract/node_modules/undici-types",
-      "name": "undici-types",
-      "version": "7.24.6",
-      "purl": "pkg:npm/undici-types@7.24.6",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "591356fac2608f9381378ff42691c5aadab38696e75741ae07e3a8cc0f6008bedaf7ddd2994fb5241642ccb37162c6cc7c87832fe953b29843e6337937e9f4ce"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/undici-types/-/undici-types-7.24.6.tgz"
         }
       ]
     },
@@ -20731,13 +21384,13 @@
       "type": "library",
       "bom-ref": "node_modules/js-yaml",
       "name": "js-yaml",
-      "version": "4.3.2",
-      "purl": "pkg:npm/js-yaml@4.3.2",
+      "version": "4.3.3",
+      "purl": "pkg:npm/js-yaml@4.3.3",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "48534ebd227e0e07fff409fdd38631f828129483c2908a5aa38aa8e7596979edb94c845e8dd1f7ae1478119306a0dc77fd33f73bec335ae893165e2ca9b96dcc"
+          "content": "05af2a0ac357c6f7e7189c84c5bab0b2d9f9205c2af170b61e4cd69896acb6d0f2d01fb00cf859e827f0712a5251c8230a189cf1504f406d32ba6161a1f4f4ad"
         }
       ],
       "licenses": [
@@ -20748,7 +21401,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz"
+          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.3.tgz"
         }
       ]
     },
@@ -22660,13 +23313,13 @@
       "type": "library",
       "bom-ref": "node_modules/markdownlint-cli2",
       "name": "markdownlint-cli2",
-      "version": "0.24.0",
-      "purl": "pkg:npm/markdownlint-cli2@0.24.0",
+      "version": "0.24.2",
+      "purl": "pkg:npm/markdownlint-cli2@0.24.2",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "739854d8c0e84e54b6df430bcdd365908cb12265eae5a73118acf89d8cf8683847ff606016da6c03b88af7f3a84c732067816e474c1e753400df52ba2e9f48fd"
+          "content": "6e0c7384992047bb76a6e46078f1d9615a8acc2f747ad3f3c4e0bef593404e3015241db3b3b100a257c5d629d5b2b92060dfb29152072319345b2a46d9554b64"
         }
       ],
       "licenses": [
@@ -22677,7 +23330,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/markdownlint-cli2/-/markdownlint-cli2-0.24.0.tgz"
+          "url": "https://registry.npmjs.org/markdownlint-cli2/-/markdownlint-cli2-0.24.2.tgz"
         }
       ]
     },
@@ -22735,24 +23388,24 @@
       "type": "library",
       "bom-ref": "node_modules/markdownlint-cli2/node_modules/argparse",
       "name": "argparse",
-      "version": "2.0.1",
-      "purl": "pkg:npm/argparse@2.0.1",
+      "version": "3.0.5",
+      "purl": "pkg:npm/argparse@3.0.5",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "f3ef56a9e6db173a57f4e47e59ae8edbd6ac22881e44ccdc1ad00835da4c1c7c80835d1fd3969215505b704a867ff3d7c35123019faadbf6c4060dc3beeacadd"
+          "content": "535757872264a736b53495ccc957c24d6b442daa374c5c5bf015b4eb401db0714d08eb5f4713c2081f6f413b61bc0249bfb59d497d7014173aaf8ff2ff37a2cb"
         }
       ],
       "licenses": [
         {
-          "expression": "Python-2.0"
+          "expression": "PSF-2.0"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/argparse/-/argparse-2.0.1.tgz"
+          "url": "https://registry.npmjs.org/argparse/-/argparse-3.0.5.tgz"
         }
       ]
     },
@@ -22760,13 +23413,13 @@
       "type": "library",
       "bom-ref": "node_modules/markdownlint-cli2/node_modules/js-yaml",
       "name": "js-yaml",
-      "version": "5.4.3",
-      "purl": "pkg:npm/js-yaml@5.4.3",
+      "version": "5.5.0",
+      "purl": "pkg:npm/js-yaml@5.5.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "cb3ccdb60733c20a151cd8a00b22935dc40953863cb7f8a45385315d6d01beb2df1d3196661b0d70e4f6b3f6bbbe7f35ff82aa5673661e369410f96f5a737057"
+          "content": "a5a36be0b14814f8de7929b035876b6fc15a7cb2c6fc2af601fdc68dbb072790b12231f8af47367a696645d02da4f02278fd60455ce4e9bb816d53f980130602"
         }
       ],
       "licenses": [
@@ -22777,7 +23430,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-5.4.3.tgz"
+          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-5.5.0.tgz"
         }
       ]
     },
@@ -23810,13 +24463,13 @@
       "type": "library",
       "bom-ref": "node_modules/minimatch",
       "name": "minimatch",
-      "version": "10.2.6",
-      "purl": "pkg:npm/minimatch@10.2.6",
+      "version": "11.0.31",
+      "purl": "pkg:npm/minimatch@11.0.31",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "be92d012cf952c2af59d4d015d2d3b99a628170943007d209e042ebadb71230bad0c510c1ead9b957fbcbe98310dd2b72753f08c22627a9efb3a2b536782e5d4"
+          "content": "d155501a7b5bb394457e76b0e80360041fe5d95c70c5a8784cafb28579d39294a99d088192c77e9ac1ea8998f7aa19f7893c19a455935d93df9ce402313b5c7c"
         }
       ],
       "licenses": [
@@ -23827,7 +24480,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz"
+          "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.31.tgz"
         }
       ]
     },
@@ -25684,6 +26337,31 @@
     },
     {
       "type": "library",
+      "bom-ref": "node_modules/pa11y/node_modules/axe-core",
+      "name": "axe-core",
+      "version": "4.13.0",
+      "purl": "pkg:npm/axe-core@4.13.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5331adf3383b372f1d8db60c871976cee11ebd56bbaf68098d86392f0af5c4cefe5d4da777a0a421615355c0886c03fadef4b3ef535a572cae4a4f651ca732d0"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MPL-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/axe-core/-/axe-core-4.13.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "node_modules/pa11y/node_modules/commander",
       "name": "commander",
       "version": "15.0.0",
@@ -26288,13 +26966,13 @@
       "type": "library",
       "bom-ref": "node_modules/path-scurry",
       "name": "path-scurry",
-      "version": "2.0.2",
-      "purl": "pkg:npm/path-scurry@2.0.2",
+      "version": "4.1.8",
+      "purl": "pkg:npm/path-scurry@4.1.8",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "dcefe2555b0900fb0e9e9c1621e0fe77acffecf9aa029c9078f52d0a77636ad8fff48e4bca51efb79aa5b856814f7239877af57a37d1d39e9cf850aff8d9cd5e"
+          "content": "32fe9f63913273c3da1780730586c059a4f3a5c17c9c4cc517d3ba85156e88f23b4dd260e47615b6a8248a53fc1db1801e97c7cc8e63b65681f060ca14c02bdd"
         }
       ],
       "licenses": [
@@ -26305,7 +26983,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/path-scurry/-/path-scurry-2.0.2.tgz"
+          "url": "https://registry.npmjs.org/path-scurry/-/path-scurry-4.1.8.tgz"
         }
       ]
     },
@@ -26538,13 +27216,13 @@
       "type": "library",
       "bom-ref": "node_modules/postcss-selector-parser",
       "name": "postcss-selector-parser",
-      "version": "7.1.7",
-      "purl": "pkg:npm/postcss-selector-parser@7.1.7",
+      "version": "7.2.1",
+      "purl": "pkg:npm/postcss-selector-parser@7.2.1",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "c1606ba3fee1278d327ba4cf8979144285ca0b0db7c52b23ae252fa9ded496cf52b28de82e238dd5f95cd7c7027678e00915f0e1f055a9424978e7434e1dcfde"
+          "content": "1b0c653204d35f02289be79b0bb6a7de4e916890f09254504277e25ec2cf1a272ef05615fe4ffed7ff58636394dbeafddfc1f6b785f44c3c6889ff873f6ae3cd"
         }
       ],
       "licenses": [
@@ -26555,7 +27233,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/postcss-selector-parser/-/postcss-selector-parser-7.1.7.tgz"
+          "url": "https://registry.npmjs.org/postcss-selector-parser/-/postcss-selector-parser-7.2.1.tgz"
         }
       ]
     },
@@ -26938,13 +27616,13 @@
       "type": "library",
       "bom-ref": "node_modules/puppeteer-core",
       "name": "puppeteer-core",
-      "version": "25.16.0",
-      "purl": "pkg:npm/puppeteer-core@25.16.0",
+      "version": "25.19.0",
+      "purl": "pkg:npm/puppeteer-core@25.19.0",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "540e4f7f9e0df2c85fa293646595c27628b07e79d8f1925800ca854118651f99865217f07f9dc0afbef418fb5da530cb52abd0798a4806d0bdfc6d898a3d8827"
+          "content": "178a70f24a52733252dd3087070effaac903c6fe1c323d3da0ebfb07084719839eaf12c5d52936b78b695a52efcba571fe633a4eeaa40e3e23d23dcf44dd4588"
         }
       ],
       "licenses": [
@@ -26955,7 +27633,83 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/puppeteer-core/-/puppeteer-core-25.16.0.tgz"
+          "url": "https://registry.npmjs.org/puppeteer-core/-/puppeteer-core-25.19.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/puppeteer-core/node_modules/@puppeteer/browsers",
+      "group": "@puppeteer",
+      "name": "browsers",
+      "version": "3.3.0",
+      "purl": "pkg:npm/%40puppeteer/browsers@3.3.0",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6623951d0e4a9ac8a7c1924cc1173f6b7c6c1876e2f5d46e0327f682ae22f49e6f45a238afb49221a2549e21752550a51bea8da1576d04159f2f4f0df4e89bea"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@puppeteer/browsers/-/browsers-3.3.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/puppeteer-core/node_modules/devtools-protocol",
+      "name": "devtools-protocol",
+      "version": "0.0.1724436",
+      "purl": "pkg:npm/devtools-protocol@0.0.1724436",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "19c3b5efcda9bf3a66638a503b5ce3afc599f795aff06a1d3acd2fe49f505b02c6ba54f37d821810211df6252c9ea26671e86ef9530ac59aaebe363c4f68e100"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/devtools-protocol/-/devtools-protocol-0.0.1724436.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/puppeteer-core/node_modules/webdriver-bidi-protocol",
+      "name": "webdriver-bidi-protocol",
+      "version": "1.0.2",
+      "purl": "pkg:npm/webdriver-bidi-protocol@1.0.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9e085accf23e27946b2d9faa6fabcc8c2ea5d7fb67c2aaf69ae5446b1e147dde9e21d7237aa36784bb00c531bdb3eed97f8ba681fd03ac4c030bc0a853dd6700"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/webdriver-bidi-protocol/-/webdriver-bidi-protocol-1.0.2.tgz"
         }
       ]
     },
@@ -27683,31 +28437,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/registry-url/-/registry-url-6.0.1.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "node_modules/repo-contract",
-      "name": "repo-contract",
-      "version": "0.15.0",
-      "purl": "pkg:npm/repo-contract@0.15.0",
-      "scope": "excluded",
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f74d33068bbac0342e5eeac476e7545198ca90e18c790c2359dc4405b42711cfdf956774783f14d0178f9c286ea7805bba38eb88f4a0834359447c5b914c2b3f"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/repo-contract/-/repo-contract-0.15.0.tgz"
         }
       ]
     },
@@ -30017,13 +30746,13 @@
       "type": "library",
       "bom-ref": "node_modules/tar",
       "name": "tar",
-      "version": "8.1.12",
-      "purl": "pkg:npm/tar@8.1.12",
+      "version": "8.2.3",
+      "purl": "pkg:npm/tar@8.2.3",
       "scope": "excluded",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e178d83d880b01b8e63f1717bffdc23543b768d275ef25616066c62e523b6549d3f4153c272db856cd7ee8884bcf1dc318f753a26d52364bafbd76e55f8087db"
+          "content": "c1ef8a97d09ec16ed429f5b2b9c6c6d11693335f6902ba3257b9dbd7efe75b7f6bbf4e2b8f745ed3c20076c4800b11836d02d66f04c3b93a164f49d65491c179"
         }
       ],
       "licenses": [
@@ -30034,7 +30763,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/tar/-/tar-8.1.12.tgz"
+          "url": "https://registry.npmjs.org/tar/-/tar-8.2.3.tgz"
         }
       ]
     },
@@ -31311,6 +32040,31 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "node_modules/typescript-7",
+      "name": "typescript",
+      "version": "7.1.2",
+      "purl": "pkg:npm/typescript@7.1.2",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "71d420cbdcde643f7f3b7dc381e091991082d8aae775fc32dbc23f884dec9a221ef789d72315473874d60dafee545397563b1495ce8858082d9fb706015204a2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/typescript/-/typescript-7.1.2.tgz"
         }
       ]
     },
@@ -32627,6 +33381,7 @@
         "node_modules/@danibram/crap4ts",
         "node_modules/@eslint-community/eslint-plugin-eslint-comments",
         "node_modules/@eslint/js",
+        "node_modules/@maverickcer/internal-package-contract",
         "node_modules/@microsoft/api-extractor-model",
         "node_modules/@rnx-kit/eslint-plugin",
         "node_modules/@secretlint/secretlint-rule-preset-recommend",
@@ -32639,10 +33394,14 @@
         "node_modules/@types/shell-quote",
         "node_modules/@vitest/coverage-v8",
         "node_modules/ajv",
+        "node_modules/ajv-draft-04",
         "node_modules/ajv-formats",
         "node_modules/ajv-formats-draft2019",
+        "node_modules/axe-core",
         "node_modules/cross-spawn",
         "node_modules/dependency-cruiser",
+        "node_modules/editorconfig",
+        "node_modules/esbuild",
         "node_modules/eslint",
         "node_modules/eslint-config-prettier",
         "node_modules/eslint-import-resolver-typescript",
@@ -32657,9 +33416,7 @@
         "node_modules/eslint-plugin-security",
         "node_modules/eslint-plugin-toplevel",
         "node_modules/fast-check",
-        "node_modules/github-actionlint",
         "node_modules/globals",
-        "node_modules/internal-package-contract",
         "node_modules/istanbul-lib-coverage",
         "node_modules/istanbul-lib-report",
         "node_modules/istanbul-reports",
@@ -32673,6 +33430,7 @@
         "node_modules/pa11y",
         "node_modules/prettier",
         "node_modules/publint",
+        "node_modules/puppeteer-core",
         "node_modules/secretlint",
         "node_modules/shell-quote",
         "node_modules/ts-json-schema-generator",
@@ -32681,6 +33439,7 @@
         "node_modules/typedoc",
         "node_modules/typedoc-plugin-markdown",
         "node_modules/typescript",
+        "node_modules/typescript-7",
         "node_modules/typescript-eslint",
         "node_modules/vitest",
         "node_modules/yaml"
@@ -33889,6 +34648,10 @@
       ]
     },
     {
+      "ref": "node_modules/@isaacs/nonrecursive-glob-match",
+      "dependsOn": []
+    },
+    {
       "ref": "node_modules/@isaacs/string-locale-compare",
       "dependsOn": []
     },
@@ -33954,31 +34717,139 @@
       ]
     },
     {
-      "ref": "node_modules/@maverickcer/env-cap",
+      "ref": "node_modules/@maverickcer/internal-package-contract",
       "dependsOn": [
-        "node_modules/@maverickcer/env-cap/node_modules/@typescript/old",
-        "node_modules/@maverickcer/env-cap/node_modules/@typescript/typescript6",
+        "node_modules/@arethetypeswrong/cli",
+        "node_modules/@blueoak/list",
+        "node_modules/@commitlint/cli",
+        "node_modules/@commitlint/config-conventional",
+        "node_modules/@commitlint/types",
+        "node_modules/@danibram/crap4ts",
+        "node_modules/@eslint-community/eslint-plugin-eslint-comments",
+        "node_modules/@eslint-community/eslint-utils",
+        "node_modules/@eslint/js",
+        "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap",
+        "node_modules/@maverickcer/internal-package-contract/node_modules/@puppeteer/browsers",
+        "node_modules/@maverickcer/internal-package-contract/node_modules/@types/node",
+        "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap",
+        "node_modules/@maverickcer/internal-package-contract/node_modules/repo-contract",
+        "node_modules/@maverickcer/internal-package-contract/node_modules/spdx-expression-parse",
+        "node_modules/@microsoft/api-extractor",
+        "node_modules/@microsoft/api-extractor-model",
+        "node_modules/@microsoft/tsdoc-config",
+        "node_modules/@secretlint/config-loader",
+        "node_modules/@secretlint/node",
+        "node_modules/@secretlint/secretlint-rule-pattern",
+        "node_modules/@secretlint/secretlint-rule-preset-recommend",
+        "node_modules/@socketsecurity/cli",
+        "node_modules/@stryker-mutator/api",
+        "node_modules/@stryker-mutator/core",
+        "node_modules/@stryker-mutator/instrumenter",
+        "node_modules/@stryker-mutator/vitest-runner",
+        "node_modules/@types/cross-spawn",
+        "node_modules/adm-zip",
+        "node_modules/correct-license-metadata",
+        "node_modules/cross-spawn",
+        "node_modules/dependency-cruiser",
+        "node_modules/esbuild",
+        "node_modules/eslint",
+        "node_modules/eslint-config-prettier",
+        "node_modules/github-slugger",
+        "node_modules/globals",
+        "node_modules/jiti",
+        "node_modules/jscpd",
+        "node_modules/knip",
+        "node_modules/linkinator",
+        "node_modules/markdownlint-cli2",
+        "node_modules/npm-license-corrections",
+        "node_modules/pa11y",
+        "node_modules/prettier",
+        "node_modules/publint",
+        "node_modules/puppeteer-core",
+        "node_modules/semver",
+        "node_modules/spdx-osi",
+        "node_modules/spdx-whitelisted",
+        "node_modules/tar",
+        "node_modules/tsx",
+        "node_modules/typedoc",
+        "node_modules/typedoc-plugin-markdown",
+        "node_modules/typescript",
+        "node_modules/typescript-eslint",
+        "node_modules/yaml"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap",
+      "dependsOn": [
+        "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap/node_modules/@typescript/typescript6",
         "node_modules/@typescript-eslint/utils",
         "node_modules/eslint",
         "node_modules/typescript"
       ]
     },
     {
-      "ref": "node_modules/@maverickcer/env-cap/node_modules/@typescript/old",
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap/node_modules/@typescript/old",
       "dependsOn": []
     },
     {
-      "ref": "node_modules/@maverickcer/env-cap/node_modules/@typescript/typescript6",
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap/node_modules/@typescript/typescript6",
       "dependsOn": [
-        "node_modules/@maverickcer/env-cap/node_modules/@typescript/old"
+        "node_modules/@maverickcer/internal-package-contract/node_modules/@maverickcer/env-cap/node_modules/@typescript/old"
       ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@puppeteer/browsers",
+      "dependsOn": [
+        "node_modules/modern-tar",
+        "node_modules/yargs"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/@types/node",
+      "dependsOn": [
+        "node_modules/@maverickcer/internal-package-contract/node_modules/undici-types"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap",
+      "dependsOn": [
+        "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap/node_modules/@typescript/typescript6",
+        "node_modules/@typescript-eslint/utils",
+        "node_modules/eslint",
+        "node_modules/typescript"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap/node_modules/@typescript/old",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap/node_modules/@typescript/typescript6",
+      "dependsOn": [
+        "node_modules/@maverickcer/internal-package-contract/node_modules/data-cap/node_modules/@typescript/old"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/repo-contract",
+      "dependsOn": [
+        "node_modules/typescript"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/spdx-expression-parse",
+      "dependsOn": [
+        "node_modules/spdx-exceptions",
+        "node_modules/spdx-license-ids"
+      ]
+    },
+    {
+      "ref": "node_modules/@maverickcer/internal-package-contract/node_modules/undici-types",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/@microsoft/api-extractor",
       "dependsOn": [
         "node_modules/@microsoft/api-extractor-model",
-        "node_modules/@microsoft/api-extractor/node_modules/minimatch",
-        "node_modules/@microsoft/api-extractor/node_modules/semver",
         "node_modules/@microsoft/api-extractor/node_modules/source-map",
         "node_modules/@microsoft/tsdoc",
         "node_modules/@microsoft/tsdoc-config",
@@ -33987,7 +34858,9 @@
         "node_modules/@rushstack/terminal",
         "node_modules/@rushstack/ts-command-line",
         "node_modules/diff",
+        "node_modules/minimatch",
         "node_modules/resolve",
+        "node_modules/semver",
         "node_modules/typescript"
       ]
     },
@@ -33998,16 +34871,6 @@
         "node_modules/@microsoft/tsdoc-config",
         "node_modules/@rushstack/node-core-library"
       ]
-    },
-    {
-      "ref": "node_modules/@microsoft/api-extractor/node_modules/minimatch",
-      "dependsOn": [
-        "node_modules/brace-expansion"
-      ]
-    },
-    {
-      "ref": "node_modules/@microsoft/api-extractor/node_modules/semver",
-      "dependsOn": []
     },
     {
       "ref": "node_modules/@microsoft/api-extractor/node_modules/source-map",
@@ -34243,6 +35106,10 @@
       "dependsOn": [
         "node_modules/@npmcli/run-script/node_modules/isexe"
       ]
+    },
+    {
+      "ref": "node_modules/@one-ini/wasm",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/@oxc-parser/binding-android-arm-eabi",
@@ -34785,7 +35652,6 @@
     {
       "ref": "node_modules/@rushstack/node-core-library",
       "dependsOn": [
-        "node_modules/@rushstack/node-core-library/node_modules/semver",
         "node_modules/@types/node",
         "node_modules/ajv",
         "node_modules/ajv-draft-04",
@@ -34793,12 +35659,9 @@
         "node_modules/fs-extra",
         "node_modules/import-lazy",
         "node_modules/jju",
-        "node_modules/resolve"
+        "node_modules/resolve",
+        "node_modules/semver"
       ]
-    },
-    {
-      "ref": "node_modules/@rushstack/node-core-library/node_modules/semver",
-      "dependsOn": []
     },
     {
       "ref": "node_modules/@rushstack/problem-matcher",
@@ -34908,6 +35771,15 @@
       "dependsOn": []
     },
     {
+      "ref": "node_modules/@secretlint/secretlint-rule-pattern",
+      "dependsOn": [
+        "node_modules/@secretlint/tester",
+        "node_modules/@secretlint/types",
+        "node_modules/@textlint/regexp-string-matcher",
+        "node_modules/micromatch"
+      ]
+    },
+    {
       "ref": "node_modules/@secretlint/secretlint-rule-preset-recommend",
       "dependsOn": []
     },
@@ -34916,6 +35788,15 @@
       "dependsOn": [
         "node_modules/@secretlint/types",
         "node_modules/istextorbinary"
+      ]
+    },
+    {
+      "ref": "node_modules/@secretlint/tester",
+      "dependsOn": [
+        "node_modules/@secretlint/config-loader",
+        "node_modules/@secretlint/core",
+        "node_modules/@secretlint/source-creator",
+        "node_modules/@secretlint/types"
       ]
     },
     {
@@ -35170,6 +36051,7 @@
         "node_modules/emoji-regex",
         "node_modules/execa",
         "node_modules/json-rpc-2.0",
+        "node_modules/jsonc-parser",
         "node_modules/lodash.groupby",
         "node_modules/minimatch",
         "node_modules/mutation-server-protocol",
@@ -35260,6 +36142,10 @@
       "dependsOn": []
     },
     {
+      "ref": "node_modules/@textlint/regexp-string-matcher",
+      "dependsOn": []
+    },
+    {
       "ref": "node_modules/@textlint/resolver",
       "dependsOn": []
     },
@@ -35272,25 +36158,9 @@
     {
       "ref": "node_modules/@ts-morph/common",
       "dependsOn": [
-        "node_modules/@ts-morph/common/node_modules/minimatch",
+        "node_modules/minimatch",
         "node_modules/path-browserify",
         "node_modules/tinyglobby"
-      ]
-    },
-    {
-      "ref": "node_modules/@ts-morph/common/node_modules/balanced-match",
-      "dependsOn": []
-    },
-    {
-      "ref": "node_modules/@ts-morph/common/node_modules/brace-expansion",
-      "dependsOn": [
-        "node_modules/@ts-morph/common/node_modules/balanced-match"
-      ]
-    },
-    {
-      "ref": "node_modules/@ts-morph/common/node_modules/minimatch",
-      "dependsOn": [
-        "node_modules/@ts-morph/common/node_modules/brace-expansion"
       ]
     },
     {
@@ -35487,6 +36357,90 @@
         "node_modules/@typescript-eslint/types",
         "node_modules/eslint-visitor-keys"
       ]
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-aix-ppc64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-freebsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-arm",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-loong64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-mips64el",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-ppc64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-riscv64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-s390x",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-linux-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-netbsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-netbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-openbsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-openbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-sunos-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-win32-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@typescript/typescript-win32-x64",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/@unrs/resolver-binding-android-arm-eabi",
@@ -36205,30 +37159,6 @@
       ]
     },
     {
-      "ref": "node_modules/cssesc",
-      "dependsOn": []
-    },
-    {
-      "ref": "node_modules/data-cap",
-      "dependsOn": [
-        "node_modules/@typescript-eslint/utils",
-        "node_modules/data-cap/node_modules/@typescript/old",
-        "node_modules/data-cap/node_modules/@typescript/typescript6",
-        "node_modules/eslint",
-        "node_modules/typescript"
-      ]
-    },
-    {
-      "ref": "node_modules/data-cap/node_modules/@typescript/old",
-      "dependsOn": []
-    },
-    {
-      "ref": "node_modules/data-cap/node_modules/@typescript/typescript6",
-      "dependsOn": [
-        "node_modules/data-cap/node_modules/@typescript/old"
-      ]
-    },
-    {
       "ref": "node_modules/data-view-buffer",
       "dependsOn": [
         "node_modules/call-bound",
@@ -36417,6 +37347,19 @@
       "dependsOn": [
         "node_modules/version-range"
       ]
+    },
+    {
+      "ref": "node_modules/editorconfig",
+      "dependsOn": [
+        "node_modules/@one-ini/wasm",
+        "node_modules/editorconfig/node_modules/commander",
+        "node_modules/minimatch",
+        "node_modules/verkit"
+      ]
+    },
+    {
+      "ref": "node_modules/editorconfig/node_modules/commander",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/electron-to-chromium",
@@ -36779,19 +37722,29 @@
     {
       "ref": "node_modules/eslint-plugin-import-x",
       "dependsOn": [
-        "node_modules/@typescript-eslint/types",
+        "node_modules/@typescript-eslint/parser",
         "node_modules/@typescript-eslint/utils",
         "node_modules/comment-parser",
         "node_modules/debug",
         "node_modules/eslint",
         "node_modules/eslint-import-context",
         "node_modules/eslint-import-resolver-node",
+        "node_modules/eslint-plugin-import-x/node_modules/cjs-module-lexer",
+        "node_modules/eslint-plugin-import-x/node_modules/es-module-lexer",
         "node_modules/is-glob",
         "node_modules/minimatch",
         "node_modules/semver",
         "node_modules/stable-hash-x",
         "node_modules/unrs-resolver"
       ]
+    },
+    {
+      "ref": "node_modules/eslint-plugin-import-x/node_modules/cjs-module-lexer",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/eslint-plugin-import-x/node_modules/es-module-lexer",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/eslint-plugin-jsdoc",
@@ -37276,13 +38229,6 @@
       "dependsOn": []
     },
     {
-      "ref": "node_modules/github-actionlint",
-      "dependsOn": [
-        "node_modules/adm-zip",
-        "node_modules/tar"
-      ]
-    },
-    {
       "ref": "node_modules/github-slugger",
       "dependsOn": []
     },
@@ -37290,7 +38236,6 @@
       "ref": "node_modules/glob",
       "dependsOn": [
         "node_modules/minimatch",
-        "node_modules/minipass",
         "node_modules/path-scurry"
       ]
     },
@@ -37507,63 +38452,6 @@
     },
     {
       "ref": "node_modules/ini",
-      "dependsOn": []
-    },
-    {
-      "ref": "node_modules/internal-package-contract",
-      "dependsOn": [
-        "node_modules/@arethetypeswrong/cli",
-        "node_modules/@commitlint/cli",
-        "node_modules/@commitlint/config-conventional",
-        "node_modules/@commitlint/types",
-        "node_modules/@danibram/crap4ts",
-        "node_modules/@eslint-community/eslint-plugin-eslint-comments",
-        "node_modules/@eslint/js",
-        "node_modules/@maverickcer/env-cap",
-        "node_modules/@microsoft/api-extractor",
-        "node_modules/@microsoft/api-extractor-model",
-        "node_modules/@secretlint/secretlint-rule-preset-recommend",
-        "node_modules/@socketsecurity/cli",
-        "node_modules/@stryker-mutator/api",
-        "node_modules/@stryker-mutator/core",
-        "node_modules/@stryker-mutator/instrumenter",
-        "node_modules/@stryker-mutator/vitest-runner",
-        "node_modules/@types/cross-spawn",
-        "node_modules/cross-spawn",
-        "node_modules/data-cap",
-        "node_modules/dependency-cruiser",
-        "node_modules/eslint",
-        "node_modules/eslint-config-prettier",
-        "node_modules/github-actionlint",
-        "node_modules/github-slugger",
-        "node_modules/globals",
-        "node_modules/internal-package-contract/node_modules/@types/node",
-        "node_modules/jiti",
-        "node_modules/jscpd",
-        "node_modules/knip",
-        "node_modules/licensee",
-        "node_modules/linkinator",
-        "node_modules/markdownlint-cli2",
-        "node_modules/pa11y",
-        "node_modules/prettier",
-        "node_modules/publint",
-        "node_modules/puppeteer-core",
-        "node_modules/repo-contract",
-        "node_modules/secretlint",
-        "node_modules/tsx",
-        "node_modules/typescript",
-        "node_modules/typescript-eslint",
-        "node_modules/yaml"
-      ]
-    },
-    {
-      "ref": "node_modules/internal-package-contract/node_modules/@types/node",
-      "dependsOn": [
-        "node_modules/internal-package-contract/node_modules/undici-types"
-      ]
-    },
-    {
-      "ref": "node_modules/internal-package-contract/node_modules/undici-types",
       "dependsOn": []
     },
     {
@@ -38660,6 +39548,7 @@
     {
       "ref": "node_modules/minimatch",
       "dependsOn": [
+        "node_modules/@isaacs/nonrecursive-glob-match",
         "node_modules/brace-expansion"
       ]
     },
@@ -39164,15 +40053,19 @@
       "ref": "node_modules/pa11y",
       "dependsOn": [
         "node_modules/@pa11y/html_codesniffer",
-        "node_modules/axe-core",
         "node_modules/bfj",
         "node_modules/envinfo",
         "node_modules/mustache",
         "node_modules/node.extend",
+        "node_modules/pa11y/node_modules/axe-core",
         "node_modules/pa11y/node_modules/commander",
         "node_modules/puppeteer",
         "node_modules/semver"
       ]
+    },
+    {
+      "ref": "node_modules/pa11y/node_modules/axe-core",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/pa11y/node_modules/commander",
@@ -39327,10 +40220,7 @@
     },
     {
       "ref": "node_modules/path-scurry",
-      "dependsOn": [
-        "node_modules/lru-cache",
-        "node_modules/minipass"
-      ]
+      "dependsOn": []
     },
     {
       "ref": "node_modules/pathe",
@@ -39385,7 +40275,6 @@
     {
       "ref": "node_modules/postcss-selector-parser",
       "dependsOn": [
-        "node_modules/cssesc",
         "node_modules/util-deprecate"
       ]
     },
@@ -39473,13 +40362,28 @@
     {
       "ref": "node_modules/puppeteer-core",
       "dependsOn": [
-        "node_modules/@puppeteer/browsers",
         "node_modules/chromium-bidi",
-        "node_modules/devtools-protocol",
+        "node_modules/puppeteer-core/node_modules/@puppeteer/browsers",
+        "node_modules/puppeteer-core/node_modules/devtools-protocol",
+        "node_modules/puppeteer-core/node_modules/webdriver-bidi-protocol",
         "node_modules/typed-query-selector",
-        "node_modules/webdriver-bidi-protocol",
         "node_modules/ws"
       ]
+    },
+    {
+      "ref": "node_modules/puppeteer-core/node_modules/@puppeteer/browsers",
+      "dependsOn": [
+        "node_modules/modern-tar",
+        "node_modules/yargs"
+      ]
+    },
+    {
+      "ref": "node_modules/puppeteer-core/node_modules/devtools-protocol",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/puppeteer-core/node_modules/webdriver-bidi-protocol",
+      "dependsOn": []
     },
     {
       "ref": "node_modules/pure-rand",
@@ -39654,12 +40558,6 @@
       "ref": "node_modules/registry-url",
       "dependsOn": [
         "node_modules/rc"
-      ]
-    },
-    {
-      "ref": "node_modules/repo-contract",
-      "dependsOn": [
-        "node_modules/typescript"
       ]
     },
     {
@@ -40643,6 +41541,32 @@
     {
       "ref": "node_modules/typescript",
       "dependsOn": []
+    },
+    {
+      "ref": "node_modules/typescript-7",
+      "dependsOn": [
+        "node_modules/@typescript/typescript-aix-ppc64",
+        "node_modules/@typescript/typescript-android-arm64",
+        "node_modules/@typescript/typescript-darwin-arm64",
+        "node_modules/@typescript/typescript-darwin-x64",
+        "node_modules/@typescript/typescript-freebsd-arm64",
+        "node_modules/@typescript/typescript-freebsd-x64",
+        "node_modules/@typescript/typescript-linux-arm",
+        "node_modules/@typescript/typescript-linux-arm64",
+        "node_modules/@typescript/typescript-linux-loong64",
+        "node_modules/@typescript/typescript-linux-mips64el",
+        "node_modules/@typescript/typescript-linux-ppc64",
+        "node_modules/@typescript/typescript-linux-riscv64",
+        "node_modules/@typescript/typescript-linux-s390x",
+        "node_modules/@typescript/typescript-linux-x64",
+        "node_modules/@typescript/typescript-netbsd-arm64",
+        "node_modules/@typescript/typescript-netbsd-x64",
+        "node_modules/@typescript/typescript-openbsd-arm64",
+        "node_modules/@typescript/typescript-openbsd-x64",
+        "node_modules/@typescript/typescript-sunos-x64",
+        "node_modules/@typescript/typescript-win32-arm64",
+        "node_modules/@typescript/typescript-win32-x64"
+      ]
     },
     {
       "ref": "node_modules/typescript-eslint",

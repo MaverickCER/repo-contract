@@ -7,6 +7,7 @@ import {
   parseNameStatus,
 } from "../../../src/affected/index.js"
 import { fakeGit } from "./fake-git.js"
+import { createHiddenMembers, runWithPollutedPrototype } from "../../helpers/polluted-prototype.js"
 import type { FakeRepo } from "./fake-git.js"
 
 const base = {
@@ -281,7 +282,7 @@ describe("computeAffectedFromGit: failures widen instead of guessing", () => {
       ts,
       capabilities: {
         ...capabilities,
-        git: async (args) => (args[0] === "diff" ? "X\0a.ts\0" : capabilities.git(args)),
+        runGit: async (args) => (args[0] === "diff" ? "X\0a.ts\0" : capabilities.runGit(args)),
       },
     })
     expect(result.fullBecause).toMatchObject({
@@ -300,29 +301,85 @@ describe("computeAffectedFromGit: failures widen instead of guessing", () => {
       ts,
       capabilities: {
         ...capabilities,
-        git: async (args) => (args[0] === "show" ? undefined : capabilities.git(args)),
+        runGit: async (args) => (args[0] === "show" ? undefined : capabilities.runGit(args)),
       },
     })
     expect(result.scope).toBe("full")
     expect(result.fullBecause).toMatchObject({ reason: "unplaced-file", file: "src/a.ts" })
   })
 
-  it("goes full when a changed module cannot be read", async () => {
+  it("goes full when a changed module is gone when read", async () => {
     const { result } = await affectedFor({
       work: { ...base, "src/a.ts": "export const a = 2\n" },
-      unreadable: ["src/a.ts"],
+      missing: ["src/a.ts"],
     })
     expect(result.scope).toBe("full")
     expect(result.fullBecause).toMatchObject({ reason: "unplaced-file", file: "src/a.ts" })
   })
 
-  it("skips an unreadable module that did not change", async () => {
+  it("skips a module that is gone when read and did not change", async () => {
     const { result } = await affectedFor({
       work: { ...base, "README.md": "x\n" },
-      unreadable: ["src/b.ts"],
+      missing: ["src/b.ts"],
     })
     expect(result.scope).toBe("full")
     expect(result.fullBecause).toMatchObject({ reason: "unplaced-file", file: "README.md" })
+  })
+
+  // A module dropped from the graph loses its edges, and the tests that reach it through them would not run.
+  it.each([
+    ["a changed module", { "src/a.ts": "export const a = 2\n" }, "src/a.ts"],
+    ["a module that did not change", { "src/a.ts": "export const a = 2\n" }, "src/b.ts"],
+  ])(
+    "goes full, naming the file and code, when %s exists but cannot be read",
+    async (_name, changes, file) => {
+      const { result } = await affectedFor({ work: { ...base, ...changes }, rejecting: [file] })
+      expect(result.scope).toBe("full")
+      expect(result.fullBecause).toEqual({
+        reason: "read-failed",
+        file,
+        to: "full",
+        detail: "could not be read (EACCES)",
+      })
+    },
+  )
+
+  it("goes full, naming the tsconfig, when the tsconfig exists but cannot be read", async () => {
+    const { result } = await affectedFor({
+      work: { ...base, "tsconfig.json": "{}", "src/a.ts": "export const a = 2\n" },
+      rejecting: ["tsconfig.json"],
+    })
+    expect(result.fullBecause).toEqual({
+      reason: "read-failed",
+      file: "tsconfig.json",
+      to: "full",
+      detail: "could not be read (EACCES)",
+    })
+  })
+
+  it("names a rejection without its own code UNKNOWN, even under a polluted Object.prototype.code", async () => {
+    const { capabilities } = fakeGit({
+      base,
+      work: { ...base, "src/a.ts": "export const a = 2\n" },
+    })
+    const outcome = await runWithPollutedPrototype(createHiddenMembers("code", "ENOENT"), () =>
+      computeAffectedFromGit({
+        ts,
+        capabilities: {
+          ...capabilities,
+          readFile: (path) =>
+            path === "src/b.ts"
+              ? Promise.reject(new Error("no code"))
+              : capabilities.readFile(path),
+        },
+      }),
+    )
+    expect(outcome.ok ? outcome.value.fullBecause : outcome.error).toEqual({
+      reason: "read-failed",
+      file: "src/b.ts",
+      to: "full",
+      detail: "could not be read (UNKNOWN)",
+    })
   })
 })
 
@@ -488,7 +545,7 @@ describe("computeAffectedFromGit: what a failure says", () => {
         ts,
         capabilities: {
           ...capabilities,
-          git: async (args) => (args[0] === "merge-base" ? answer : capabilities.git(args)),
+          runGit: async (args) => (args[0] === "merge-base" ? answer : capabilities.runGit(args)),
         },
       })
       expect(result.fullBecause).toEqual(full("no base to compare against", "merge-base"))
@@ -579,5 +636,25 @@ describe("computeAffectedFromGit: a full answer has no changes of its own", () =
     expect(result.scope).toBe("full")
     expect(result.changedFiles).toEqual([])
     expect(result.changedSymbols).toEqual([])
+  })
+})
+
+describe("computeAffectedFromGit capabilities", () => {
+  it("rejects the 0.16 git capability and names runGit", async () => {
+    const { capabilities } = fakeGit({ base, work: base })
+    const legacy: object = { git: (args: readonly string[]) => capabilities.runGit(args) }
+    const outcome = await computeAffectedFromGit({
+      ts,
+      capabilities: { ...capabilities, ...legacy },
+    }).then(
+      () => "resolved",
+      (error: unknown) => error,
+    )
+    expect(outcome).toEqual(
+      new TypeError(
+        'computeAffectedFromGit takes no "git" capability; pass the git runner as "runGit"',
+      ),
+    )
+    expect(outcome).toBeInstanceOf(TypeError)
   })
 })

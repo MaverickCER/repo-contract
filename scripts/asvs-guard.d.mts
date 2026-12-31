@@ -23,6 +23,14 @@ export interface AsvsRow {
 
 /** The map file: the standard, where and when it was read, the ids it holds per level, and the rows. */
 export interface AsvsMap {
+  /** true: each host answer must be quoted word for word from its row's reason. Default off. */
+  answersQuoted?: boolean | undefined
+  /** true: the README block lists the consumer rows under "What stays with your application". Default off. */
+  consumerList?: boolean | undefined
+  /** The level the package aims at; the map then names it and lists its partial rows first. */
+  aim?: 1 | 2 | 3 | undefined
+  /** The page the map points to last, as "Next: [title](href)". */
+  nextDoc?: { title: string; href: string } | undefined
   /** Where to write the evidence controls module, relative to the root; absent, none is written. */
   controlsModule?: string | undefined
   /** Where the README links the generated map: an absolute URL when the map file is not published; default `specs/asvs.md`. */
@@ -63,21 +71,25 @@ export declare const SCOPES: readonly string[]
 export declare const ANSWERS: readonly string[]
 
 /** The slug a Markdown renderer gives a heading. */
-export declare function slug(heading: string): string
+export declare function createSlug(heading: string): string
 /** The problems of one row, as plain sentences. */
-export declare function rowProblems(row: AsvsRow, root: string): string[]
+export declare function listRowProblems(
+  row: AsvsRow,
+  root: string,
+  options?: { answersQuoted?: boolean | undefined },
+): string[]
 /** The problems of the map as a whole: the header, every id once, and the ids against the lists the map keeps. */
-export declare function mapProblems(map: AsvsMap): string[]
+export declare function listMapProblems(map: AsvsMap): string[]
 /** Every problem of every row and of the map. */
-export declare function allProblems(map: AsvsMap, root: string): string[]
+export declare function listAllProblems(map: AsvsMap, root: string): string[]
 /** Everything that stops the public Level 1 line. */
-export declare function level1Failures(map: AsvsMap, root: string): string[]
+export declare function listLevel1Failures(map: AsvsMap, root: string): string[]
 /** The claim words a text uses. */
-export declare function claimWordsIn(text: string): string[]
+export declare function listClaimWords(text: string): string[]
 /** Counts per level. */
-export declare function counts(map: AsvsMap): Record<number, AsvsLevelCounts>
+export declare function computeCounts(map: AsvsMap): Record<number, AsvsLevelCounts>
 /** The figures of each level: covered is met plus assisted; `host` and `none` are outside the applicable rows. */
-export declare function percentages(map: AsvsMap): Record<
+export declare function computePercentages(map: AsvsMap): Record<
   number,
   {
     applicable: number
@@ -91,4 +103,6 @@ export declare function percentages(map: AsvsMap): Record<
   }
 >
 /** Whether a consumer row has a named test and a line in the README, the guide or docs/. */
-export declare function isAssisted(row: AsvsRow): boolean
+export declare function getIsAssisted(row: AsvsRow): boolean
+/** What the map leaves unchecked: warnings, not failures. */
+export declare function listMapWarnings(map: AsvsMap): string[]

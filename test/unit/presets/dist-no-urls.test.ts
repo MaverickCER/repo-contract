@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { distNoUrls } from "../../../src/presets/dist-no-urls.js"
+import { createDistNoUrlsCheck } from "../../../src/presets/dist-no-urls.js"
 import type { CheckEvidence } from "../../../src/types.js"
 import { fakeCheckEvidence, fakeContext } from "./fixtures.js"
 
@@ -13,15 +13,15 @@ function reportEvidence(report: unknown): CheckEvidence {
 
 const finding = (file: string, line: number, url: string) => ({ file, line, url })
 
-describe("distNoUrls preset: policy", () => {
+describe("createDistNoUrlsCheck preset: policy", () => {
   it("scans `dist` with node by default and a custom dir when given", () => {
-    const [command, flag, source, dir] = distNoUrls().run as readonly string[]
+    const [command, flag, source, dir] = createDistNoUrlsCheck().run as readonly string[]
     expect([command, flag, typeof source, dir]).toEqual(["node", "-e", "string", "dist"])
-    expect((distNoUrls({ dir: "build" }).run as readonly string[])[3]).toBe("build")
+    expect((createDistNoUrlsCheck({ dir: "build" }).run as readonly string[])[3]).toBe("build")
   })
 
   it("passes when no URL is found", async () => {
-    const result = await distNoUrls().policy(
+    const result = await createDistNoUrlsCheck().policy(
       fakeContext(reportEvidence({ dirExists: true, filesScanned: 4, findings: [] })),
     )
     expect(result).toEqual({
@@ -31,7 +31,7 @@ describe("distNoUrls preset: policy", () => {
   })
 
   it("fails listing file:line and url, and never anything else", async () => {
-    const result = await distNoUrls().policy(
+    const result = await createDistNoUrlsCheck().policy(
       fakeContext(
         reportEvidence({
           dirExists: true,
@@ -52,7 +52,7 @@ describe("distNoUrls preset: policy", () => {
 
   it("caps the listing at 20 entries and says how many more", async () => {
     const findings = Array.from({ length: 23 }, (_, i) => finding("f.js", i + 1, "https://x.test"))
-    const result = await distNoUrls().policy(
+    const result = await createDistNoUrlsCheck().policy(
       fakeContext(reportEvidence({ dirExists: true, filesScanned: 1, findings })),
     )
     expect(result.rationale).toContain("23 URL(s)")
@@ -63,14 +63,14 @@ describe("distNoUrls preset: policy", () => {
 
   it("does not print a 'more' line at exactly 20 entries", async () => {
     const findings = Array.from({ length: 20 }, (_, i) => finding("f.js", i + 1, "https://x.test"))
-    const result = await distNoUrls().policy(
+    const result = await createDistNoUrlsCheck().policy(
       fakeContext(reportEvidence({ dirExists: true, filesScanned: 1, findings })),
     )
     expect(result.rationale).not.toContain("more")
   })
 
   it("an allowlisted URL (exact or glob) is permitted; others still fail", async () => {
-    const check = distNoUrls({
+    const check = createDistNoUrlsCheck({
       allow: [
         { url: "https://json.schemastore.org/*", reason: "schema id required by consumers" },
         { url: "https://exact.test/", reason: "documented spec link" },
@@ -93,7 +93,9 @@ describe("distNoUrls preset: policy", () => {
   })
 
   it("passes once every finding is allowlisted", async () => {
-    const check = distNoUrls({ allow: [{ url: "https://exact.test/**", reason: "needed" }] })
+    const check = createDistNoUrlsCheck({
+      allow: [{ url: "https://exact.test/**", reason: "needed" }],
+    })
     const result = await check.policy(
       fakeContext(
         reportEvidence({
@@ -107,7 +109,7 @@ describe("distNoUrls preset: policy", () => {
   })
 
   it("fails an allowlist entry with an empty url or a missing/blank reason", async () => {
-    const check = distNoUrls({
+    const check = createDistNoUrlsCheck({
       allow: [
         { url: "  ", reason: "ok" },
         { url: "https://a.test", reason: "" },
@@ -120,8 +122,9 @@ describe("distNoUrls preset: policy", () => {
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: [
-        "distNoUrls is misconfigured:",
+        "createDistNoUrlsCheck is misconfigured:",
         "- allow[0].url must be a non-empty string.",
         '- allow[1].reason must explain why "https://a.test" has to ship in the build output.',
         '- allow[2].reason must explain why "https://b.test" has to ship in the build output.',
@@ -130,21 +133,24 @@ describe("distNoUrls preset: policy", () => {
   })
 
   it("fails when the build directory does not exist", async () => {
-    const result = await distNoUrls({ dir: "out" }).policy(
+    const result = await createDistNoUrlsCheck({ dir: "out" }).policy(
       fakeContext(reportEvidence({ dirExists: false, filesScanned: 0, findings: [] })),
     )
     expect(result).toEqual({
       outcome: "fail",
+      fix: expect.anything() as unknown,
       rationale: 'Build output directory "out" does not exist. Build before running this check.',
     })
   })
 
   it("fails cleanly on unparseable, absent or wrongly-shaped scan output", async () => {
-    const unparsed = await distNoUrls().policy(
+    const unparsed = await createDistNoUrlsCheck().policy(
       fakeContext(fakeCheckEvidence({ output: { format: "json", success: false, error: "x" } })),
     )
     expect(unparsed.rationale).toBe("The dist URL scan output could not be parsed as JSON.")
-    const absent = await distNoUrls().policy(fakeContext(fakeCheckEvidence({ output: undefined })))
+    const absent = await createDistNoUrlsCheck().policy(
+      fakeContext(fakeCheckEvidence({ output: undefined })),
+    )
     expect(absent.rationale).toBe("The dist URL scan output could not be parsed as JSON.")
     for (const bad of [
       null,
@@ -156,17 +162,22 @@ describe("distNoUrls preset: policy", () => {
       { dirExists: "yes", filesScanned: 1, findings: [] },
       { dirExists: true, filesScanned: "1", findings: [] },
       { dirExists: true, filesScanned: 1, findings: {} },
+      { dirExists: true, filesScanned: 1, findings: [null] },
+      { dirExists: true, filesScanned: 1, findings: [{ file: "a.js", line: 1 }] },
+      { dirExists: true, filesScanned: 1, findings: [{ file: "a.js", line: "1", url: "u" }] },
+      { dirExists: true, filesScanned: 1, findings: [{ line: 1, url: "u" }] },
     ]) {
-      const result = await distNoUrls().policy(fakeContext(reportEvidence(bad)))
+      const result = await createDistNoUrlsCheck().policy(fakeContext(reportEvidence(bad)))
       expect(result).toEqual({
         outcome: "fail",
+        fix: expect.anything() as unknown,
         rationale: "The dist URL scan produced invalid JSON report data.",
       })
     }
   })
 
   it("reports an abnormally terminated scan instead of interpreting it", async () => {
-    const result = await distNoUrls().policy(
+    const result = await createDistNoUrlsCheck().policy(
       fakeContext(fakeCheckEvidence({ status: "timed_out", exitCode: null })),
     )
     expect(result.outcome).toBe("fail")
@@ -174,14 +185,14 @@ describe("distNoUrls preset: policy", () => {
   })
 })
 
-describe("distNoUrls preset: the real scanner", () => {
+describe("createDistNoUrlsCheck preset: the real scanner", () => {
   const root = mkdtempSync(path.join(tmpdir(), "dist-no-urls-"))
   afterAll(() => {
     rmSync(root, { recursive: true, force: true })
   })
 
   function scan(dir: string): Record<string, unknown> {
-    const [command, flag, source] = distNoUrls().run as readonly string[]
+    const [command, flag, source] = createDistNoUrlsCheck().run as readonly string[]
     const run = spawnSync(command!, [flag!, source!, dir], {
       encoding: "utf8",
     })

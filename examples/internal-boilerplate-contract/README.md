@@ -2,7 +2,7 @@
 
 The organization's engineering standard for one project type, built on
 `repo-contract`. It answers _what must a project of this type continuously
-satisfy?_ The [boilerplate](../boilerplate) answers _how does such a project
+satisfy?_ The [boilerplate](../boilerplate/README.md) answers _how does such a project
 start?_
 
 - **[`contract.ts`](https://github.com/MaverickCER/repo-contract/blob/main/examples/internal-boilerplate-contract/contract.ts)**: three read-only checks: `Format`

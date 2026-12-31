@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { inspect } from "node:util"
 import { describe, expect, it } from "vitest"
 import {
   DependencyDeclaredLaterError,
@@ -27,6 +29,40 @@ describe("error hierarchy", () => {
       expect(error).toBeInstanceOf(RepoContractError)
       expect(error).toBeInstanceOf(Error)
     }
+  })
+
+  it("each error links its own page: the catalog's docsBase, then NAMESPACE.CODE, and Node prints the link", () => {
+    // Each entry of errors/catalog.json has its page at docsBase + "/" + NAMESPACE.CODE. Each class's code is the alias of exactly one entry.
+    const catalog = JSON.parse(
+      readFileSync(new URL("../../errors/catalog.json", import.meta.url), "utf8"),
+    ) as {
+      namespace: string
+      docsBase: string
+      errors: Record<string, { alias?: string }>
+    }
+    const errors = [
+      new InvalidRepoContractConfigError("reason"),
+      new InvalidCheckConfigError("check-id", "reason"),
+      new PolicyThrewError("check-id", new Error("boom")),
+      new PolicyReadUnrequestedOutputError("check-id", "value", new TypeError("boom")),
+      new PolicyReadFailedParseValueError("check-id", "score", new TypeError("boom")),
+      new UnknownCheckIdError("check-id"),
+      new DependencyDeclaredLaterError("check-id", "dep-id"),
+      new StandardSchemaValidateThrewError("check-id", new Error("boom")),
+    ]
+    const links = new Set<string>()
+    for (const error of errors) {
+      const entries = Object.entries(catalog.errors).filter(
+        ([, entry]) => entry.alias === error.code,
+      )
+      expect(entries.map(([key]) => key)).toHaveLength(1)
+      const [key] = entries[0] ?? [""]
+      expect(error.docs).toBe(`${catalog.docsBase}/${catalog.namespace}.${key}/`)
+      links.add(error.docs)
+      expect(Object.keys(error)).toContain("docs")
+      expect(inspect(error)).toContain(error.docs)
+    }
+    expect(links.size).toBe(errors.length)
   })
 
   it("each error class has a distinct, stable code", () => {

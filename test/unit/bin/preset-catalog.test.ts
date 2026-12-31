@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
+import { expectNonEmpty } from "../../helpers/expect-non-empty.js"
 import * as presets from "../../../src/presets/index.js"
-import { TIER_NAMES, tierChecks } from "../../../src/tiers/index.js"
+import { TIER_NAMES, getTierChecks } from "../../../src/tiers/index.js"
 import {
   AGENT_COMMAND,
   detectPresets,
-  FACTORY_PRESETS,
+  OPT_IN,
+  getPresetFactoryName,
+  getTierFactoryName,
   DIST_OUTPUT,
   missingTierTools,
   PRESET_DEPENDENCIES,
@@ -17,18 +20,35 @@ import {
 } from "../../../bin/preset-catalog.mjs"
 
 describe("PRESET_DEPENDENCIES", () => {
-  it("has exactly one entry per preset published from src/presets/index.ts: no drift", () => {
-    const publishedPresetNames = Object.keys(presets).sort()
-    const catalogNames = Object.keys(PRESET_DEPENDENCIES).sort()
-    expect(catalogNames).toEqual(publishedPresetNames)
+  it("has exactly one entry per preset factory published from src/presets/index.ts: no drift", () => {
+    const publishedFactories = Object.keys(presets).sort()
+    const catalogFactories = Object.keys(PRESET_DEPENDENCIES).map(getPresetFactoryName).sort()
+    expect(catalogFactories).toEqual(publishedFactories)
   })
 })
 
-describe("FACTORY_PRESETS", () => {
-  it("only names presets that are actually functions, not plain CheckDefinitionConfig objects", () => {
+describe("getPresetFactoryName", () => {
+  it("names a function repo-contract/presets exports, for every preset id", () => {
     const presetsByName: Record<string, unknown> = { ...presets }
-    for (const name of FACTORY_PRESETS) {
-      expect(typeof presetsByName[name]).toBe("function")
+    for (const id of expectNonEmpty(
+      Object.keys(PRESET_DEPENDENCIES),
+      "Object.keys(PRESET_DEPENDENCIES)",
+    )) {
+      expect(typeof presetsByName[getPresetFactoryName(id)], id).toBe("function")
+    }
+  })
+
+  it("capitalizes only the first letter: e2e -> createE2eCheck, deadCode -> createDeadCodeCheck", () => {
+    expect(getPresetFactoryName("e2e")).toBe("createE2eCheck")
+    expect(getPresetFactoryName("deadCode")).toBe("createDeadCodeCheck")
+  })
+})
+
+describe("getTierFactoryName", () => {
+  it("names a function repo-contract/tiers exports, for every tier init accepts", async () => {
+    const tiers: Record<string, unknown> = { ...(await import("../../../src/tiers/index.js")) }
+    for (const tier of expectNonEmpty(TIER_PRESET_NAMES, "TIER_PRESET_NAMES")) {
+      expect(typeof tiers[getTierFactoryName(tier)], tier).toBe("function")
     }
   })
 })
@@ -132,16 +152,17 @@ describe("detectPresets", () => {
     expect(skipped).toContainEqual({ preset: "sbom", dependency: NPM_LOCKFILE })
   })
 
-  it("produces a valid config for a private repository with none of the 19 tool-specific dependencies: only securityDeps", () => {
+  it("produces a valid config for a private repository with none of the 20 tool-specific dependencies: only securityDeps", () => {
     const { detected, skipped } = detectPresets({
       private: true,
       devDependencies: { "some-unrelated-tool": "1.0.0" },
     })
     expect(detected).toEqual(["securityDeps"])
-    // The 19 tools (coverage, crap and mutation among them, which flat init leaves to tiers),
+    // The 20 tools (coverage, crap and mutation among them, which flat init leaves to tiers),
     // plus bundledDependencies (private), and aiReview, quickStart, sbom and npmScript, which
-    // are never detected.
-    expect(skipped).toHaveLength(24)
+    // are never detected; editorconfig, whose tool is missing; and the 12 opt-in presets.
+    expect(skipped).toHaveLength(38)
+    expect(skipped.filter(({ dependency }) => dependency === OPT_IN)).toHaveLength(12)
   })
 })
 
@@ -157,7 +178,7 @@ describe("tier-only presets", () => {
       },
     })
     expect(detected).toContain("test")
-    for (const preset of TIER_ONLY_PRESETS) {
+    for (const preset of expectNonEmpty(TIER_ONLY_PRESETS, "TIER_ONLY_PRESETS")) {
       expect(detected).not.toContain(preset)
       expect(skipped).toContainEqual({ preset, dependency: PRESET_DEPENDENCIES[preset] })
     }
@@ -167,8 +188,12 @@ describe("tier-only presets", () => {
 describe("flat init's presets", () => {
   // detectPresets checks one devDependency per preset. A second package would go unchecked.
   it("each name at most one npm package, so detection checks every one", () => {
-    for (const [preset, dependency] of Object.entries(PRESET_DEPENDENCIES)) {
-      if (TIER_ONLY_PRESETS.has(preset as keyof typeof PRESET_DEPENDENCIES)) continue
+    // Tier-only presets are never detected: "tier-only presets never detects coverage, crap or
+    // mutation" asserts them.
+    const flat = Object.entries(PRESET_DEPENDENCIES).filter(
+      ([preset]) => !TIER_ONLY_PRESETS.has(preset as keyof typeof PRESET_DEPENDENCIES),
+    )
+    for (const [, dependency] of expectNonEmpty(flat, "the flat presets")) {
       expect(dependency === null || typeof dependency === "string").toBe(true)
     }
   })
@@ -187,8 +212,11 @@ describe("TIER_PRESET_NAMES and TIER_CHECK_PRESETS", () => {
   })
 
   it("maps every check of the strict tier, and nothing else, to a published preset", () => {
-    expect(Object.keys(TIER_CHECK_PRESETS).sort()).toEqual([...tierChecks("strict")].sort())
-    for (const preset of Object.values(TIER_CHECK_PRESETS)) {
+    expect(Object.keys(TIER_CHECK_PRESETS).sort()).toEqual([...getTierChecks("strict")].sort())
+    for (const preset of expectNonEmpty(
+      Object.values(TIER_CHECK_PRESETS),
+      "Object.values(TIER_CHECK_PRESETS)",
+    )) {
       expect(Object.keys(PRESET_DEPENDENCIES)).toContain(preset)
     }
   })
@@ -225,7 +253,7 @@ describe("missingTierTools", () => {
     ])
   })
 
-  // strykerConfig() sets testRunner "vitest", which Stryker loads only from the runner plugin.
+  // createStrykerConfig() sets testRunner "vitest", which Stryker loads only from the runner plugin.
   it("names only the Stryker package that is missing", () => {
     expect(
       missingTierTools(["Mutation"], { devDependencies: { "@stryker-mutator/core": "^9.0.0" } }),

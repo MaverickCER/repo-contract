@@ -1,25 +1,25 @@
 import { readCheckFile } from "../presets/shared/check-files.js"
 import type { CheckDefinitionConfig, CheckEvidence, PolicyResult } from "../types.js"
+import { parseOwnJson } from "../parsing/own-fields.js"
+import { getIsObject } from "../parsing/get-is-object.js"
 
 /**
  * @param id - the check id, for the rationale.
  * @param result - the check's evidence: package.json is read where its command ran.
- * @returns the not-applicable pass when that package.json sets
+ * @returns the skipped result when that package.json sets
  * `"private": true`; nothing otherwise. A missing or unreadable manifest counts as public, so the
  * wrapped check still judges.
  */
 async function notApplicable(id: string, result: CheckEvidence): Promise<PolicyResult | undefined> {
   try {
-    // A manifest of `null` throws on `.private` and lands in the catch, as unreadable JSON does.
-    const manifest = JSON.parse(await readCheckFile(result, "package.json")) as {
-      readonly private?: unknown
-    }
-    if (manifest.private !== true) return undefined
+    const manifest: unknown = parseOwnJson(await readCheckFile(result, "package.json"))
+    if (!getIsObject(manifest) || manifest.private !== true) return undefined
   } catch {
     return undefined
   }
   return {
     outcome: "pass",
+    skipped: true,
     rationale: `${id} is not applicable: package.json sets "private": true, so the package is never published.`,
   }
 }

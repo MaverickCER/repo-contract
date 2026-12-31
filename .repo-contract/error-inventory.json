@@ -1,0 +1,2592 @@
+{
+  "sites": [
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 67,
+      "function": "packArtifacts",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "Artifact path ${} is not a safe relative path.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 70,
+      "function": "packArtifacts",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${} is listed more than once.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 99,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The artifacts are not an object.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 101,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The artifacts use format ${}, not 1.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 103,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The artifacts have no file list.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 109,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Artifact ${} is not an object.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 112,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Artifact ${} has no path.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 114,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Artifact path ${} is not a safe relative path.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 119,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is listed more than once.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 122,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Artifact ${} has no content or checksum.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/artifacts.ts",
+      "line": 126,
+      "function": "unpackArtifacts",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} does not match its checksum.",
+      "code": "ARTIFACTS_INVALID"
+    },
+    {
+      "file": "src/affected/cache.ts",
+      "line": 243,
+      "function": "resolveCacheMode",
+      "form": "throw",
+      "raises": "Error",
+      "message": "REPO_CONTRACT_CACHE must be one of off, ro, rw, not \"${}\".",
+      "code": "INVALID_ENV_VALUE"
+    },
+    {
+      "file": "src/affected/cache.ts",
+      "line": 255,
+      "function": "validCheck",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "Invalid cache check id \"${}\".",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/cache.ts",
+      "line": 267,
+      "function": "validKey",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "Invalid cache key \"${}\".",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/cache.ts",
+      "line": 363,
+      "function": "createCache",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createCache takes no \"now\" option; pass the clock as \"getNow\", returning epoch milliseconds",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/cache.ts",
+      "line": 427,
+      "function": "store",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "A cache value must be JSON.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/collect.ts",
+      "line": 156,
+      "function": "computeAffectedFromGit",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "computeAffectedFromGit takes no \"git\" capability; pass the git runner as \"runGit\"",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/mutation-plan.ts",
+      "line": 56,
+      "function": "requireCount",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${} must be a whole number of at least 0, not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/mutation-plan.ts",
+      "line": 83,
+      "function": "getMutationShardCount",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${} bytes cannot span 0 files.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/mutation-plan.ts",
+      "line": 185,
+      "function": "planMutationShards",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "A mutated file needs a path.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/mutation-plan.ts",
+      "line": 186,
+      "function": "planMutationShards",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${} is listed twice.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/mutation-report.ts",
+      "line": 118,
+      "function": "resolveMutants",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The mutation report is not an object with a \"files\" object.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/mutation-report.ts",
+      "line": 123,
+      "function": "resolveMutants",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The mutation report's entry for ${} has no \"mutants\" array.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/mutation-report.ts",
+      "line": 132,
+      "function": "resolveMutants",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The mutation report's entry for ${} has a mutant with no status.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/scope.ts",
+      "line": 70,
+      "function": "parseScopeArgs",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "name === \"scope\"\n            ? \"--scope needs a value: auto, affected or full.\"\n            : \"--base needs a git ref.\"",
+      "code": "INVALID_CLI_ARGUMENT"
+    },
+    {
+      "file": "src/affected/scope.ts",
+      "line": 79,
+      "function": "parseScopeArgs",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "--${} was given more than once.",
+      "code": "INVALID_CLI_ARGUMENT"
+    },
+    {
+      "file": "src/affected/scope.ts",
+      "line": 86,
+      "function": "parseScopeArgs",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The scope must be one of ${}, not \"${}\".",
+      "code": "INVALID_CLI_ARGUMENT"
+    },
+    {
+      "file": "src/affected/scope.ts",
+      "line": 149,
+      "function": "resolveScope",
+      "form": "throw",
+      "raises": "Error",
+      "message": "REPO_CONTRACT_SCOPE must be one of ${}, not \"${}\".",
+      "code": "INVALID_ENV_VALUE"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 95,
+      "function": "parseShardSpec",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "A shard must be written <index>/<total> with 1 <= index <= total, not \"${}\".",
+      "code": "INVALID_CLI_ARGUMENT"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 110,
+      "function": "requirePositive",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${} must be a positive${} number.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 231,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The shard total must be a positive whole number.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 244,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Shard ${} is outside 1..${}.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 247,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Shard ${} was reported more than once.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 251,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Shard ${} is not a mutation report (no files object).",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 261,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Expected ${} shard reports but got ${}; missing shard ${}.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 275,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Shard ${} uses schema version ${} but shard 1 uses ${}.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/shard.ts",
+      "line": 283,
+      "function": "mergeMutationReports",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} appears in shards ${} and ${}.",
+      "code": "MUTATION_REPORT_INVALID"
+    },
+    {
+      "file": "src/affected/workspaces.ts",
+      "line": 126,
+      "function": "readWorkspaces",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "No package.json at the repository root. Pass its text as the key package.json.",
+      "code": "WORKSPACES_INVALID"
+    },
+    {
+      "file": "src/affected/workspaces.ts",
+      "line": 133,
+      "function": "readWorkspaces",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The root package.json is not valid JSON. Fix it, then read again.",
+      "code": "WORKSPACES_INVALID"
+    },
+    {
+      "file": "src/affected/workspaces.ts",
+      "line": 146,
+      "function": "readWorkspaces",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "manager === \"pnpm\"\n          ? \"pnpm-workspace.yaml declares no workspaces. List them under packages:.\"\n          : 'The root package.json declares no workspaces. Add a \"workspaces\" array.'",
+      "code": "WORKSPACES_INVALID"
+    },
+    {
+      "file": "src/affected/workspaces.ts",
+      "line": 168,
+      "function": "readWorkspaces",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is not valid JSON. Fix it, then read again.",
+      "code": "WORKSPACES_INVALID"
+    },
+    {
+      "file": "src/affected/workspaces.ts",
+      "line": 171,
+      "function": "readWorkspaces",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} has no \"name\". Give every workspace a unique name.",
+      "code": "WORKSPACES_INVALID"
+    },
+    {
+      "file": "src/affected/workspaces.ts",
+      "line": 179,
+      "function": "readWorkspaces",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "The name \"${}\" is used by both ${} and ${}. Rename one of them.",
+      "code": "WORKSPACES_INVALID"
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 47,
+      "function": "reject",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 56,
+      "function": "rejectUnquotedOperator",
+      "form": "reject",
+      "raises": "(value) \"newline\"",
+      "message": "",
+      "code": "internal",
+      "note": "Calls the local reject helper, which throws INVALID_CHECK_CONFIG."
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 57,
+      "function": "rejectUnquotedOperator",
+      "form": "reject",
+      "raises": "(value) char",
+      "message": "",
+      "code": "internal",
+      "note": "Calls the local reject helper, which throws INVALID_CHECK_CONFIG."
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 58,
+      "function": "rejectUnquotedOperator",
+      "form": "reject",
+      "raises": "(value) \"$(\"",
+      "message": "",
+      "code": "internal",
+      "note": "Calls the local reject helper, which throws INVALID_CHECK_CONFIG."
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 126,
+      "function": "tokenizeRunString",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 158,
+      "function": "tokenizeRunString",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/tokenize-command.ts",
+      "line": 163,
+      "function": "tokenizeRunString",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 47,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "config must be an object.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 53,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "checks must be an object mapping check id to check definition.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 61,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "concurrency must be a positive integer when provided.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 73,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "spawn must be a function.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 84,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "shell must be a boolean when provided.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 88,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "dedupe must be a boolean when provided.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 95,
+      "function": "validateRepoContractConfig",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "killProcessTree must be a function when provided.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 121,
+      "function": "validateConfigEnv",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "env must be an object mapping variable name to value.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 127,
+      "function": "validateConfigEnv",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "env[\"${}\"] must be a string or undefined.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 154,
+      "function": "validateCheckDefinition",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 164,
+      "function": "validateCheckDefinition",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 171,
+      "function": "validateCheckDefinition",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 200,
+      "function": "validateShell",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 213,
+      "function": "validateRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 240,
+      "function": "validateStringRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 248,
+      "function": "validateStringRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 261,
+      "function": "validateArrayRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 269,
+      "function": "validateArrayRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 272,
+      "function": "validateArrayRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 279,
+      "function": "validateArrayRun",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 293,
+      "function": "validateCwd",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 304,
+      "function": "validatePrepare",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 316,
+      "function": "validateEnv",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 323,
+      "function": "validateEnv",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 335,
+      "function": "validateInheritEnv",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 348,
+      "function": "validateTimeoutMs",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 360,
+      "function": "validateOutput",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 365,
+      "function": "validateOutput",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 394,
+      "function": "validateOutputSchema",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 403,
+      "function": "validateOutputSchema",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 411,
+      "function": "validateOutputSchema",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 414,
+      "function": "validateOutputSchema",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 420,
+      "function": "validateOutputSchema",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 434,
+      "function": "validatePolicy",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 450,
+      "function": "validateDependsOn",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 456,
+      "function": "validateDependsOn",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 468,
+      "function": "validateIsolated",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 479,
+      "function": "validateExpensive",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 507,
+      "function": "validateDependencyGraph",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "id",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 510,
+      "function": "validateDependencyGraph",
+      "form": "throw",
+      "raises": "DependencyDeclaredLaterError",
+      "message": "id",
+      "code": "DEPENDENCY_DECLARED_LATER"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 525,
+      "function": "validateRedact",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "redact must be false or an object with getIsSecretName and values, got ${}.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 531,
+      "function": "validateRedact",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "redact.getIsSecretName must be a function that takes a variable name and returns true for a secret.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 539,
+      "function": "validateRedact",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "redact.values must be an array of strings.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/config/validate-config.ts",
+      "line": 546,
+      "function": "validateRedact",
+      "form": "throw",
+      "raises": "InvalidRepoContractConfigError",
+      "message": "redact.${} must be true or false, got ${}.",
+      "code": "INVALID_CONFIG"
+    },
+    {
+      "file": "src/evidence/build-evidence.ts",
+      "line": 68,
+      "function": "buildEvidence",
+      "form": "throw",
+      "raises": "(value) thrown.length === 1\n      ? thrown[0]\n      : new AggregateError(thrown, `${String(thrown.length)} check output(s) failed to parse.`)",
+      "message": "",
+      "code": "STANDARD_SCHEMA_VALIDATE_THREW",
+      "note": "Several at once throw as one AggregateError of them."
+    },
+    {
+      "file": "src/execution/concurrency-pool.ts",
+      "line": 60,
+      "function": "runWithConcurrency",
+      "form": "throw",
+      "raises": "(value) firstRejection.error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/execution/default-concurrency.ts",
+      "line": 46,
+      "function": "requireAtLeastZero",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${} must be a number of at least 0, not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/execution/default-concurrency.ts",
+      "line": 74,
+      "function": "getDefaultConcurrency",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "checkMemoryBytes must be a number above 0, not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/execution/default-concurrency.ts",
+      "line": 111,
+      "function": "machineConcurrency",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: any error from the runtime's memory report other than a permission refusal."
+    },
+    {
+      "file": "src/execution/process-tree.ts",
+      "line": 108,
+      "function": "killTree",
+      "form": "throw",
+      "raises": "(value) result.error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/execution/process-tree.ts",
+      "line": 117,
+      "function": "killTree",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/execution/run-checks.ts",
+      "line": 198,
+      "function": "visit",
+      "form": "throw",
+      "raises": "UnknownCheckIdError",
+      "message": "checkId",
+      "code": "UNKNOWN_CHECK_ID"
+    },
+    {
+      "file": "src/execution/run-checks.ts",
+      "line": 375,
+      "function": "declared",
+      "form": "throw",
+      "raises": "Error",
+      "message": "internal: dependsOn references unknown check id \"${}\".",
+      "code": "INTERNAL_INVARIANT",
+      "note": "Unreachable once validateConfig has passed."
+    },
+    {
+      "file": "src/execution/spawn-check.ts",
+      "line": 146,
+      "function": "resolveCommand",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/execution/spawn-check.ts",
+      "line": 165,
+      "function": "resolveCommand",
+      "form": "throw",
+      "raises": "InvalidCheckConfigError",
+      "message": "checkId",
+      "code": "INVALID_CHECK_CONFIG"
+    },
+    {
+      "file": "src/execution/withhold-step-files.ts",
+      "line": 71,
+      "function": "withholdStepFiles",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "withholdStepFiles: unknown option \"${}\". The only option is stepFiles.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/execution/withhold-step-files.ts",
+      "line": 78,
+      "function": "withholdStepFiles",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "stepFiles: \"${}\" is not a step file. Name one of ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/cache-path.ts",
+      "line": 28,
+      "function": "splitCachePath",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "Unsafe cache path ${}. Pass a relative path such as index/lint/key.json.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/contract-logs.ts",
+      "line": 240,
+      "function": "assertFileOperations",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createRepoContractLogs takes no \"${}\" file operation; it is now \"${}\"",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/contract-logs.ts",
+      "line": 244,
+      "function": "assertFileOperations",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createRepoContractLogs takes no \"${}\" file operation; fs takes ${}",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/contract-logs.ts",
+      "line": 290,
+      "function": "holdOnce",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/exception-record.ts",
+      "line": 391,
+      "function": "validateExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "An exception registry's \"exceptions\" must be a JSON array of records.",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/exception-record.ts",
+      "line": 414,
+      "function": "validateExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/exclusive-cache-store.ts",
+      "line": 92,
+      "function": "writeIfAbsent",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/file-cache-store.ts",
+      "line": 85,
+      "function": "assertFolderInside",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/file-cache-store.ts",
+      "line": 88,
+      "function": "assertFolderInside",
+      "form": "throw",
+      "raises": "Error",
+      "message": "The cache path ${} resolves outside the store.",
+      "code": "FILE_OUTSIDE_ROOT"
+    },
+    {
+      "file": "src/helpers/file-cache-store.ts",
+      "line": 132,
+      "function": "walk",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/file-cache-store.ts",
+      "line": 156,
+      "function": "read",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/file-cache-store.ts",
+      "line": 182,
+      "function": "write",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/glob-match.ts",
+      "line": 73,
+      "function": "expandBraces",
+      "form": "throw",
+      "raises": "Error",
+      "message": "Glob pattern is longer than ${} characters.",
+      "code": "GLOB_TOO_COMPLEX"
+    },
+    {
+      "file": "src/helpers/glob-match.ts",
+      "line": 84,
+      "function": "expandBraces",
+      "form": "throw",
+      "raises": "Error",
+      "message": "Glob pattern ${} expands to too many brace alternatives.",
+      "code": "GLOB_TOO_COMPLEX"
+    },
+    {
+      "file": "src/helpers/hold-exception-registry.ts",
+      "line": 59,
+      "function": "tryToHold",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/hold-exception-registry.ts",
+      "line": 115,
+      "function": "holdExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is held by process ${}: another command is changing ${}, so nothing was written. Run this again once it ends, or delete ${} if no command is running.",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/hold-exception-registry.ts",
+      "line": 121,
+      "function": "holdExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not hold ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/lease.ts",
+      "line": 47,
+      "function": "folderOf",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "A lease name has no slash, not ${}. Use a name such as mutation-shard-3.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/lease.ts",
+      "line": 119,
+      "function": "claimLease",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "ttlMs must be a positive number of milliseconds, not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 55,
+      "function": "getIsSymlinkOnDisk",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 64,
+      "function": "symlinkRefusal",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is a symbolic link. An exception registry must be a regular file, and a link is never followed.",
+      "code": "FILE_LINK_REFUSED"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 151,
+      "function": "loadExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not read ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 167,
+      "function": "loadExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not read ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 175,
+      "function": "loadExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is not valid JSON${}.",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 179,
+      "function": "loadExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} must contain a JSON object with an \"exceptions\" array (got a non-object).",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 187,
+      "function": "loadExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is missing its required \"exceptions\" field.",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/load-exception-registry.ts",
+      "line": 192,
+      "function": "loadExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "result.issues.map((issue) => formatIssue(issue))",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 58,
+      "function": "readRegularFile",
+      "form": "throw",
+      "raises": "Error",
+      "message": "${} is not a regular file.",
+      "code": "FILE_NOT_REGULAR"
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 92,
+      "function": "readRegularFileWithin",
+      "form": "throw",
+      "raises": "Error",
+      "message": "${} is not a file below ${}.",
+      "code": "FILE_OUTSIDE_ROOT"
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 121,
+      "function": "readRegularFileWithin",
+      "form": "throw",
+      "raises": "Error",
+      "message": "${} is not a regular file.",
+      "code": "FILE_NOT_REGULAR"
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 153,
+      "function": "openChild",
+      "form": "throw",
+      "raises": "Error",
+      "message": "${} is a link.",
+      "code": "FILE_LINK_REFUSED"
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 155,
+      "function": "openChild",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 170,
+      "function": "requireSameDirectories",
+      "form": "throw",
+      "raises": "Error",
+      "message": "${} changed while it was read.",
+      "code": "FILE_LINK_REFUSED"
+    },
+    {
+      "file": "src/helpers/no-follow.ts",
+      "line": 185,
+      "function": "requireRealPath",
+      "form": "throw",
+      "raises": "Error",
+      "message": "${} is a link to ${}.",
+      "code": "FILE_LINK_REFUSED"
+    },
+    {
+      "file": "src/helpers/persist-exception-registry.ts",
+      "line": 96,
+      "function": "reconcileAndPersistExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} could not be reconciled: ${}",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/persist-exception-registry.ts",
+      "line": 110,
+      "function": "reconcileAndPersistExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Writing ${} failed: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/persist-exception-registry.ts",
+      "line": 113,
+      "function": "reconcileAndPersistExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not write ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/persist-exception-registry.ts",
+      "line": 181,
+      "function": "loadAndReconcileExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not write ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/persist-exception-registry.ts",
+      "line": 186,
+      "function": "loadAndReconcileExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "[\n          `${registryRelativePath} failed to load and was left unchanged:`,\n          ...loaded.errors.map((error) => `- ${error}`),\n        ].join(\"\\n\")",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/read-if-present.ts",
+      "line": 54,
+      "function": "readTextIfPresent",
+      "form": "throw",
+      "raises": "toFileUnreadableError()",
+      "message": "",
+      "code": "FS_UNREADABLE"
+    },
+    {
+      "file": "src/helpers/read-if-present.ts",
+      "line": 79,
+      "function": "getHasPath",
+      "form": "throw",
+      "raises": "toFileUnreadableError()",
+      "message": "",
+      "code": "FS_UNREADABLE"
+    },
+    {
+      "file": "src/helpers/reconcile-exceptions.ts",
+      "line": 99,
+      "function": "reconcileExceptions",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "deriveId is not injective: findings at index ${} and ${} both map to id ${}. Every independently-governable finding must have a distinct id. Make the two directives distinguishable.",
+      "code": "RECONCILE_CALLBACK_INVALID"
+    },
+    {
+      "file": "src/helpers/reconcile-exceptions.ts",
+      "line": 124,
+      "function": "reconcileExceptions",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "createStub returned a record whose id ${} does not equal the canonical id ${} it was given.",
+      "code": "RECONCILE_CALLBACK_INVALID"
+    },
+    {
+      "file": "src/helpers/rename-into-place.ts",
+      "line": 42,
+      "function": "renameIntoPlace",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/s3-cache-store.ts",
+      "line": 77,
+      "function": "createS3CacheStore",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "The prefix ${} must end in a slash. Use ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/suppression-scan.ts",
+      "line": 61,
+      "function": "canonicalizeComment",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "canonicalizeComment: kind is \"single\" or \"multi\", not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/helpers/suppression-scan.ts",
+      "line": 819,
+      "function": "scanSuppressions",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Suppression discovery failed: ${}",
+      "code": "SCAN_FAILED"
+    },
+    {
+      "file": "src/helpers/suppression-scan.ts",
+      "line": 824,
+      "function": "scanSuppressions",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "hold.error",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/suppression-scan.ts",
+      "line": 846,
+      "function": "reconcileSuppressionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} failed to load and was left unchanged.",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/suppression-scan.ts",
+      "line": 860,
+      "function": "reconcileSuppressionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Suppression registry integrity failure: ${}",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/suppression-scan.ts",
+      "line": 869,
+      "function": "reconcileSuppressionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Writing the suppression registry failed: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/update-exception-registry.ts",
+      "line": 72,
+      "function": "updateExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "hold.error",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/update-exception-registry.ts",
+      "line": 75,
+      "function": "updateExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "loaded.errors",
+      "code": [
+        "EXCEPTION_REGISTRY_IO",
+        "EXCEPTION_REGISTRY_INVALID"
+      ]
+    },
+    {
+      "file": "src/helpers/update-exception-registry.ts",
+      "line": 79,
+      "function": "updateExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "written.error",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/walk-comment-tokens.ts",
+      "line": 82,
+      "function": "walkCommentTokens",
+      "form": "throw",
+      "raises": "Error",
+      "message": "SCAN_OVERRUN",
+      "code": "internal",
+      "note": "An invariant the walk's turn limit proves: every token holds a character. Reaching it is a bug in repo-contract or TypeScript's scanner, not in the input."
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 79,
+      "function": "writeExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${}: writeExceptionRegistry takes no \"isSymlink\" option; pass the link check as \"getIsSymlink\", so nothing was written.",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 98,
+      "function": "writeExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${}: exceptions[${}] is not a record with a string id, so nothing was written.",
+      "code": "EXCEPTION_REGISTRY_INVALID"
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 114,
+      "function": "writeExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not read ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 123,
+      "function": "writeExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not write ${}: ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 129,
+      "function": "writeExceptionRegistry",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "Could not replace ${} with the reconciled registry (temp file left at ${}): ${}",
+      "code": "EXCEPTION_REGISTRY_IO"
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 143,
+      "function": "symlinkRefusal",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "${} is a symlink; an exception registry must be a regular file inside .repo-contract/exceptions/.",
+      "code": "FILE_LINK_REFUSED"
+    },
+    {
+      "file": "src/helpers/write-exception-registry.ts",
+      "line": 162,
+      "function": "defaultIsSymlink",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/helpers/write-file-atomically.ts",
+      "line": 31,
+      "function": "writeFileAtomically",
+      "form": "throw",
+      "raises": "(value) error",
+      "message": "",
+      "code": "passthrough",
+      "note": "Rethrows the error it caught, unchanged: a file-system or spawn error from Node, or a task's own error."
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 128,
+      "function": "buildEvidenceManifest",
+      "form": "throw",
+      "raises": "Error",
+      "message": "A manifest describes a full-scope run.",
+      "code": "INVALID_METRICS_INPUT"
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 129,
+      "function": "buildEvidenceManifest",
+      "form": "throw",
+      "raises": "Error",
+      "message": "A manifest describes a run that bypassed the cache.",
+      "code": "INVALID_METRICS_INPUT"
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 133,
+      "function": "buildEvidenceManifest",
+      "form": "throw",
+      "raises": "Error",
+      "message": "Check ${} appears more than once.",
+      "code": "INVALID_METRICS_INPUT"
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 137,
+      "function": "buildEvidenceManifest",
+      "form": "throw",
+      "raises": "Error",
+      "message": "A manifest's subject commit is a hexadecimal object id.",
+      "code": "INVALID_METRICS_INPUT"
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 189,
+      "function": "verifyEvidenceManifest",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "EVIDENCE_MANIFEST_INVALID"
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 191,
+      "function": "verifyEvidenceManifest",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "EVIDENCE_MANIFEST_INVALID"
+    },
+    {
+      "file": "src/metrics/manifest.ts",
+      "line": 197,
+      "function": "verifyEvidenceManifest",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "EVIDENCE_MANIFEST_INVALID"
+    },
+    {
+      "file": "src/metrics/record.ts",
+      "line": 320,
+      "function": "createRunRecord",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "record",
+      "code": "INVALID_METRICS_INPUT"
+    },
+    {
+      "file": "src/parsing/parse-output.ts",
+      "line": 39,
+      "function": "parseOutput",
+      "form": "throw",
+      "raises": "StandardSchemaValidateThrewError",
+      "message": "checkId",
+      "code": "STANDARD_SCHEMA_VALIDATE_THREW"
+    },
+    {
+      "file": "src/policy/run-policies.ts",
+      "line": 210,
+      "function": "assertPolicyResult",
+      "form": "throw",
+      "raises": "Error",
+      "message": "Policy for check \"${}\" returned an invalid PolicyResult: ${}.",
+      "code": "POLICY_INVALID_RESULT"
+    },
+    {
+      "file": "src/policy/run-policies.ts",
+      "line": 372,
+      "function": "runPolicies",
+      "form": "throw",
+      "raises": "(value) laterThrown.length === 0\n      ? firstThrown\n      : new AggregateError(\n          thrown,\n          `${String(thrown.length)} check policies threw instead of returning a PolicyResult.`,\n        )",
+      "message": "",
+      "code": [
+        "POLICY_THREW",
+        "POLICY_READ_UNREQUESTED_OUTPUT",
+        "POLICY_READ_FAILED_PARSE_VALUE"
+      ],
+      "note": "Rethrows the policy errors gathered, each with its own code; several throw as one AggregateError."
+    },
+    {
+      "file": "src/presets/adr-governance.ts",
+      "line": 55,
+      "function": "createAdrGovernanceCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createAdrGovernanceCheck: governed must be a list of path prefixes, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 181,
+      "function": "readFinding",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 200,
+      "function": "readFinding",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 212,
+      "function": "readReply",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 218,
+      "function": "readReply",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 227,
+      "function": "readReply",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 256,
+      "function": "parseReply",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/ai-review.ts",
+      "line": 267,
+      "function": "parseReply",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/broken-links.ts",
+      "line": 105,
+      "function": "createBrokenLinksCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createBrokenLinksCheck: maxRateLimited must be a whole number from 0, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/changeset.ts",
+      "line": 52,
+      "function": "createChangesetCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createChangesetCheck: paths must be a non-empty list of paths such as [\"src/\"], got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/changeset.ts",
+      "line": 57,
+      "function": "createChangesetCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createChangesetCheck: base must be a git ref that does not start with \"-\", got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/changeset.ts",
+      "line": 62,
+      "function": "createChangesetCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createChangesetCheck: skipEnv must be an environment variable name such as SKIP_CHANGESET, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 59,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: id must be a non-empty name for the tool, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 70,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: run must be a command string or a non-empty list of strings, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 81,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: pass.exitCodes must be a non-empty list of integers, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 87,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: pass.stdoutMatches must be a regular expression literal such as /no leaks found/, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 92,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: pass.stdoutMatches ${} must not use the g or y flag, which make a match depend on the one before. Drop the flag.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 97,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: pass.stdoutMatches must be at most ${} characters. Shorten the pattern.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/command.ts",
+      "line": 102,
+      "function": "checkCommandOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCommandCheck: pass.stdoutMatches ${} nests an unbounded quantifier, which can take super-linear time. Rewrite it without a pattern like (a+)+.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/cspell.ts",
+      "line": 129,
+      "function": "createCspellCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCspellCheck: globs must name at least one glob.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/editorconfig.ts",
+      "line": 137,
+      "function": "createEditorconfigCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createEditorconfigCheck: paths must be a list of non-empty paths that do not start with \"-\", got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/editorconfig.ts",
+      "line": 146,
+      "function": "createEditorconfigCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createEditorconfigCheck: exclude must be a list of non-empty globs of at most ${} characters, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/editorconfig.ts",
+      "line": 152,
+      "function": "createEditorconfigCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createEditorconfigCheck: ignoreDefaults must be true or false, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/engines.ts",
+      "line": 133,
+      "function": "createEnginesCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createEnginesCheck: matrix must be a list of Node major versions such as [20, 22], got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/github-actions.ts",
+      "line": 122,
+      "function": "checkMode",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createGithubActionsCheck: ${} must be \"auto\", \"require\" or \"off\", got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/github-actions.ts",
+      "line": 165,
+      "function": "createGithubActionsCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createGithubActionsCheck: dirs must be a list of folders, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/github-actions.ts",
+      "line": 183,
+      "function": "createGithubActionsCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createGithubActionsCheck: actionlintCommand must be a command and its arguments, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/github-actions.ts",
+      "line": 188,
+      "function": "createGithubActionsCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createGithubActionsCheck: allowUnpinned must be a list, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/github-actions.ts",
+      "line": 195,
+      "function": "createGithubActionsCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createGithubActionsCheck: allowUnpinned[${}].uses must be a non-empty string.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/github-actions.ts",
+      "line": 200,
+      "function": "createGithubActionsCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createGithubActionsCheck: allowUnpinned[${}].reason must explain why ${} may stay unpinned.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/lockfile.ts",
+      "line": 124,
+      "function": "createLockfileCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createLockfileCheck: allowUnresolved must be true or false, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/lockfile.ts",
+      "line": 133,
+      "function": "createLockfileCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createLockfileCheck: allowedHosts must be a non-empty list of host names, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/mutation.ts",
+      "line": 185,
+      "function": "loadRecords",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/openssf-scorecard.ts",
+      "line": 53,
+      "function": "checkScore",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createOpenssfScorecardCheck: ${} must be a number from 0 to 10, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/attw-resolutions.ts",
+      "line": 26,
+      "function": "checkResolutionKinds",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createArethetypeswrongCheck: ignoreResolutions accepts \"node10\", \"node16-cjs\", \"node16-esm\" and \"bundler\", got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/coverage-summary.ts",
+      "line": 120,
+      "function": "checkCoverageThresholds",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCoverageCheck: thresholds must be an object keyed by metric.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/coverage-summary.ts",
+      "line": 124,
+      "function": "checkCoverageThresholds",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCoverageCheck: thresholds has no metric \"${}\". The metrics are lines, statements, functions and branches.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/coverage-summary.ts",
+      "line": 133,
+      "function": "checkCoverageThresholds",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCoverageCheck: thresholds.${} must be a number from 0 to 100, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/crap-report.ts",
+      "line": 135,
+      "function": "checkCrapLimits",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createCrapCheck: ${} must be a number above 0, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/duplication-budget.ts",
+      "line": 75,
+      "function": "checkMaxPercentage",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createDuplicationCheck: maxPercentage must be a number from 0 to 100, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/link-results.ts",
+      "line": 190,
+      "function": "crawlArguments",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createBrokenLinksCheck: start must name at least one start point.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/markdownlint-exit.ts",
+      "line": 62,
+      "function": "markdownlintArguments",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createMarkdownlintCheck: globs must name at least one glob.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/npm-script-report.ts",
+      "line": 144,
+      "function": "checkMustNotChange",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createNpmScriptCheck: mustNotChange must be a list of paths, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/npm-script-report.ts",
+      "line": 151,
+      "function": "checkMustNotChange",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createNpmScriptCheck: each mustNotChange entry must be a non-empty path not starting with \"-\", got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/npm-script-report.ts",
+      "line": 175,
+      "function": "checkNpmScriptOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createNpmScriptCheck: script must name an npm script, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/npm-script-report.ts",
+      "line": 180,
+      "function": "checkNpmScriptOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createNpmScriptCheck: script must not start with \"-\", which the command reads as an option, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/npm-script-report.ts",
+      "line": 187,
+      "function": "checkNpmScriptOptions",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createNpmScriptCheck: timeoutMs must be a whole number of milliseconds above 0, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/option-checks.ts",
+      "line": 26,
+      "function": "checkOptionsObject",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${}: options must be an object, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/option-checks.ts",
+      "line": 55,
+      "function": "checkBoolean",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${}: ${} must be true or false, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/option-checks.ts",
+      "line": 72,
+      "function": "checkPaths",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${}: ${} must be a non-empty path, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/option-checks.ts",
+      "line": 94,
+      "function": "checkInsideRepository",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${}: ${} must be a path inside the repository, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/security-deps-registry.ts",
+      "line": 97,
+      "function": "remediationFrames",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createSecurityDepsCheck: remediationDays must be an object, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/security-deps-registry.ts",
+      "line": 104,
+      "function": "remediationFrames",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createSecurityDepsCheck: remediationDays has no frame for ${}; give high, moderate, low or unknown. A critical advisory is never accepted.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/rules/security-deps-registry.ts",
+      "line": 110,
+      "function": "remediationFrames",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createSecurityDepsCheck: remediationDays.${} must be a whole number of days from 0 to 365, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/sbom.ts",
+      "line": 368,
+      "function": "checkNotLockfile",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSbomCheck: ${} must name a file other than the lockfile, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/sbom.ts",
+      "line": 420,
+      "function": "createSbomCheck",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createSbomCheck: fix must be one line of shell command, such as \"npm run sbom\".",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/security-deps.ts",
+      "line": 146,
+      "function": "createSecurityDepsCheck",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "createSecurityDepsCheck: remediationDays needs a registry; without one every low, moderate, high or critical advisory fails at once.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/security-network.ts",
+      "line": 59,
+      "function": "createSecurityNetworkCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSecurityNetworkCheck: sources must be a list of folders, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/shared/read-json-report.ts",
+      "line": 39,
+      "function": "readJsonReport",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/shared/read-json-report.ts",
+      "line": 45,
+      "function": "readJsonReport",
+      "form": "result",
+      "raises": "{ ok: false }",
+      "message": "",
+      "code": "verdict",
+      "note": "Becomes the check's fail result, not an error."
+    },
+    {
+      "file": "src/presets/shared/terminal-status.ts",
+      "line": 72,
+      "function": "checkTerminatedAbnormally",
+      "form": "throw",
+      "raises": "Error",
+      "message": "checkTerminatedAbnormally: unhandled check status ${}",
+      "code": "INTERNAL_INVARIANT",
+      "note": "Unreachable: every check status is handled."
+    },
+    {
+      "file": "src/presets/size.ts",
+      "line": 141,
+      "function": "createSizeCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSizeCheck: budgets must be a list, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/size.ts",
+      "line": 145,
+      "function": "createSizeCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSizeCheck: ${}",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/size.ts",
+      "line": 147,
+      "function": "createSizeCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSizeCheck: buildCommand must be a one-line command, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/size.ts",
+      "line": 152,
+      "function": "createSizeCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSizeCheck: chunkPattern must be a non-empty regular expression source, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/suppression-governance.ts",
+      "line": 80,
+      "function": "createSuppressionGovernanceCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSuppressionGovernanceCheck: sources must be a list of folders, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/presets/suppression-governance.ts",
+      "line": 90,
+      "function": "createSuppressionGovernanceCheck",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "createSuppressionGovernanceCheck: policy must be an object of tools, got ${}.",
+      "code": "INVALID_PRESET_OPTION"
+    },
+    {
+      "file": "src/report/render-attestation.ts",
+      "line": 55,
+      "function": "refuse",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderTestResultAttestation: ${} ${}",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-ctrf.ts",
+      "line": 53,
+      "function": "renderCtrf",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderCtrf: toolVersion must be a non-empty string, got an empty one.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-junit.ts",
+      "line": 83,
+      "function": "renderJunit",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderJunit: suiteName must be a non-empty string, got an empty one.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-openvex.ts",
+      "line": 87,
+      "function": "refuse",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderOpenVex: ${} ${}",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-report.ts",
+      "line": 105,
+      "function": "renderReport",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderReport: format must be one of ${} or badge, got ${}.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 200,
+      "function": "checkPlaces",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${}: places must return a list of places for check ${}, got ${}.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 213,
+      "function": "assertCategory",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderSarif: category must be one line of text, such as \"repo-contract/lint\", got ${}.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 231,
+      "function": "assertRelative",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderSarif: location must be a relative path inside the repository, written with \"/\", got ${}.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 269,
+      "function": "renderSarif",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderSarif: each waived finding needs a non-empty check, id and justification, got ${}.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 278,
+      "function": "renderSarif",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "renderSarif: a CWE id is a positive whole number, such as 798, got ${} for check ${}.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 361,
+      "function": "renderSarif",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "renderSarif: the log would hold ${} results, and GitHub code scanning accepts at most ${} in a run. Nothing is dropped and a second run of the same tool is rejected, so render the checks in groups with groupSarifRuns(), each uploaded with its own category.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-sarif.ts",
+      "line": 460,
+      "function": "groupSarifRuns",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "groupSarifRuns: check ${} alone would hold ${} results, and GitHub code scanning accepts at most ${} in a run. Its whole rationale is still in the verdict and the other reports.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/report/render-summary.ts",
+      "line": 206,
+      "function": "renderMarkdownSummary",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "maxBytes must be a whole number of at least ${}, or Infinity, not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/report/render-summary.ts",
+      "line": 215,
+      "function": "renderMarkdownSummary",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "fullTextAt must be one line of text naming where the whole summary is, not ${}.",
+      "code": "INVALID_ARGUMENT"
+    },
+    {
+      "file": "src/report/trace-run.ts",
+      "line": 148,
+      "function": "recordRunTrace",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "recordRunTrace: options.tracer must have a startSpan function.",
+      "code": "INVALID_REPORT_INPUT"
+    },
+    {
+      "file": "src/tiers/catalog.ts",
+      "line": 149,
+      "function": "getTierDefinition",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "Unknown tier \"${}\". The tiers are ${}.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/define-tier.ts",
+      "line": 162,
+      "function": "defineTier",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "defineTier() needs a non-empty name.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/define-tier.ts",
+      "line": 170,
+      "function": "defineTier",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "defineTier() \"${}\" adds \"${}\", which ${}() already builds.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/define-tier.ts",
+      "line": 178,
+      "function": "defineTier",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${}() takes an object of overrides keyed by check id.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/define-tier.ts",
+      "line": 186,
+      "function": "defineTier",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${}() adds ${}, which takes no options. Pass ${}: false to turn it off.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/tiers.ts",
+      "line": 205,
+      "function": "checkOverride",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "The ${} override must be an options object or false.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/tiers.ts",
+      "line": 208,
+      "function": "checkOverride",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${} takes no options. Pass ${}: false to turn it off.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/tiers.ts",
+      "line": 295,
+      "function": "buildTier",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${}() takes an object of overrides keyed by check id.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tiers/tiers.ts",
+      "line": 303,
+      "function": "buildTier",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "${}() has no check \"${}\". Its checks are ${}.",
+      "code": "INVALID_TIER_OPTION"
+    },
+    {
+      "file": "src/tool-config/entries.ts",
+      "line": 43,
+      "function": "javascriptTarget",
+      "form": "throw",
+      "raises": "Error",
+      "message": "package.json exports nests conditions deeper than ${} levels",
+      "code": "UNSUPPORTED_PACKAGE_EXPORTS"
+    },
+    {
+      "file": "src/tool-config/entries.ts",
+      "line": 76,
+      "function": "subpathTargets",
+      "form": "throw",
+      "raises": "Error",
+      "message": "package.json exports mixes subpaths and conditions; Node rejects it too",
+      "code": "UNSUPPORTED_PACKAGE_EXPORTS"
+    },
+    {
+      "file": "src/tool-config/entries.ts",
+      "line": 134,
+      "function": "listEntryPoints",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "listEntryPoints takes no \"exists\" option; pass the file-system probe as \"checkExists\"",
+      "code": "INVALID_TOOL_CONFIG_OPTION"
+    },
+    {
+      "file": "src/tool-config/entries.ts",
+      "line": 147,
+      "function": "listEntryPoints",
+      "form": "throw",
+      "raises": "Error",
+      "message": "listEntryPoints cannot expand the wildcard subpath \"${}\"; list each file in package.json exports",
+      "code": "UNSUPPORTED_PACKAGE_EXPORTS"
+    },
+    {
+      "file": "src/tool-config/entries.ts",
+      "line": 154,
+      "function": "listEntryPoints",
+      "form": "throw",
+      "raises": "Error",
+      "message": "\"${}\" and \"${}\" both build \"${}\"; give each its own file",
+      "code": "UNSUPPORTED_PACKAGE_EXPORTS"
+    },
+    {
+      "file": "src/tool-config/entries.ts",
+      "line": 167,
+      "function": "listEntryPoints",
+      "form": "throw",
+      "raises": "Error",
+      "message": "sources names \"${}\", which package.json exports does not list as a code entry",
+      "code": "UNSUPPORTED_PACKAGE_EXPORTS"
+    },
+    {
+      "file": "src/tool-config/exclude.ts",
+      "line": 11,
+      "function": "assertPlainGlobs",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "exclude takes plain globs; got a blank one",
+      "code": "INVALID_TOOL_CONFIG_OPTION"
+    },
+    {
+      "file": "src/tool-config/exclude.ts",
+      "line": 14,
+      "function": "assertPlainGlobs",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "exclude takes plain globs; drop the leading \"!\" from \"${}\"",
+      "code": "INVALID_TOOL_CONFIG_OPTION"
+    },
+    {
+      "file": "src/tool-config/exclude.ts",
+      "line": 64,
+      "function": "normalizeSrcDir",
+      "form": "throw",
+      "raises": "TypeError",
+      "message": "srcDir must name a directory; got \"${}\"",
+      "code": "INVALID_TOOL_CONFIG_OPTION"
+    },
+    {
+      "file": "src/tool-config/stryker.ts",
+      "line": 61,
+      "function": "positiveWholeNumber",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "${} must be a positive whole number; got ${}",
+      "code": "INVALID_TOOL_CONFIG_OPTION"
+    },
+    {
+      "file": "src/tool-config/tsup.ts",
+      "line": 69,
+      "function": "createTsupConfig",
+      "form": "throw",
+      "raises": "RangeError",
+      "message": "format needs at least one of esm and cjs",
+      "code": "INVALID_TOOL_CONFIG_OPTION"
+    }
+  ]
+}

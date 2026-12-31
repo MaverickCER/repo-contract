@@ -61,6 +61,66 @@ describe("validateExceptionRegistry + SUPPRESSION_EXCEPTION_SCHEMA", () => {
     expect(result.ok).toBe(false)
   })
 
+  // The id stays the one derived from the valid identity, so a validator that went on past a bad
+  // field would add an id-mismatch error, or throw on a rule that is not a list.
+  const withId = (override: Record<string, unknown>) => ({
+    ...valid(),
+    ...override,
+  })
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ["an empty domain", { domain: "" }, "exceptions[1].domain must be a non-empty string."],
+    ["a non-string domain", { domain: 5 }, "exceptions[1].domain must be a non-empty string."],
+    [
+      "a domain that is a list, which has a length too",
+      { domain: ["eslint"] },
+      "exceptions[1].domain must be a non-empty string.",
+    ],
+    [
+      "a rule that is a string, not a list",
+      { rule: "no-console" },
+      "exceptions[1].rule must be a non-empty array of non-empty strings.",
+    ],
+    [
+      "a rule list holding an empty string",
+      { rule: ["no-console", ""] },
+      "exceptions[1].rule must be a non-empty array of non-empty strings.",
+    ],
+    [
+      "a rule list holding a number",
+      { rule: ["no-console", 5] },
+      "exceptions[1].rule must be a non-empty array of non-empty strings.",
+    ],
+    [
+      "a fractional line",
+      { line: 1.5 },
+      "exceptions[1].line must be a positive integer (got 1.5).",
+    ],
+    [
+      "a file outside the repository",
+      { file: "../x.ts" },
+      'exceptions[1].file must be a non-empty, repository-relative POSIX path with no ".." segments (got "../x.ts").',
+    ],
+    [
+      "a bad category",
+      { category: "made-up" },
+      'exceptions[1].category must be one of "", "equivalent-mutant", "unreachable-invariant", "platform-limitation", "tooling-limit", "rule-not-applicable", "intentional-deviation" (got "made-up").',
+    ],
+    [
+      "a bad verificationMethod",
+      { verificationMethod: "guess" },
+      'exceptions[1].verificationMethod must be one of "", "mutation-run", "existing-test-suite", "differential-testing", "static-reasoning", "untestable" (got "guess").',
+    ],
+  ])("rejects %s with exactly one error naming the field", (_desc, override, message) => {
+    const other = valid({ file: "src/other.ts" })
+    const result = validateExceptionRegistry(
+      [other, withId(override)],
+      SUPPRESSION_EXCEPTION_SCHEMA,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors).toEqual([message])
+  })
+
   it("rejects a record whose stored id disagrees with its own domain/rule/file/line", () => {
     const record = valid()
     record.id = "suppression:eslint:no-console:src/example.ts:999"
