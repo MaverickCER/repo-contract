@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const fs = vi.hoisted(() => ({
   opened: [] as { file: string; flags: number; fd: number }[],
   looked: [] as string[],
+  resolved: [] as string[],
   locations: new Map<number, string>(),
   failOpen: new Map<string, string>(),
   otherDevice: undefined as string | undefined,
@@ -45,6 +46,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       if (file === fs.otherDevice) stats.dev += 1
       return stats
     },
+    realpath: async (file: string) => {
+      fs.resolved.push(file)
+      return actual.realpath(file)
+    },
   }
 })
 
@@ -62,6 +67,7 @@ beforeEach(async () => {
   await writeFile(path.join(dir, "a", "c.json"), "inside")
   fs.opened.length = 0
   fs.looked.length = 0
+  fs.resolved.length = 0
   fs.locations.clear()
   fs.failOpen.clear()
   fs.otherDevice = undefined
@@ -195,6 +201,13 @@ describe.skipIf(realPlatform === "win32")("readRegularFileWithin on each Unix ro
       code: "EOUTSIDE",
       message: `a/../.. is not a file below ${dir}.`,
     })
+  })
+})
+
+describe.skipIf(realPlatform === "win32")("readRegularFile where the open refuses a link", () => {
+  it("resolves no path: the open already refused a link", async () => {
+    expect(await readRegularFile(path.join(dir, "a", "c.json"))).toBe("inside")
+    expect(fs.resolved).toEqual([])
   })
 })
 
