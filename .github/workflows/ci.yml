@@ -263,19 +263,23 @@ jobs:
       # puts `vitest` on PATH, as above. The suite test/e2e/consumer-install.test.ts packs the
       # package, installs the tarball and imports it as ESM and CommonJS. That proves the built
       # artifact works from a clean install, not only the source tree.
+      # These steps run after a failed one too, so one run reports every failure on that system. The job still fails.
       - run: npx node scripts/run-test-category.mjs e2e
+        if: ${{ !cancelled() }}
       # The path-sensitive work runs on every OS here. `contract` runs on Ubuntu only. The packed
       # tarball is installed into a scratch project, and every entry point and the CLI are imported
       # and run. `published-floor` does the same on the Node floor. The build and tests must leave the
       # tree as checked out. Otherwise a generated file that differs on Windows or macOS would reach a
       # consumer first.
       - name: Pack the tarball and smoke it as a consumer
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           mkdir -p artifacts
           npm pack --ignore-scripts --pack-destination artifacts
           node scripts/smoke-consumer.mjs artifacts
       - name: Working tree is clean after the build, tests and smoke
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           if [ -n "$(git status --porcelain -- . ':!artifacts')" ]; then

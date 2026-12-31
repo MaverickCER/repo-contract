@@ -678,7 +678,7 @@ describe("tool configs", () => {
     await init(dir, ["--preset", "strict", "--ci", "github", "--agents"])
     const config = JSON.parse(readFileSync(path.join(dir, ".prettierrc.json"), "utf8")) as object
     const files = Object.keys(snapshot(dir))
-    expect(files).toContain("scripts/contract.mjs")
+    expect(files).toContain(path.join("scripts", "contract.mjs"))
     // A file with no parser is one Prettier skips, as it skips any file it cannot format. The list
     // of those is asserted, so a generated file never goes unchecked by being skipped.
     const unformattable: string[] = []

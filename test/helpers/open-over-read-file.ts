@@ -1,3 +1,5 @@
+import path from "node:path"
+
 /**
  * An `open` for a test that mocks `node:fs/promises`' `readFile`. The code under test reads
  * through a no-follow handle; this handle serves whatever the `readFile` mock gives for the path,
@@ -17,10 +19,10 @@ export function openOver(read: (file: string, encoding?: string) => Promise<unkn
 /**
  * The `realpath` that goes with {@link openOver}. Windows has no no-follow flag, so there the code
  * compares the opened file's real path with the expected one. These files are not links, so each path
- * is its own real path.
+ * is its own real path, in the system's own separators, as the real call gives it.
  * @param file - the path asked about.
- * @returns the same path.
+ * @returns the same path, normalized.
  */
 export function realpathOver(file: string): Promise<string> {
-  return Promise.resolve(file)
+  return Promise.resolve(path.normalize(file))
 }
